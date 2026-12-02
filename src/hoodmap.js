@@ -32,22 +32,23 @@ export const AUTO_ZOOM = { 1: [0, 11.8], 2: [11.8, 13.4], 3: [13.4, 24] };
 const LEVELS = [1, 2, 3];
 const BASEMAP_HOOD_CLASSES = ['neighbourhood', 'suburb', 'quarter'];
 
-// Tints avoid green and sky blue (the basemap's parks and water) and orange
-// (the answer outline). The same slot is the same hue family in both themes.
+// Tints: four well-separated hues for the colors neighbors use most (violet,
+// pink, amber, teal), then coral and gray. They avoid park green, water blue
+// and the orange of the answer outline. Same slot, same hue in both themes.
 export const THEME = {
   light: {
-    colors: ['#5c7cfa', '#f06595', '#fcc419', '#cc5de8', '#ff8787', '#adb5bd'],
-    fill: 0.14,
-    line: 'rgba(64, 52, 46, 0.45)',
-    text: 'rgba(78, 60, 50, 0.92)',
-    halo: 'rgba(246, 247, 248, 0.9)',
+    colors: ['#7950f2', '#f06595', '#fab005', '#12b886', '#ff6b6b', '#adb5bd'],
+    fill: 0.2,
+    line: 'rgba(52, 44, 40, 0.5)',
+    text: 'rgba(60, 46, 40, 0.95)',
+    halo: 'rgba(246, 247, 248, 0.92)',
   },
   // on the night basemap (src/mapstyle.js): blue-gray land, light streets
   dark: {
-    colors: ['#91a7ff', '#f783ac', '#ffe066', '#e599f7', '#ffa8a8', '#ced4da'],
-    fill: 0.09,
-    line: 'rgba(214, 222, 235, 0.34)',
-    text: '#dde3ec',
+    colors: ['#9775fa', '#f783ac', '#ffd43b', '#38d9a9', '#ff8787', '#ced4da'],
+    fill: 0.18,
+    line: 'rgba(222, 230, 240, 0.4)',
+    text: '#e9edf3',
     halo: 'rgba(27, 35, 48, 0.92)',
   },
 };
@@ -179,9 +180,37 @@ export function createHoodMapSource(hoods) {
         country: city.country || null,
         countryCode: city.countryCode || null,
         outline: { name: finest.properties.name, geometry: finest.geometry, from: 'hoodmap' },
-        hoodmap: { names: { 1: hit[1]?.properties.name, 2: hit[2]?.properties.name, 3: hit[3]?.properties.name } },
+        hoodmap: { names: { 1: hit[1]?.properties.name, 2: hit[2]?.properties.name, 3: hit[3]?.properties.name }, shapes: hit },
       });
     },
+  };
+}
+
+/**
+ * The same report, told at one level of the map: the shape you can see at
+ * this zoom is the answer, the bigger ones it sits in come after it, and its
+ * outline is drawn. Smaller names stay in `hoodmap.smaller` for the "?" panel.
+ */
+export function atLevel(report, level) {
+  const shapes = report?.hoodmap?.shapes;
+  if (!shapes || !level) return report;
+  const from = [level, level - 1, level - 2].find((l) => shapes[l]) ?? [3, 2, 1].find((l) => shapes[l]);
+  if (!from) return report;
+  const names = [];
+  for (let l = from; l >= 1; l--) {
+    const name = shapes[l]?.properties.name;
+    if (name && !names.some((n) => sameName(n.name, name))) {
+      names.push({ key: KEYS[l], name, adminCode: false, weak: false, why: shapes[l].properties.why });
+    }
+  }
+  const smaller = [3, 2].filter((l) => l > from && shapes[l] && !names.some((n) => sameName(n.name, shapes[l].properties.name)))
+    .map((l) => shapes[l].properties.name);
+  const shape = shapes[from];
+  return {
+    ...report,
+    neighborhoods: names,
+    outline: { name: shape.properties.name, geometry: shape.geometry, from: 'hoodmap' },
+    hoodmap: { ...report.hoodmap, level: from, smaller: [...new Set(smaller)] },
   };
 }
 
@@ -323,16 +352,75 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
 
 // --------------------------------------------------------------- switcher
 
-/** The small "Neighborhood map" control. It shows only while the map is near the covered city. */
-export function mountSwitcher(layers, { onChange = () => {} } = {}) {
+const ICON = {
+  layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',
+  collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',
+};
+
+/**
+ * The small "Neighborhood map" control. It shows only while the map is near
+ * the covered city, and folds into a "Neighborhoods" pill (remembered on the
+ * device; folded by default on phones).
+ */
+export function mountSwitcher(layers, { onChange = () => {}, storage = null, narrow = false } = {}) {
   const box = document.createElement('div');
   box.className = 'hoodbar';
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', 'Neighborhood map');
   box.hidden = true;
+
+  const pill = document.createElement('button');
+  pill.type = 'button';
+  pill.className = 'hoodbar-pill';
+  pill.innerHTML = `${ICON.layers}<span>Neighborhoods</span>`;
+  pill.setAttribute('aria-controls', 'hoodbar-panel');
+  pill.setAttribute('aria-expanded', 'false');
+  pill.title = 'Show the neighborhood map options';
+
+  const panel = document.createElement('div');
+  panel.id = 'hoodbar-panel';
+  panel.className = 'hoodbar-panel';
+  const head = document.createElement('div');
+  head.className = 'hoodbar-head';
   const title = document.createElement('p');
   title.className = 'hoodbar-title';
   title.innerHTML = `Neighborhood map <span>· ${CITY.name}</span>`;
+  const fold = document.createElement('button');
+  fold.type = 'button';
+  fold.className = 'hoodbar-fold';
+  fold.innerHTML = ICON.collapse;
+  fold.setAttribute('aria-label', 'Hide these options');
+  fold.title = 'Hide';
+  head.append(title, fold);
+
+  let folded = (() => {
+    try {
+      const saved = storage?.getItem('wnit.hoodbar');
+      if (saved) return saved === 'folded';
+    } catch {
+      /* storage blocked */
+    }
+    return narrow;
+  })();
+  const setFolded = (value, remember = true) => {
+    folded = value;
+    box.toggleAttribute('data-folded', folded);
+    pill.setAttribute('aria-expanded', String(!folded));
+    if (remember) {
+      try {
+        storage?.setItem('wnit.hoodbar', folded ? 'folded' : 'open');
+      } catch {
+        /* storage blocked: fine */
+      }
+    }
+  };
+  pill.addEventListener('click', () => setFolded(false));
+  fold.addEventListener('click', () => {
+    setFolded(true);
+    pill.focus();
+  });
+  setFolded(folded, false);
+
   const row = document.createElement('div');
   row.className = 'hoodbar-modes';
   const status = document.createElement('p');
@@ -363,7 +451,8 @@ export function mountSwitcher(layers, { onChange = () => {} } = {}) {
     return b;
   });
   row.append(...buttons);
-  box.append(title, row, status);
+  panel.append(head, row, status);
+  box.append(pill, panel);
   document.body.append(box);
 
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
@@ -378,5 +467,11 @@ export function mountSwitcher(layers, { onChange = () => {} } = {}) {
     }
   }
   sync();
-  return { sync, element: box };
+  return {
+    sync,
+    element: box,
+    get folded() {
+      return folded;
+    },
+  };
 }

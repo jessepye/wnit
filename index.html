@@ -33,7 +33,12 @@
     <section id="card" class="card" aria-live="polite" data-state="welcome">
       <div class="card-top">
         <p class="eyebrow"><span id="eyebrow">What neighborhood is this?</span><span id="tag" class="tag" hidden></span></p>
-        <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
       </div>
       <h1 id="hood">Finding you…</h1>
       <p id="broader" class="broader" hidden></p>

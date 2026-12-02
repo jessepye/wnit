@@ -12,7 +12,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🪜 **Always an answer:** neighborhood → the town you're in → the county (with the nearest town) → state → country → ocean/sea
 - ❓ The **?** button explains *why* that name, lists every level the spot belongs to, and **compares the sources** side by side. Pick one to switch.
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
-- ✋ Drag the pin or tap anywhere; search an address, or paste `lat, lon`
+- ✋ Drag the pin or tap anywhere; search an address, or paste `lat, lon`. The × on the card (or Esc) clears it
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Phone + desktop layouts, no ads, no tracking, no API keys
@@ -30,7 +30,7 @@ Every spot in Austin gets one shape per level, the shapes nest (Clarksville sits
 
 | Source | Covers | Outlines | How it's used |
 |---|---|---|---|
-| **Best guess** (default) | Everywhere | Yes | The map label nearest the pin; outlines from OSM or Zillow boundaries with that name; without a label, OSM's address lookup (Zillow breaks ties); sea names at sea |
+| **Best guess** (default) | Everywhere | Yes | WNIT's own neighborhood map where it has one (Austin), naming the shape you see at that zoom; elsewhere the map label nearest the pin; outlines from OSM or Zillow boundaries with that name; without a label, OSM's address lookup (Zillow breaks ties); sea names at sea |
 | Map labels (OpenStreetMap) | Cities worldwide | No (points) | Read from the same vector tiles the map draws, so usually no extra download |
 | OpenStreetMap · Nominatim | Everywhere | Where mappers drew them | Public API, ≤ 1 request/s |
 | OpenStreetMap · Photon (komoot) | Everywhere | No | Public API |

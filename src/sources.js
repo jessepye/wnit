@@ -26,7 +26,8 @@ export const SOURCE_IDS = ['auto', 'labels', 'osm', 'photon', 'zillow', 'esri'];
 export const SOURCE_INFO = {
   auto: {
     label: 'Best guess',
-    blurb: "The map's own labels, outlined with OpenStreetMap or Zillow boundaries, falling back to towns, counties and sea names.",
+    blurb:
+      "WNIT's own neighborhood map where it has one (Austin so far). Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries, falling back to towns, counties and sea names.",
   },
   labels: {
     label: 'Map labels (OpenStreetMap)',
@@ -309,10 +310,16 @@ export function createLabelsSource({ osm, labels }) {
  * label nearby (tiles unavailable, countryside), OpenStreetMap's address
  * lookup decides, with Zillow's drawn boundaries breaking ties in US cities.
  */
-export function createAutoSource({ osm, zillow, labels = null }) {
+export function createAutoSource({ osm, zillow, labels = null, hoodmap = null }) {
   return {
     id: 'auto',
     async lookup(lat, lon, { signal } = {}) {
+      // WNIT's own neighborhood map, where it has this spot: the card then names
+      // the shape you see on the map, and no outside lookup is needed at all.
+      if (hoodmap) {
+        const own = await hoodmap.lookup(lat, lon).catch(() => null);
+        if (own?.neighborhoods?.length) return { ...own, source: 'auto' };
+      }
       const [o, z, ranked] = await Promise.all([
         osm.lookup(lat, lon, { signal }),
         zillow.lookup(lat, lon).catch(() => null),

@@ -110,6 +110,9 @@ export function explain(answer, report, { outline = null } = {}) {
         const parents = [names[2], names[1]].filter((n, i, all) => n && !sameName(n, answer.title) && all.indexOf(n) === i);
         out.push(`On WNIT's own neighborhood map (Austin only, so far), your pin is in “${answer.title}”${parents.length ? `, inside ${parents.map((n) => `“${n}”`).join(', inside ')}` : ''}.`);
         out.push("Its shapes follow streets and creeks. They're made from OpenStreetMap's labels, the City's planning areas and Wikipedia, and they nest: zoom out and the smaller ones merge into bigger ones.");
+        if (report.hoodmap.smaller?.length) {
+          out.push(`Zoom in for the smaller shapes inside it: here, ${report.hoodmap.smaller.map((n) => `“${n}”`).join(', then ')}.`);
+        }
         break;
       }
       if (report.label) {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { answerFor, explain, levelsOf } from '../src/answer.js';
-import { AUTO_ZOOM, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
+import { AUTO_ZOOM, atLevel, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/hoods/austin.json', import.meta.url)));
 const hoods = () => createHoodData({ fetchImpl: async () => ({ ok: true, json: async () => data }) });
@@ -111,4 +111,27 @@ test('as a data source: the finest name, the bigger ones it sits in, an outline'
   const far = await source.lookup(...SPOTS.houston);
   assert.equal(answerFor(far).kind, 'none');
   assert.match(far.note, /only covers Austin/);
+});
+
+test('the card names the shape you can see at this zoom', async () => {
+  const source = createHoodMapSource(hoods());
+  const report = await source.lookup(30.2786, -97.7182); // the "Chestnut" spot from a screenshot
+  const names = report.hoodmap.names;
+  assert.equal(names[1], 'Chestnut');
+  assert.notEqual(names[3], 'Chestnut', 'a smaller label shape inside it');
+
+  const zoomedOut = atLevel(report, 2);
+  assert.equal(answerFor(zoomedOut).title, names[2]);
+  assert.equal(zoomedOut.outline.name, names[2]);
+  assert.ok(zoomedOut.hoodmap.smaller.includes(names[3]));
+  assert.match(explain(answerFor(zoomedOut), zoomedOut).join(' '), new RegExp(`Zoom in .*${names[3]}`));
+
+  const close = atLevel(report, 3);
+  assert.equal(answerFor(close).title, names[3]);
+  assert.deepEqual(answerFor(close).broader, [names[2], names[1]].filter((n, i, all) => n !== names[3] && all.indexOf(n) === i));
+
+  const far = atLevel(report, 1);
+  assert.equal(answerFor(far).title, 'Chestnut');
+  assert.deepEqual(answerFor(far).broader, []);
+  assert.equal(atLevel(report, null), report, 'map off: unchanged (finest first)');
 });

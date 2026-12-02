@@ -119,8 +119,8 @@ if (!LIVE) {
     assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
     assert.match(await page.locator('#fix').getAttribute('href'), /map=18\/30\.30600\/-97\.72900/);
     assert.equal(await page.locator('.maplibregl-marker').count(), 1);
-    await waitBoundary(page, 'Hyde Park'); // OSM only has a point; Zillow's boundary fills in
-    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'zillow');
+    await waitBoundary(page, 'Hyde Park'); // WNIT's own shape
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap', "in Austin, WNIT's own shape");
   });
 
   await scenario('search -> pick result -> name + OSM outline', GPS, async (page, calls) => {
@@ -150,8 +150,10 @@ if (!LIVE) {
     await page.waitForFunction((h) => location.hash !== h, before, { timeout: 5000 });
     const [lat, lon] = new URL(page.url()).hash.slice(1).split(',').map(Number);
     await page.waitForFunction(() => document.querySelector('#hood').textContent !== 'This spot…', null, { timeout: 8000 });
-    assert.ok(calls.some((c) => c.url.pathname === '/reverse' && c.url.searchParams.get('lat') === lat.toFixed(5)));
     assert.ok(lon > HYDE_PARK.longitude, 'dragged east');
+    // In Austin the answer comes from WNIT's own map: no outside lookup for the new spot.
+    assert.ok(!calls.some((c) => c.url.pathname === '/reverse' && c.url.searchParams.get('lat') === lat.toFixed(5)));
+    assert.ok(await page.evaluate(() => Boolean(window.wnit.report?.hoodmap)));
   });
 
   await scenario('shared link opens that spot (NYC)', {}, async (page) => {
@@ -195,13 +197,14 @@ if (!LIVE) {
     await page.click('#why');
     await page.locator('#about[open]').waitFor();
     assert.equal(await text(page, '#about-title'), '“Hyde Park”');
-    assert.match(await text(page, '#about-why'), /agree/);
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
     assert.equal(await page.locator('.src').count(), 7);
     await allSourcesAnswered(page);
     for (const id of ['auto', 'osm', 'photon', 'zillow', 'esri', 'hoodmap']) assert.match(await says(page, id).textContent(), /^Hyde Park/, id);
     assert.match(await says(page, 'labels').textContent(), /^Austin/, 'no recorded Austin tile, so labels fall back to the city');
     const levels = await page.locator('#levels li').allTextContents();
-    assert.ok(levels.some((l) => /county\s*Travis County/i.test(l)), levels.join(' / '));
+    assert.ok(levels.some((l) => /city\s*Austin/i.test(l)), levels.join(' / '));
+    assert.ok(levels.some((l) => /state\s*Texas/i.test(l)), levels.join(' / '));
 
     await page.locator('.src', { hasText: 'Esri World Geocoder' }).click();
     await page.waitForFunction(() => window.wnit.source === 'esri');
@@ -266,6 +269,27 @@ if (!LIVE) {
     await page.waitForFunction(() => window.wnit.source === 'hoodmap');
     await page.waitForFunction(() => window.wnit.boundary?.properties?.from === 'hoodmap');
     assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
+  });
+
+  await scenario('clear the spot with × or Esc; fold the neighborhood switcher', GPS, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await page.click('#close');
+    await page.locator('#card').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('.maplibregl-marker').count(), 0, 'no pin');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.features?.length ?? 1), 0, 'no outline');
+    assert.equal(new URL(page.url()).hash, '');
+    await page.evaluate(() => window.wnit.go({ lat: 30.306, lon: -97.729 }, { move: false }));
+    await hood(page, /^Hyde Park$/);
+    await page.keyboard.press('Escape');
+    await page.locator('#card').waitFor({ state: 'hidden' });
+
+    await page.locator('.hoodbar-fold').click();
+    await page.locator('.hoodbar-pill').waitFor();
+    assert.equal(await page.locator('.hoodbar-modes').isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoodbar')), 'folded');
+    await page.locator('.hoodbar-pill').click();
+    await page.locator('.hoodbar-modes').waitFor();
   });
 
   await scenario('source choice survives a reload', {}, async (page) => {

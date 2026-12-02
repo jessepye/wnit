@@ -5,7 +5,7 @@ WNIT can now draw its **own neighborhood map** on top of the normal map: every s
 - On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000>
 - Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
 
-A small switcher in the corner (shown only while the map is near Austin) picks one of the options below, or turns the layer off. The choice is remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
+A small switcher in the corner (shown only while the map is near Austin) picks one of the options below, or turns the layer off. It folds into a "Neighborhoods" pill (folded by default on phones). Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
 <p>
   <img src="screenshots/hoodmap-areas.jpg" width="32%" alt="Central Austin, areas level: about 90 shapes">
@@ -28,7 +28,7 @@ A small switcher in the corner (shown only while the map is near Austin) picks o
 
 Neighborhoods overlap in people's heads. Clarksville is part of Old West Austin, which is part of Central Austin. A map can't show all of that at once without becoming a mess, so:
 
-1. **Store the nesting.** Each small shape knows which bigger shape it belongs to. The card says so: *"Clarksville · in Old West Austin"*.
+1. **Store the nesting.** Each small shape knows which bigger shape it belongs to. The card says so: *"Clarksville · in Old West Austin"*. It always names the shape you can see at the current zoom: tap the area labeled "Chestnut" and the card says "Chestnut". Zoom in and it switches to the smaller shape under your pin, and the "?" panel lists the smaller names too.
 2. **Draw one complete level at a time.** Each level covers the whole city with no gaps and no overlaps, so it reads like a normal map.
 3. **Let the zoom pick the level ("Auto").** Zoomed out you see ~90 areas, which is about as many names as fit. As you zoom in, areas split into neighborhoods, then into every label. Because the levels nest, nothing jumps around: shapes only split.
 
@@ -38,7 +38,7 @@ Auto switches at zoom 11.8 and 13.4 (`AUTO_ZOOM` in `src/hoodmap.js`). Phones an
 
 People find their way by the usual landmarks (streets, the river, parks, highway shields), so the neighborhood layer stays quiet:
 
-- **A faint tint (14% in light mode, 9% in dark mode).** It sits *under* streets, buildings and water, so only land is tinted and every street stays crisp. The tints avoid green, sky blue and orange, so they never look like a park, water or the orange outline of your answer. The basemap uses day and night palettes modeled on Google Maps (`src/mapstyle.js`).
+- **A tint (20% in light mode, 18% in dark mode).** It sits *under* streets, buildings and water, so only land is colored and every street stays crisp. The four main tints are well-separated hues (violet, pink, amber, teal; then coral and gray). None of them is park green, water blue or the orange of your answer's outline. The basemap uses day and night palettes modeled on Google Maps (`src/mapstyle.js`).
 - **Thin edges, drawn just above the roads.** Most edges run along a street, so the edge and the street line up.
 - **Quiet names in small capitals,** drawn under town and city names. The basemap's own neighborhood labels are hidden, but only inside the area we cover, so other cities look exactly as before.
 - **No two touching shapes share a color.** Five soft colors cover it: in theory four always suffice, and the quick method used here needs one more only twice.
