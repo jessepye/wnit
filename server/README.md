@@ -1,6 +1,13 @@
-# WNIT lookup cache (AWS)
+# WNIT on AWS
 
-A small, polite caching proxy between the WNIT website and OpenStreetMap's free geocoders. Every visitor shares one cache and one rate limit, which is what the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) asks for ("set up a proxy and also enable caching").
+Two things, deployed together with one `sam deploy`:
+
+1. **The lookup cache:** a small, polite caching proxy between the website and OpenStreetMap's free geocoders (below).
+2. **Neighborhood maps for any city:** the big cities built ahead of time, every other city the first time someone looks at it, published through CloudFront ([jump there](#neighborhood-maps-for-any-city)).
+
+## The lookup cache
+
+Every visitor shares one cache and one rate limit, which is what the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) asks for ("set up a proxy and also enable caching").
 
 ```
 browser ──► Lambda function URL ──► DynamoDB: cached answers (30 days)
@@ -15,6 +22,7 @@ browser ──► Lambda function URL ──► DynamoDB: cached answers (30 day
 | `GET /nominatim/reverse?lat=…&lon=…&zoom=…` | Nominatim reverse geocoding |
 | `GET /nominatim/search?q=…` | Nominatim search |
 | `GET /photon/reverse?lat=…&lon=…` | Photon reverse geocoding |
+| `GET /hoods/at?lat=…&lon=…` | Not a passthrough: asks for a neighborhood map of that spot ([below](#neighborhood-maps-for-any-city)) |
 | `GET /health` | `{"ok":true}` |
 
 Every answer carries `X-WNIT-Cache: hit` or `miss`. Nearby pins share answers: coordinates are rounded to about 11 m at street level, 110 m at town level and 1 km at county level. Unknown parameters are dropped. Esri is never routed through here, because Esri doesn't allow storing its results.
@@ -31,6 +39,15 @@ Almost nothing at hobby scale; most of it sits inside AWS's free tier:
 | CloudWatch Logs | small | kept 14 days |
 
 An answer takes 300–800 bytes in the table. A busy hobby month of 100,000 lookups costs a few cents. The template can also create a **$5/month budget alert**, which is worth it while you're learning.
+
+The neighborhood maps add, roughly:
+
+| Piece | What it costs |
+|---|---|
+| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$1.60 for the first run of the 160-city list, then only cities that are due (every 90 days) or that visitors ask for (at most 40 a day) |
+| S3 | a few hundred MB of maps: a few cents a month |
+| CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
+| SQS, EventBridge | free at this volume |
 
 ## One-time setup (about 30 minutes)
 
@@ -61,13 +78,17 @@ Suggested answers to the prompts:
 | Parameter CacheDays | `30` |
 | Parameter MaxConcurrency | `0` (or `10` to cap cost; new accounts sometimes can't) |
 | Parameter BudgetEmail | your email: creates the $5/month alert |
+| Parameter SiteUrl | your site, e.g. `https://www.jessepye.com/wnit/` (US cities' maps read Zillow's boundaries from it) |
+| Parameter DailyBuilds | `40` (on-demand maps per day) |
+| Parameter RebuildDays | `90` |
+| Parameter SeedSchedule | `rate(30 days)` |
 | Confirm changes before deploy | `y`: you'll see exactly what gets created |
 | Allow SAM CLI IAM role creation | `y` |
 | Disable rollback | `n` |
 | ApiFunction Function Url has no authentication. Is this okay? | `y`: it's a public, read-only cache |
 | Save arguments to configuration file | `y` (`samconfig.toml`, already git-ignored) |
 
-When it finishes it prints **`ApiUrl`**, something like `https://abc123….lambda-url.us-east-2.on.aws/`.
+`sam build` packages the map builder with `scripts/hoodmap/Makefile`: it needs `make` and Python 3 with pip (on Windows, use WSL), and downloads Linux builds of shapely and numpy, so no Docker. When the deploy finishes it prints **`ApiUrl`** (something like `https://abc123….lambda-url.us-east-2.on.aws/`) and **`HoodsUrl`** (something like `https://d1234abcd.cloudfront.net/hoods/`).
 
 ## Check it works
 
@@ -93,6 +114,45 @@ Commit and publish the site. Lookups now go through your cache; Esri and the bun
 
 Then **lock down who may call it**: run `sam deploy --guided` again and set `AllowedOrigins` to your site's exact origin(s), e.g. `https://wnit.app,https://jessepye.github.io`. Use scheme + host only, with no path or trailing slash.
 
+## Neighborhood maps for any city
+
+```
+big-city list ──schedule──┐
+(scripts/hoodmap/          ▼
+ cities.json)     SQS queue ──► builder Lambda (Python): fetch.py + build.py, one city per job
+                  ▲                │
+GET /hoods/at ────┘                ├──► S3: hoods/<city>.json, hoods/index.json ──► CloudFront ──► the site
+(the API, once per 0.1° cell)      └──► DynamoDB: the cell's status (what GET /hoods/at answers)
+```
+
+How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
+
+- **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
+- **The big cities** come from a schedule (every 30 days): it queues every city on the list with no map, or a map older than `RebuildDays`.
+- **Any other city:** `GET /hoods/at?lat=…&lon=…` queues a build the first time anyone asks about that 0.1° cell, then answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
+
+### Turn it on
+
+1. Deploy (above), then **start the big cities now** instead of waiting for the schedule:
+   ```sh
+   aws lambda invoke --function-name <BuilderFunctionName from the outputs> \
+     --payload '{"seed": true}' --cli-binary-format raw-in-base64-out out.json && cat out.json
+   # {"queued": 160}
+   ```
+   They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
+2. Point the website at both (in `index.html`), then commit and publish:
+   ```html
+   <meta name="wnit-api" content="https://abc123....lambda-url.us-east-2.on.aws/" />
+   <meta name="wnit-hoods" content="https://d1234abcd.cloudfront.net/hoods/" />
+   ```
+3. Check: `curl -s https://d1234abcd.cloudfront.net/hoods/index.json | head` lists the cities built so far, and `curl -s "$URL/hoods/at?lat=-37.81&lon=144.96"` asks for Melbourne (`{"status":"queued",…}`, a minute or two later `ready`).
+
+Build one city by hand: `aws lambda invoke --function-name <BuilderFunctionName> --payload '{"lat": 45.50, "lon": -73.57}' --cli-binary-format raw-in-base64-out out.json`.
+
+### When a build fails
+
+A job that fails twice moves to the **dead-letter queue** (`BuildDeadLetterQueue` in the outputs; SQS console → *Send and receive messages* shows them). The builder's CloudWatch log has the error. The cell answers `failed` for a day, then visitors' next look tries again. Common causes: Nominatim, Wikidata or OpenFreeMap was down for a moment (it retries on its own), or the city is too big for 15 minutes (make its entry in `cities.json` smaller with a nearby point, or lower `RADIUS_KM` in `fetch.py`).
+
 ## Change it / remove it
 
 ```sh
@@ -108,12 +168,17 @@ npm start                   # the site on http://localhost:8000
 # open http://localhost:8000/?api=http://localhost:8787   (?api= only works on localhost)
 ```
 
+The map builder runs locally too, without AWS: `scripts/hoodmap/add-city.sh <lat,lon>` builds into `data/hoods/` ([docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#add-or-rebuild-a-city-on-your-computer)). `npm run test:py` tests it, the builder included (with fake AWS).
+
 ## Troubleshooting
 
 - **The URL answers `403 Forbidden`.** Since October 2025 a public function URL needs two permissions (`lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`), and older SAM CLI versions only add the first. Upgrade the SAM CLI and `sam deploy` again.
 - **The browser console shows a CORS error.** `AllowedOrigins` doesn't include your site's exact origin.
 - **`503 Busy`.** More than about 9 brand-new lookups were queued at the same moment (1 per second, 10 s max wait). The app says "couldn't look that up" and the next try usually works.
 - **The deploy fails on `ReservedConcurrentExecutions`.** Your account's concurrency quota is still low (common on new accounts). Use `MaxConcurrency=0`.
+- **The deploy fails on the CloudFront distribution** ("Your account must be verified…"). Brand-new AWS accounts sometimes need a support case before they can create CloudFront distributions. Open one (Support → Create case → Account and billing), then deploy again.
+- **`sam build` fails in the builder.** It needs `make` and `python3 -m pip` (Python 3.9+). If pip can't find wheels, upgrade it: `python3 -m pip install -U pip`.
+- **The site never asks for maps.** Both meta tags must be set, and it only asks at zoom 11+ where the basemap shows a few neighborhood names. The browser console logs `[hoods]` warnings if CloudFront or the API can't be reached.
 
 ## Playing by the rules
 
@@ -121,5 +186,6 @@ npm start                   # the site on http://localhost:8000
 - New lookups are held to 1 per second for the whole app, using a DynamoDB conditional write that every Lambda instance shares. Requests identify themselves with a `User-Agent` (plus the optional contact email).
 - Answers expire after `CacheDays`, so map fixes show up eventually.
 - The cached data is still © OpenStreetMap contributors under the ODbL. The site shows the attribution, and if anyone asks for the cache, it's shareable under the same license.
+- The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, four at a time), four Nominatim lookups (through the same one-per-second slot as the cache) and one Wikidata query. Builds happen only for cities on the list, every 90 days, and for cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
 
-The code lives in `src/core.mjs` (all logic, tested in `tests/server.test.mjs`) and `src/handler.mjs` (wires up the AWS SDK). The resources are defined in `template.yaml`.
+The code lives in `src/core.mjs` (the cache, tested in `tests/server.test.mjs`), `src/hoods.mjs` (`GET /hoods/at`, tested in `tests/hoods-api.test.mjs`) and `src/handler.mjs` (wires up the AWS SDK). The map builder is `scripts/hoodmap/aws_builder.py` (tested in `tests/test_hoodmap_pipeline.py`). The resources are defined in `template.yaml`.

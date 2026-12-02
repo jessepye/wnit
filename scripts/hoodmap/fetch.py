@@ -61,6 +61,7 @@ CONTACT = os.environ.get('WNIT_CONTACT', '')
 RADIUS_KM = 30        # a city bigger than BIG_KM2 is cropped to this far from the point
 BIG_KM2 = 1500
 DISTRICT_KM2 = 20     # a "city" smaller than this inside a bigger one is a district of it
+PEOPLE_PER_KM2 = 5000 # for a listed city: the area its population suggests (dense, on purpose)
 ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'rail'}
 DISTRICTS = {'suburb', 'city_district', 'borough', 'quarter', 'neighbourhood', 'district', 'subdistrict', 'city_block'}
 CITY_KINDS = {'city', 'town', 'village', 'municipality', 'hamlet'}
@@ -322,7 +323,8 @@ def slug(text):
 def same(a, b):
     def n(s):
         s = unicodedata.normalize('NFKD', s or '').encode('ascii', 'ignore').decode().lower()
-        s = re.sub(r'\b(city of|city|greater|metropolis|municipality|metropolitan|province|prefecture)\b', ' ', s)
+        s = re.sub(r'\b(city|municipality|municipal corporation|metropolitan municipality|county|district) of\b', ' ', s)
+        s = re.sub(r'\b(city|greater|metropolis|municipality|metropolitan|province|prefecture)\b', ' ', s)
         return re.sub(r'[^a-z0-9]+', ' ', s).strip()
     return bool(n(a)) and n(a) == n(b)
 
@@ -369,8 +371,9 @@ class Place:
         return f'{self.name} ({self.kind}, {self.km2:.0f} km², {self.how})'
 
 
-def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10):
-    """The area to map for a point: a dict for city.json plus the limits (a lon/lat shape)."""
+def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, population=None):
+    """The area to map for a point: a dict for city.json plus the limits (a lon/lat shape).
+    name, wikidata and population come from the big-city list."""
     here = Point(lon, lat)
     params = dict(polygon_geojson=1, polygon_threshold=0.0003, addressdetails=1, extratags=1)
     r10 = nominatim('reverse', lat=lat, lon=lon, zoom=zoom, **params)
@@ -388,11 +391,19 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10):
             found += [Place(r, how) for r in nominatim('search', q=q, countrycodes=cc, limit=5, **params)]
     found = [p for p in found if p.shape is not None and p.shape.intersects(here)]
     pick, why = choose(found, name, wikidata, parent)
+    # A listed city made of many municipalities (Santiago, 32 of them) may match just the central
+    # one: if that's under a tenth of the area its population suggests, use a box of that area.
+    expect = population / PEOPLE_PER_KM2 if population else 0
+    if pick is not None and expect and pick.km2 < 0.1 * expect:
+        size = min(radius_km, max(8, round(math.sqrt(expect) / 2)))
+        why = f'"{pick.name}" ({pick.km2:.0f} km²) is only the middle of the city: {size} km around the point'
+        pick = None
     if pick is None:   # a city with no boundary in OpenStreetMap (Mumbai): a box around the point
-        size = round(radius_km * 2 / 3) if name else 12 if r10.get('type') in ('city', 'municipality') else 6
+        if not why:
+            size = round(radius_km * 2 / 3) if name else 12 if r10.get('type') in ('city', 'municipality') else 6
+            why = f'OpenStreetMap has no city limits here: {size} km around the point'
         limits = around(lat, lon, size)
         base = r10
-        why = f'OpenStreetMap has no city limits here: {size} km around the point'
         info = {'name': name or r10.get('name') or 'Here', 'osm': {'type': r10.get('osm_type'), 'id': r10.get('osm_id')},
                 'wikidata': wikidata or (r10.get('extratags') or {}).get('wikidata'), 'address': r10.get('address') or {}}
     else:
@@ -450,7 +461,7 @@ def choose(found, name, wikidata, parent):
 
 # ------------------------------------------------------------------ the downloads
 
-def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, decide=None):
+def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, decide=None, population=None):
     """Fills folder `out` (see the module doc). Returns city.json's contents, or None when
     there is nothing to map.
 
@@ -475,7 +486,7 @@ def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10,
         limits = shape(json.loads((out / 'limits.json').read_text())['geometry'])
         log(f'city: {city["name"]} ({city["id"]}), from city.json')
     else:
-        found = city_at(lat, lon, name, wikidata, radius_km, zoom)
+        found = city_at(lat, lon, name, wikidata, radius_km, zoom, population)
         if found is None:
             log(f'no city at {lat},{lon}')
             return None
@@ -645,6 +656,7 @@ def main(argv=None):
     ap.add_argument('at', help='lat,lon of any point in the city')
     ap.add_argument('--name', help='the city\'s name (big-city list): prefer the boundary with this name')
     ap.add_argument('--wikidata', help='the city\'s Wikidata item (big-city list), e.g. Q84')
+    ap.add_argument('--population', type=int, help='the city\'s population (big-city list)')
     ap.add_argument('--radius', type=float, default=RADIUS_KM, help='km kept around the point for very big cities')
     ap.add_argument('--zoom', type=int, default=10, help='Nominatim zoom for "the city here" (default 10)')
     ap.add_argument('--hoods', default=str(Path(__file__).resolve().parents[2] / 'data/hoods'),
@@ -653,7 +665,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     lat, lon = (float(v) for v in a.at.split(','))
     decide = leave_out(a.hoods, a.id) if a.hoods and Path(a.hoods).exists() else None
-    city = fetch(a.out, lat, lon, a.name, a.wikidata, a.radius, a.zoom, decide=decide)
+    city = fetch(a.out, lat, lon, a.name, a.wikidata, a.radius, a.zoom, decide=decide, population=a.population)
     if city is None:
         sys.exit(2)
     print(city['id'])

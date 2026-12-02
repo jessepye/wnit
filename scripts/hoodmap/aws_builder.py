@@ -217,7 +217,8 @@ def run(job):
         notes.update(n)
         return out
 
-    city = fetch.fetch(WORK / 'in', lat, lon, job.get('name'), job.get('wikidata'), decide=decide)
+    city = fetch.fetch(WORK / 'in', lat, lon, job.get('name'), job.get('wikidata'), decide=decide,
+                       population=job.get('population'))
     if notes.get('ready'):
         mark(cell, 'ready', 30 * DAY, city=json.dumps(notes['ready'], ensure_ascii=False))
         return notes['ready']
@@ -253,8 +254,8 @@ def seed(today=None):
         built = have.get(c['wikidata'], {}).get('built')
         return not built or (today - datetime.date.fromisoformat(built)).days >= REBUILD_DAYS
 
-    jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata']}
-            for c in listed_cities() if due(c)]
+    jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
+             'population': c.get('population')} for c in listed_cities() if due(c)]
     for k in range(0, len(jobs), 10):
         Aws.ready().sqs.send_message_batch(QueueUrl=os.environ['QUEUE_URL'], Entries=[
             {'Id': str(i), 'MessageBody': json.dumps(j, ensure_ascii=False)} for i, j in enumerate(jobs[k:k + 10])])

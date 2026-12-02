@@ -139,13 +139,15 @@ export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImp
   let coverage = null;
 
   function list() {
-    const remoteIndex = remote
-      ? getJson(new URL('index.json', remote)).then((j) => withUrls(j.cities, remote)).catch((err) => {
-          console.warn('[hoods] maps on AWS:', err.message); // the site still has its own
-          return [];
-        })
-      : [];
-    indexPromise ||= Promise.all([getJson(base).then((j) => withUrls(j.cities, base)), remoteIndex])
+    indexPromise ||= Promise.all([
+      getJson(base).then((j) => withUrls(j.cities, base)),
+      remote
+        ? getJson(new URL('index.json', remote)).then((j) => withUrls(j.cities, remote)).catch((err) => {
+            console.warn('[hoods] maps on AWS:', err.message); // the site still has its own
+            return [];
+          })
+        : [],
+    ])
       .then(([mine, built]) => (cities = mergeCities(mine, built, added)))
       .catch((err) => {
         indexPromise = null;

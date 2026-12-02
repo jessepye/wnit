@@ -202,6 +202,9 @@ test('maps built on AWS join the ones in this repo; for the same city the newer 
   assert.equal(list.find((c) => c.id === 'austin-us').url.endsWith('data/hoods/austin-us.json'), true);
   await h.lookup(48.8566, 2.3522);
   assert.ok(urls.includes('https://d1.cloudfront.net/hoods/paris-fr.json'));
+  await h.list();
+  await h.loadIn(2.2, 48.8, 2.5, 48.9);
+  assert.equal(urls.filter((u) => u.endsWith('index.json')).length, 2, 'each index is read once');
 });
 
 test('a map built while the page is open is added; covers() knows what is loaded', async () => {

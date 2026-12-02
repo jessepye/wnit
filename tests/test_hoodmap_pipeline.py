@@ -72,6 +72,7 @@ class Names(unittest.TestCase):
         self.assertEqual(fetch.slug('São Paulo'), 'sao-paulo')
         self.assertTrue(fetch.same('City of Westminster', 'Westminster'))
         self.assertTrue(fetch.same('Greater London', 'London'))
+        self.assertTrue(fetch.same('Municipality of Athens', 'Athens'))
         self.assertFalse(fetch.same('New York', 'York'))
 
 
@@ -113,6 +114,20 @@ class CityRule(unittest.TestCase):
         w, s, e, n = limits.bounds
         self.assertLess((e - w) * 91, 61)   # km: cropped to 30 km each way
         self.assertTrue(limits.contains(Point(139.7005, 35.6595)))   # Shibuya
+
+    def test_a_listed_city_that_matches_only_its_center_gets_a_box_its_size(self):
+        center = {'name': 'Santiago', 'addresstype': 'city', 'type': 'administrative', 'category': 'boundary',
+                  'osm_type': 'relation', 'osm_id': 7, 'extratags': {}, 'address': {'city': 'Santiago', 'country_code': 'cl'},
+                  'geojson': mapping(box(-70.67, -33.46, -70.63, -33.42))}   # ~16 km2
+        real = fetch.nominatim
+        fetch.nominatim = lambda path, **p: center if path == 'reverse' else [center]
+        try:
+            city, limits = fetch.city_at(-33.44, -70.65, 'Santiago', 'Q2887', population=6_257_516)
+        finally:
+            fetch.nominatim = real
+        self.assertIn('only the middle of the city', city['why'])
+        self.assertGreater(fetch.km2(limits), 1000)
+        self.assertEqual(city['id'], 'santiago-cl')
 
     def test_a_city_with_no_boundary_gets_a_box(self):
         node = {'name': 'Somewhere', 'addresstype': 'city', 'type': 'city', 'category': 'place', 'osm_type': 'node',
