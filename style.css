@@ -524,7 +524,7 @@ body {
   font-size: 14px;
 }
 
-/* ---------- neighborhood map preview switcher (?hoods=) ---------- */
+/* ---------- neighborhood map switcher (shown near Austin) ---------- */
 
 .hoodbar {
   position: fixed;
@@ -539,6 +539,10 @@ body {
   box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+.hoodbar[hidden] {
+  display: none;
 }
 
 .hoodbar-title {

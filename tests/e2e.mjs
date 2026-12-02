@@ -196,9 +196,9 @@ if (!LIVE) {
     await page.locator('#about[open]').waitFor();
     assert.equal(await text(page, '#about-title'), '“Hyde Park”');
     assert.match(await text(page, '#about-why'), /agree/);
-    assert.equal(await page.locator('.src').count(), 6);
+    assert.equal(await page.locator('.src').count(), 7);
     await allSourcesAnswered(page);
-    for (const id of ['auto', 'osm', 'photon', 'zillow', 'esri']) assert.match(await says(page, id).textContent(), /^Hyde Park/, id);
+    for (const id of ['auto', 'osm', 'photon', 'zillow', 'esri', 'hoodmap']) assert.match(await says(page, id).textContent(), /^Hyde Park/, id);
     assert.match(await says(page, 'labels').textContent(), /^Austin/, 'no recorded Austin tile, so labels fall back to the city');
     const levels = await page.locator('#levels li').allTextContents();
     assert.ok(levels.some((l) => /county\s*Travis County/i.test(l)), levels.join(' / '));
@@ -243,14 +243,19 @@ if (!LIVE) {
     assert.match(await says(page, 'zillow').textContent(), /^Southeast/);
   });
 
-  await scenario('neighborhood map preview (?hoods=): switcher, and its own answer in "?"', GPS, async (page) => {
-    await page.goto(`${BASE}?hoods=auto`);
+  await scenario('neighborhood map: on by default in Austin, switcher remembered, its own answer in "?"', GPS, async (page) => {
+    await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
     await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
     await page.locator('.hoodbar [data-mode="labels"]').click();
     await page.waitForFunction(() => window.wnit.hoods.mode === 'labels');
-    assert.equal(new URL(page.url()).searchParams.get('hoods'), 'labels');
-    assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
+    assert.equal(new URL(page.url()).search, '', 'nothing added to the address');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoods')), 'labels');
+    await page.waitForTimeout(1100); // each page load has its own 1 request/s queue: keep the spacing rule across the reload
+    await page.reload();
+    await hood(page, /^Hyde Park$/);
+    await page.locator('.hoodbar [data-mode="labels"][aria-pressed="true"]').waitFor();
+    await page.locator('.hoodbar [data-mode="auto"]').click();
 
     await page.click('#why');
     await page.locator('#about[open]').waitFor();

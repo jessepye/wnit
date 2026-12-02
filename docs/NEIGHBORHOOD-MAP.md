@@ -1,11 +1,11 @@
-# The neighborhood map (preview)
+# The neighborhood map (Austin)
 
-WNIT can now draw its **own neighborhood map** on top of the normal map: every spot in Austin belongs to exactly one shape, the shapes follow real streets, creeks and the river, and they nest (Clarksville sits inside Old West Austin). It's a proof of concept, Austin only, and **off unless the address asks for it**:
+WNIT can now draw its **own neighborhood map** on top of the normal map: every spot in Austin belongs to exactly one shape, the shapes follow real streets, creeks and the river, and they nest (Clarksville sits inside Old West Austin). It covers Austin so far, and it's **on by default** whenever the map shows Austin:
 
-- Locally: `npm start`, then open <http://localhost:8000/?hoods=auto#30.28050,-97.76000>
-- On the live site, once this branch is merged to `main`: `https://www.jessepye.com/wnit/?hoods=auto`
+- On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000>
+- Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
 
-A small panel on the map switches between the options below. With the preview on, the "?" panel also lists **"WNIT neighborhood map (preview)"** as a data source, so you can tap around and compare its answers with the others.
+A small switcher in the corner (shown only while the map is near Austin) picks one of the options below, or turns the layer off. The choice is remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
 <p>
   <img src="screenshots/hoodmap-areas.jpg" width="32%" alt="Central Austin, areas level: about 90 shapes">
@@ -81,7 +81,7 @@ Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads the inputs, and `script
 
 The only hand-written part is a spelling table for the City's names ("Saint Edwards" → "St. Edward's", "Mlk" → "MLK"). Every *decision* comes from the rules above.
 
-**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. The data comes to 1.4 MB, about 350 KB when compressed in transit, and downloads only when the preview is on.
+**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. The data comes to 1.4 MB, about 350 KB when compressed in transit, and downloads only once the map shows Austin up close (zoom 8 or more), so visitors elsewhere never download it.
 
 ## Known issues (good candidates for a follow-up)
 
@@ -109,6 +109,6 @@ npm test                                                  # tests/hoodmap.test.m
 
 - **What already works anywhere:** the label path (every label → blocks → grouped levels) needs only OpenStreetMap labels, streets and Wikidata, which every city has. It's what draws Austin's suburbs today.
 - **What's Austin-specific:** the planning areas (Zillow covers 151 US cities, and many cities publish their own), the city box and the spelling table.
-- **Packaging:** one JSON file per city is fine for a preview. For many cities, build vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) once, host them as a static file, and let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
+- **Packaging:** one JSON file per city is fine for a few cities. For many cities, build vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) once, host them as a static file, and let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
 - **Better inputs:** OpenStreetMap's full data (from Geofabrik extracts) has each label's own Wikidata link and any neighborhood outlines mappers drew. That beats matching by name.
-- **Licensing, before this goes beyond a preview:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's copy of the planning areas is CC BY-SA. Mixing two different share-alike licenses in one file is murky. The fix is to use the City of Austin's own planning-area file from its open data portal (check its license) instead of Zillow's copy.
+- **Licensing, before this grows beyond Austin:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's copy of the planning areas is CC BY-SA. Mixing two different share-alike licenses in one file is murky. The fix is to use the City of Austin's own planning-area file from its open data portal (check its license) instead of Zillow's copy.
