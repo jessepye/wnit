@@ -8,6 +8,7 @@ import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
 import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
+import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -31,12 +32,24 @@ const EMPTY = { type: 'FeatureCollection', features: [] };
 const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 
 const ids = [
-  'search', 'q', 'locate', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
+  'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
   'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
+// localStorage, when the browser allows it (source choice, light/dark, switcher state).
+const storage = (() => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null; // blocked: choices just aren't remembered
+  }
+})();
+
+// Light/dark: the system's setting, unless the top-bar button picked the other one.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let themeChoice = savedChoice(storage);
+const isDark = () => themeOf(themeChoice, systemDark.matches) === 'dark';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // -------------------------------------------------------------- sources
@@ -96,10 +109,25 @@ function persistSource(id) {
 const map = new maplibregl.Map({ container: 'map', ...WORLD, attributionControl: false });
 
 // One basemap, recolored as it loads with a day or night palette (src/mapstyle.js).
-function applyTheme(isDark) {
-  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (isDark ? nightStyle(next) : dayStyle(next)) });
+let mapIsDark = null;
+function applyTheme() {
+  const darkNow = isDark();
+  if (themeChoice === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = themeChoice;
+  els.theme.dataset.showing = darkNow ? 'dark' : 'light';
+  els.theme.title = els.theme.ariaLabel = darkNow ? 'Switch to light mode' : 'Switch to dark mode';
+  if (darkNow === mapIsDark) return;
+  mapIsDark = darkNow;
+  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (darkNow ? nightStyle(next) : dayStyle(next)) });
 }
-applyTheme(dark.matches);
+applyTheme();
+// Phones: three buttons share the top bar, so the search box gets a shorter hint.
+if (matchMedia('(max-width: 719px)').matches) els.q.placeholder = 'Search a place';
+els.theme.addEventListener('click', () => {
+  themeChoice = toggledChoice(themeChoice, systemDark.matches);
+  saveChoice(themeChoice, storage);
+  applyTheme();
+});
 map.addControl(
   new maplibregl.AttributionControl({
     compact: true,
@@ -128,17 +156,10 @@ map.on('style.load', () => {
     firstLabel,
   );
 });
-dark.addEventListener('change', (e) => applyTheme(e.matches));
+systemDark.addEventListener('change', applyTheme);
 
 let switcher = null;
-const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches, onUpdate: () => switcher?.sync() });
-const storage = (() => {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return null; // blocked: the choice just isn't remembered
-  }
-})();
+const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => switcher?.sync() });
 switcher = mountSwitcher(hoodLayers, {
   onChange: (mode) => rememberMode(mode, storage),
   storage,

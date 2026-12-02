@@ -210,6 +210,7 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/nominatim.js` | Polite networking (queue, spacing, cache) |
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
+| `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |

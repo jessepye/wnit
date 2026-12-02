@@ -12,8 +12,9 @@
   color-scheme: light dark;
 }
 
+/* Dark: when the system says so (unless the page's button picked light), or when the button picked dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --accent: #ff7a33;
     --accent-ink: #1a0d05;
     --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
@@ -23,6 +24,22 @@
     --border: rgba(255, 255, 255, 0.1);
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
   }
+}
+
+:root[data-theme='dark'] {
+  --accent: #ff7a33;
+  --accent-ink: #1a0d05;
+  --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
+  --fg: #f1f0ee;
+  --muted: #b0aca7;
+  --panel: rgba(30, 30, 32, 0.95);
+  --border: rgba(255, 255, 255, 0.1);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -54,12 +71,13 @@ body {
   left: calc(env(safe-area-inset-left) + var(--gap));
   right: calc(env(safe-area-inset-right) + var(--gap));
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
 }
 
 .search,
 .locate,
+.theme-btn,
 .results,
 .card,
 .toast {
@@ -128,6 +146,22 @@ body {
   border-radius: 14px;
   width: 48px;
   height: 48px;
+}
+
+.theme-btn {
+  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+}
+
+/* the button shows where it takes you: a moon in light mode, a sun in dark */
+.theme-btn .sun,
+.theme-btn[data-showing='dark'] .moon {
+  display: none;
+}
+
+.theme-btn[data-showing='dark'] .sun {
+  display: block;
 }
 
 .locate .dot {

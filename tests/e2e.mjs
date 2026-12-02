@@ -292,6 +292,25 @@ if (!LIVE) {
     await page.locator('.hoodbar-modes').waitFor();
   });
 
+  await scenario('light/dark button: flips the page, survives a reload, flips back to following the system', GPS, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const light = await background();
+    assert.equal(await page.getAttribute('#theme', 'aria-label'), 'Switch to dark mode');
+    await page.click('#theme');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    assert.notEqual(await background(), light);
+    assert.equal(await page.getAttribute('#theme', 'aria-label'), 'Switch to light mode');
+    await page.waitForTimeout(1100); // keep Nominatim's 1 request/s across the reload
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'set before the page draws');
+    await page.click('#theme');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined, 'back to the system');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.theme')), null);
+    assert.equal(await background(), light);
+  });
+
   await scenario('source choice survives a reload', {}, async (page) => {
     await page.goto(`${BASE}?source=photon#30.30600,-97.72900`);
     await hood(page, /^Hyde Park$/);
