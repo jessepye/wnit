@@ -51,8 +51,9 @@ export function tilesFor(lat, lon, z = LABEL_ZOOM) {
 
 /**
  * Reads one layer of a Mapbox Vector Tile (protobuf): its features' type,
- * properties and point geometry. Just enough for labels; lines and polygons
- * are skipped. Spec: https://github.com/mapbox/vector-tile-spec
+ * properties and point geometry. Just enough for labels. Lines and polygons
+ * keep their raw drawing commands in `geometry` (scripts/hoodmap/fetch.mjs
+ * decodes those). Spec: https://github.com/mapbox/vector-tile-spec
  */
 export function readLayer(bytes, wanted) {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -108,8 +109,8 @@ export function readLayer(bytes, wanted) {
   };
 
   const feature = (end, layer) => {
-    const f = { type: 0, properties: {}, points: [] };
     const geometry = [];
+    const f = { type: 0, properties: {}, points: [], geometry };
     fields(end, (field, wire) => {
       if (field === 2 && wire === 2) {
         const stop = varint() + pos;

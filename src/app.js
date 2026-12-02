@@ -6,6 +6,7 @@
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
+import { createHoodData, createHoodLayers, createHoodMapSource, modeFromUrl, mountSwitcher } from './hoodmap.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -58,6 +59,11 @@ const SOURCES = {
   zillow,
   esri: createEsriSource(),
 };
+// WNIT's own neighborhood map: a preview, only when the URL asks for it (?hoods=auto).
+const hoodMode = modeFromUrl();
+const hoodData = createHoodData();
+if (hoodMode) SOURCES.hoodmap = createHoodMapSource(hoodData);
+const sourceIds = hoodMode ? [...SOURCE_IDS, 'hoodmap'] : SOURCE_IDS;
 const findOutline = createOutlineFinder({ nominatim, zillow });
 const waterAt = createWaterLookup();
 
@@ -65,10 +71,10 @@ let sourceId = initialSource();
 
 function initialSource() {
   const fromUrl = new URLSearchParams(location.search).get('source');
-  if (SOURCE_IDS.includes(fromUrl)) return fromUrl;
+  if (sourceIds.includes(fromUrl)) return fromUrl;
   try {
     const saved = localStorage.getItem('wnit.source');
-    if (SOURCE_IDS.includes(saved)) return saved;
+    if (sourceIds.includes(saved)) return saved;
   } catch {
     /* storage blocked: fine */
   }
@@ -124,6 +130,22 @@ map.on('style.load', () => {
   );
 });
 dark.addEventListener('change', (e) => map.setStyle(e.matches ? STYLE.dark : STYLE.light, { diff: false }));
+
+const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches });
+if (hoodMode) {
+  const switcher = mountSwitcher(hoodLayers, {
+    onChange(mode) {
+      const url = new URL(location.href);
+      url.searchParams.set('hoods', mode);
+      history.replaceState(null, '', url);
+    },
+  });
+  map.on('zoomend', switcher.sync);
+  hoodLayers
+    .setMode(hoodMode)
+    .then(switcher.sync)
+    .catch((err) => console.warn('[hoods]', err.message));
+}
 
 function setBoundary(b) {
   boundaryData = b ? { type: 'Feature', properties: { name: b.name, from: b.from || 'osm' }, geometry: b.geometry } : EMPTY;
@@ -374,7 +396,7 @@ els.about.addEventListener('click', (e) => {
 
 function buildSourceList() {
   els.sourceList.replaceChildren(
-    ...SOURCE_IDS.map((id) => {
+    ...sourceIds.map((id) => {
       const row = el('label', 'src');
       const input = el('input');
       input.type = 'radio';
@@ -392,7 +414,7 @@ function buildSourceList() {
 
 /** Ask every source about this spot (each is polite and cached) and show what it says. */
 function compareAll(s) {
-  for (const id of SOURCE_IDS) {
+  for (const id of sourceIds) {
     reportFor(s, id)
       .then((report) => {
         if (s !== spot) return;
@@ -581,4 +603,5 @@ window.wnit = {
   get boundary() {
     return boundaryData;
   },
+  hoods: hoodLayers,
 };

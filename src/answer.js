@@ -93,6 +93,7 @@ const WHO = {
   photon: 'Photon (OpenStreetMap data)',
   zillow: "Zillow's neighborhood boundaries",
   esri: "Esri's World Geocoder",
+  hoodmap: "WNIT's own neighborhood map",
 };
 
 /** Plain-language reasons for an answer, as a list of sentences. */
@@ -104,6 +105,13 @@ export function explain(answer, report, { outline = null } = {}) {
   switch (answer.kind) {
     case 'neighborhood': {
       const m = report.merge;
+      if (report.hoodmap) {
+        const { names } = report.hoodmap;
+        const parents = [names[2], names[1]].filter((n, i, all) => n && !sameName(n, answer.title) && all.indexOf(n) === i);
+        out.push(`On WNIT's own neighborhood map (a preview, Austin only), your pin is in “${answer.title}”${parents.length ? `, inside ${parents.map((n) => `“${n}”`).join(', inside ')}` : ''}.`);
+        out.push("Its shapes follow streets and creeks. They're made from OpenStreetMap's labels, the City's planning areas and Wikipedia, and they nest: zoom out and the smaller ones merge into bigger ones.");
+        break;
+      }
       if (report.label) {
         out.push(`“${answer.title}” is the neighborhood name printed on the map nearest your pin (${formatKm(report.label.km)} away; OpenStreetMap data).`);
         const others = [];
@@ -184,6 +192,9 @@ export function levelLabel(key) {
       town: 'town',
       locality: 'locality',
       neighborhood: 'neighborhood',
+      'hood-label': 'smallest',
+      'hood-neighborhood': 'neighborhood',
+      'hood-area': 'area',
     }[key] || key
   );
 }
@@ -193,7 +204,7 @@ export function levelsOf(report) {
   const rows = report.neighborhoods.map((n) => ({
     label: levelLabel(n.key),
     name: n.name,
-    note: n.adminCode ? 'skipped: looks like an admin code' : n.weak ? 'land-use name, used only as a last resort' : '',
+    note: n.adminCode ? 'skipped: looks like an admin code' : n.weak ? 'land-use name, used only as a last resort' : n.why || '',
   }));
   if (report.settlement) {
     rows.push({

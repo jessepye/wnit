@@ -15,8 +15,15 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - ✋ Drag the pin or tap anywhere; search an address, or paste `lat, lon`
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🌙 Dark mode, phone + desktop layouts, no ads, no tracking, no API keys
+- 🧩 **New, preview (Austin):** WNIT's own neighborhood map. Add `?hoods=auto` to the address to see nested shapes that follow the streets: areas when zoomed out, neighborhoods, then every label up close. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+## Neighborhood map (preview)
+
+<img src="docs/screenshots/hoodmap-areas-city.jpg" width="640" alt="Austin with WNIT's own neighborhood map at the 'areas' level">
+
+Every spot in Austin gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, the City's planning areas and Wikipedia (`scripts/hoodmap/`, about 7 seconds), and drawn faintly under the streets so the normal map stays in charge. It's off unless the address has `?hoods=auto` (or `areas`, `neighborhoods`, `labels`). With it on, the "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
 
 ## Data sources
 
@@ -47,8 +54,8 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 ## Test it
 
 ```sh
-npm test           # 56 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache
-npm run e2e        # 13 browser scenarios with recorded answers (needs Playwright, see below)
+npm test           # 61 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map
+npm run e2e        # 14 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
 ```
 
@@ -70,6 +77,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/hood.js`**: reads OSM's address levels, demotes admin codes ("Manhattan Community Board 7", "RW 05", "Kitazawa 2"), and does point-in-polygon geometry.
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share.
+- **`src/hoodmap.js`**: the neighborhood map preview: draws `data/hoods/austin.json` under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
   ```sh
   npm pack hoods@1.2.0 oceans-seas.geojson@0.5.0 && mkdir -p /tmp/hoods /tmp/seas
@@ -85,4 +93,4 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 
 ## Credits and licenses
 
-Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. MapLibre GL JS (BSD-3-Clause) is vendored in `vendor/`. The test fixtures are recorded responses from those services.
+Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. The neighborhood map preview (`data/hoods/`) is derived from OpenStreetMap (ODbL), Zillow's copy of the City of Austin planning areas (CC BY-SA 3.0) and Wikidata (CC0); see the licensing note in [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md). MapLibre GL JS (BSD-3-Clause) is vendored in `vendor/`. The test fixtures are recorded responses from those services.

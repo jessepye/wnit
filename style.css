@@ -524,6 +524,109 @@ body {
   font-size: 14px;
 }
 
+/* ---------- neighborhood map preview switcher (?hoods=) ---------- */
+
+.hoodbar {
+  position: fixed;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + var(--gap) + 48px + 8px);
+  left: calc(env(safe-area-inset-left) + var(--gap));
+  right: calc(env(safe-area-inset-right) + var(--gap));
+  padding: 8px 10px 7px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.hoodbar-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.hoodbar-title span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.hoodbar-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hoodbar-modes button {
+  appearance: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hoodbar-modes button[aria-pressed='true'] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+
+.hoodbar-modes button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.hoodbar-status {
+  margin: 6px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.hoodbar-modes .short {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  /* phones: one compact row, so the map keeps the room */
+  .hoodbar {
+    padding: 6px 8px;
+  }
+
+  .hoodbar-title {
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+
+  .hoodbar-modes {
+    flex-wrap: nowrap;
+  }
+
+  .hoodbar-modes button {
+    flex: 1;
+    min-height: 28px;
+    padding: 0 4px;
+    font-size: 12.5px;
+  }
+
+  .hoodbar-modes .long,
+  .hoodbar-status {
+    display: none;
+  }
+
+  .hoodbar-modes .short {
+    display: inline;
+  }
+}
+
 /* ---------- map controls ---------- */
 
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
@@ -556,6 +659,12 @@ body {
 
   .credits {
     display: none;
+  }
+
+  .hoodbar {
+    left: auto;
+    top: calc(env(safe-area-inset-top) + var(--gap));
+    width: 300px;
   }
 
   .results {

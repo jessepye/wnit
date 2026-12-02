@@ -206,7 +206,8 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/hood.js` | OSM address parsing, admin-code filter, geometry (point-in-polygon) |
 | `src/nominatim.js` | Polite networking (queue, spacing, cache) |
 | `src/config.js` | Where to send lookups (direct, or your cache) |
-| `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs` |
+| `src/hoodmap.js` | The neighborhood map preview (`?hoods=auto`): drawing, levels by zoom, lookups |
+| `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |
 | `server/` | The AWS lookup cache (code + template + deploy guide) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
