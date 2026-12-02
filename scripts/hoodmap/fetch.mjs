@@ -1,33 +1,35 @@
 // Downloads everything scripts/hoodmap/build.py needs for one city into a
-// folder. Polite and one-off: ~520 map tiles from OpenFreeMap (the same tiles
-// the site draws), one Nominatim lookup and one Wikidata query.
+// folder. Polite and one-off: a few hundred map tiles from OpenFreeMap (the
+// same tiles the site draws), one Nominatim lookup and one Wikidata query.
 //
-//   node scripts/hoodmap/fetch.mjs <out dir>
+//   node scripts/hoodmap/fetch.mjs <out dir> <lat>,<lon> [zoom]
+//
+// <lat>,<lon> is any point inside the city. The city is whatever OpenStreetMap
+// boundary Nominatim returns there at "city" zoom (10); pass another zoom if
+// that picks a county or a single district instead.
 //
 // Writes:
+//   city.json      the city: name, OSM id, region, country, bounding box
 //   limits.json    the city limits (Nominatim, OpenStreetMap boundary)
 //   labels.json    neighborhood labels (map tiles, zoom 14, "place" layer)
 //   lines.json     roads, rail and rivers (zoom 13, "transportation" + "waterway")
 //   streams.json   creeks (zoom 13, "waterway")
 //   water.json     lakes and rivers as areas (zoom 13, "water")
+//   boundaries.json  official district lines inside cities (zoom 13, "boundary", admin level 9-10)
 //   wikidata.json  every Wikidata item in the box with an English Wikipedia article
 //
 // Data © OpenStreetMap contributors (ODbL); Wikidata is CC0.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lonLatOf, readLayer, tileOf } from '../../src/labels.js';
 
-const CITY = {
-  name: 'Austin',
-  center: { lat: 30.2672, lon: -97.7431 },
-  box: { w: -97.94, s: 30.1, e: -97.56, n: 30.52 },
-};
 const UA = { 'User-Agent': 'wnit-hoodmap/0.1 (neighborhood map build; https://github.com/jessepye/wnit)' };
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'rail']);
 
-const out = process.argv[2];
-if (!out) {
-  console.error('usage: node scripts/hoodmap/fetch.mjs <out dir>');
+const [out, at, zoomArg] = process.argv.slice(2);
+const [lat, lon] = (at || '').split(',').map(Number);
+if (!out || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+  console.error('usage: node scripts/hoodmap/fetch.mjs <out dir> <lat>,<lon> [zoom]   e.g. ... /tmp/austin 30.2672,-97.7431');
   process.exit(1);
 }
 mkdirSync(out, { recursive: true });
@@ -36,6 +38,8 @@ const save = (name, data) => {
   console.log(`wrote ${name}`);
 };
 const fc = (features) => ({ type: 'FeatureCollection', features });
+// Steps whose file already exists are skipped, so an interrupted run can resume.
+const have = (name) => existsSync(join(out, name));
 
 async function getJson(url, init) {
   const res = await fetch(url, init);
@@ -118,14 +122,54 @@ async function eachTile(z, layers, onLayer) {
 
 // ------------------------------------------------------------------- main
 
-// 1. City limits: Nominatim's reverse lookup at city zoom returns the boundary.
-const q = new URLSearchParams({ format: 'jsonv2', lat: CITY.center.lat, lon: CITY.center.lon, zoom: 10, polygon_geojson: 1, polygon_threshold: 0.0003 });
-const city = await getJson(`https://nominatim.openstreetmap.org/reverse?${q}`, { headers: UA });
-save('limits.json', { type: 'Feature', properties: { name: city.name }, geometry: city.geojson });
+// 1. The city and its limits: Nominatim's reverse lookup at city zoom returns the boundary.
+let CITY;
+if (have('city.json') && have('limits.json')) {
+  CITY = JSON.parse(readFileSync(join(out, 'city.json'), 'utf8'));
+  console.log(`city: ${CITY.name} (${CITY.id}), from city.json`);
+} else {
+  CITY = await findCity();
+}
+
+async function findCity() {
+  const q = new URLSearchParams({
+    format: 'jsonv2', lat, lon, zoom: zoomArg || 10, polygon_geojson: 1, polygon_threshold: 0.0003, 'accept-language': 'en', addressdetails: 1,
+  });
+  const city = await getJson(`https://nominatim.openstreetmap.org/reverse?${q}`, { headers: UA });
+  if (!/Polygon/.test(city.geojson?.type || '')) {
+    console.error(`No city boundary at ${lat},${lon} (got ${city.geojson?.type || 'nothing'} for "${city.name}"). Try another zoom.`);
+    process.exit(1);
+  }
+  const flat = (g) => (g.type === 'Polygon' ? g.coordinates.flat() : g.coordinates.flat(2));
+  const pts = flat(city.geojson);
+  const pad = 0.01;
+  const box = {
+    w: Math.min(...pts.map((p) => p[0])) - pad,
+    s: Math.min(...pts.map((p) => p[1])) - pad,
+    e: Math.max(...pts.map((p) => p[0])) + pad,
+    n: Math.max(...pts.map((p) => p[1])) + pad,
+  };
+  const cc = city.address?.country_code || '';
+  const slug = (t) => t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const found = {
+    id: `${slug(city.name)}-${cc}`,
+    name: city.name,
+    osm: { type: city.osm_type, id: city.osm_id },
+    region: city.address?.state || city.address?.province || city.address?.region || null,
+    country: city.address?.country || null,
+    countryCode: cc,
+    center: { lat, lon },
+    box,
+  };
+  console.log(`city: ${found.name} (${found.id}), ${found.region || '-'}, ${found.country}; box ${JSON.stringify(box)}`);
+  save('city.json', found);
+  save('limits.json', { type: 'Feature', properties: { name: city.name }, geometry: city.geojson });
+  return found;
+}
 
 // 2. Neighborhood labels (zoom 14 is the only zoom that has them all).
 const labels = new Map();
-await eachTile(14, ['place'], (_, layer, t) => {
+if (!have('labels.json')) await eachTile(14, ['place'], (_, layer, t) => {
   for (const f of layer.features) {
     const p = f.properties;
     if (f.type !== 1 || !['neighbourhood', 'suburb', 'quarter'].includes(p.class)) continue;
@@ -136,15 +180,23 @@ await eachTile(14, ['place'], (_, layer, t) => {
     labels.set(key, { type: 'Feature', properties: { name, cls: p.class, rank: p.rank }, geometry: { type: 'Point', coordinates: [+lon.toFixed(6), +lat.toFixed(6)] } });
   }
 });
-save('labels.json', fc([...labels.values()]));
+if (!have('labels.json')) save('labels.json', fc([...labels.values()]));
 
 // 3. Streets, rail, rivers, creeks and water areas (zoom 13 has every street).
 const lines = [];
 const streams = [];
 const water = [];
-await eachTile(13, ['transportation', 'waterway', 'water'], (name, layer, t) => {
+const boundaries = [];
+const haveLines = have('lines.json') && have('streams.json') && have('water.json') && have('boundaries.json');
+if (!haveLines) await eachTile(13, ['transportation', 'waterway', 'water', 'boundary'], (name, layer, t) => {
   for (const f of layer.features) {
     const p = f.properties;
+    if (name === 'boundary') {
+      if (f.type === 2 && p.admin_level >= 9 && !p.maritime) {
+        boundaries.push({ type: 'Feature', properties: { admin_level: p.admin_level }, geometry: toGeometry(f, layer.extent, t) });
+      }
+      continue;
+    }
     if (p.brunnel === 'tunnel') continue;
     if (name === 'transportation' && f.type === 2 && ROADS.has(p.class)) {
       lines.push({ type: 'Feature', properties: { cls: p.class }, geometry: toGeometry(f, layer.extent, t) });
@@ -157,13 +209,17 @@ await eachTile(13, ['transportation', 'waterway', 'water'], (name, layer, t) => 
     }
   }
 });
-save('lines.json', fc(lines));
-save('streams.json', fc(streams));
-save('water.json', fc(water));
+if (!haveLines) {
+  save('lines.json', fc(lines));
+  save('streams.json', fc(streams));
+  save('water.json', fc(water));
+  save('boundaries.json', fc(boundaries));
+}
 
 // 4. Wikidata: which places have an English Wikipedia article (and of what kind).
-const { w, s, e, n } = CITY.box;
-const sparql = `SELECT ?item ?itemLabel ?article ?lat ?lon ?links (GROUP_CONCAT(DISTINCT ?classLabel; separator="|") AS ?classes) WHERE {
+// Dense cities (Paris) have too many articles for one query: split the box
+// into quarters until each part answers in time.
+const sparqlFor = ({ w, s, e, n }) => `SELECT ?item ?itemLabel ?article ?lat ?lon ?links (GROUP_CONCAT(DISTINCT ?classLabel; separator="|") AS ?classes) WHERE {
   SERVICE wikibase:box { ?item wdt:P625 ?loc .
     bd:serviceParam wikibase:cornerWest "Point(${w} ${n})"^^geo:wktLiteral .
     bd:serviceParam wikibase:cornerEast "Point(${e} ${s})"^^geo:wktLiteral . }
@@ -173,18 +229,41 @@ const sparql = `SELECT ?item ?itemLabel ?article ?lat ?lon ?links (GROUP_CONCAT(
   OPTIONAL { ?item wdt:P31 ?class . ?class rdfs:label ?classLabel . FILTER(LANG(?classLabel) = "en") }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 } GROUP BY ?item ?itemLabel ?article ?lat ?lon ?links`;
-const wd = await getJson(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
-  headers: { ...UA, Accept: 'application/sparql-results+json' },
-});
-save(
-  'wikidata.json',
-  wd.results.bindings.map((b) => ({
-    id: b.item.value.split('/').pop(),
-    name: b.itemLabel.value,
-    wikipedia: b.article.value,
-    lat: +b.lat.value,
-    lon: +b.lon.value,
-    links: +b.links.value,
-    classes: (b.classes?.value || '').split('|').filter(Boolean),
-  })),
-);
+
+async function wikidataIn(box, depth = 0) {
+  try {
+    const wd = await getJson(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparqlFor(box))}`, {
+      headers: { ...UA, Accept: 'application/sparql-results+json' },
+    });
+    return wd.results.bindings;
+  } catch (err) {
+    // a timeout shows up as a 5xx, or as the connection being cut
+    if (depth >= 4 || /^4\d\d /.test(err.message)) throw err;
+    console.log(`  Wikidata: too much in one go (${err.message.slice(0, 40)}), splitting the box`);
+    const mx = (box.w + box.e) / 2;
+    const my = (box.s + box.n) / 2;
+    const parts = [
+      { w: box.w, s: box.s, e: mx, n: my }, { w: mx, s: box.s, e: box.e, n: my },
+      { w: box.w, s: my, e: mx, n: box.n }, { w: mx, s: my, e: box.e, n: box.n },
+    ];
+    const out = [];
+    for (const part of parts) out.push(...(await wikidataIn(part, depth + 1))); // one at a time
+    return out;
+  }
+}
+
+if (!have('wikidata.json')) {
+  const rows = new Map();
+  for (const b of await wikidataIn(CITY.box)) {
+    rows.set(b.item.value, {
+      id: b.item.value.split('/').pop(),
+      name: b.itemLabel.value,
+      wikipedia: b.article.value,
+      lat: +b.lat.value,
+      lon: +b.lon.value,
+      links: +b.links.value,
+      classes: (b.classes?.value || '').split('|').filter(Boolean),
+    });
+  }
+  save('wikidata.json', [...rows.values()]);
+}

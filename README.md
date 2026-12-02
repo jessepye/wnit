@@ -16,28 +16,28 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Phone + desktop layouts, no ads, no tracking, no API keys
-- 🧩 **WNIT's own neighborhood map (Austin, so far):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
+- 🧩 **WNIT's own neighborhood map (Austin, Seattle, Berlin and Paris so far):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
-## Neighborhood map (Austin)
+## Neighborhood map
 
 <img src="docs/screenshots/hoodmap-areas-city.jpg" width="640" alt="Austin with WNIT's own neighborhood map at the 'areas' level">
 
-Every spot in Austin gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, the City's planning areas and Wikipedia (`scripts/hoodmap/`, about 7 seconds), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows Austin; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
+Every spot in a covered city (Austin, Seattle, Berlin and Paris so far) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
 
 ## Data sources
 
 | Source | Covers | Outlines | How it's used |
 |---|---|---|---|
-| **Best guess** (default) | Everywhere | Yes | WNIT's own neighborhood map where it has one (Austin), naming the shape you see at that zoom; elsewhere the map label nearest the pin; outlines from OSM or Zillow boundaries with that name; without a label, OSM's address lookup (Zillow breaks ties); sea names at sea |
+| **Best guess** (default) | Everywhere | Yes | WNIT's own neighborhood map where it has one (a few cities), naming the shape you see at that zoom; elsewhere the map label nearest the pin; outlines from OSM or Zillow boundaries with that name; without a label, OSM's address lookup (Zillow breaks ties); sea names at sea |
 | Map labels (OpenStreetMap) | Cities worldwide | No (points) | Read from the same vector tiles the map draws, so usually no extra download |
 | OpenStreetMap · Nominatim | Everywhere | Where mappers drew them | Public API, ≤ 1 request/s |
 | OpenStreetMap · Photon (komoot) | Everywhere | No | Public API |
 | Zillow neighborhoods (2015) | 6,957 neighborhoods in 151 US cities | Yes | Static files in `data/zillow/`, no API |
 | Esri World Geocoder | Everywhere | No | Public endpoint without a key; experimental |
 | IHO Sea Areas (Marine Regions) | All oceans and seas | (not drawn) | Static file `data/seas.json`, only used when nothing on land fits |
-| WNIT neighborhood map | Austin | Yes | Our own shapes in `data/hoods/` (built by `scripts/hoodmap/`), also drawn on the map |
+| WNIT neighborhood map | Austin, Seattle, Berlin, Paris | Yes | Our own shapes in `data/hoods/` (built by `scripts/hoodmap/`), also drawn on the map |
 
 ## Run it
 
@@ -80,7 +80,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share.
 - **`src/mapstyle.js`**: the basemap style and its day and night palettes.
-- **`src/hoodmap.js`**: the neighborhood map: draws `data/hoods/austin.json` under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
+- **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
   ```sh
   npm pack hoods@1.2.0 oceans-seas.geojson@0.5.0 && mkdir -p /tmp/hoods /tmp/seas
@@ -96,4 +96,4 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 
 ## Credits and licenses
 
-Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. The neighborhood map (`data/hoods/`) is derived from OpenStreetMap (ODbL), Zillow's copy of the City of Austin planning areas (CC BY-SA 3.0) and Wikidata (CC0); see the licensing note in [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md). MapLibre GL JS (BSD-3-Clause) is vendored in `vendor/`. The test fixtures are recorded responses from those services.
+Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. The neighborhood map (`data/hoods/`) is derived from OpenStreetMap (ODbL), Wikidata (CC0) and, for the US cities, Zillow's neighborhood boundaries (CC BY-SA 3.0); see the licensing note in [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md). MapLibre GL JS (BSD-3-Clause) is vendored in `vendor/`. The test fixtures are recorded responses from those services.

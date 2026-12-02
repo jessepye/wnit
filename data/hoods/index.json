@@ -1,0 +1,96 @@
+{
+ "cities": [
+  {
+   "id": "austin-us",
+   "name": "Austin",
+   "region": "Texas",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -97.94676630000001,
+     30.0885133
+    ],
+    [
+     -97.5505288,
+     30.5266255
+    ]
+   ],
+   "file": "austin-us.json",
+   "counts": {
+    "1": 94,
+    "2": 125,
+    "3": 245
+   }
+  },
+  {
+   "id": "berlin-de",
+   "name": "Berlin",
+   "region": null,
+   "country": "Germany",
+   "countryCode": "de",
+   "bbox": [
+    [
+     13.078345,
+     52.3282448
+    ],
+    [
+     13.7711609,
+     52.6855087
+    ]
+   ],
+   "file": "berlin-de.json",
+   "counts": {
+    "1": 97,
+    "2": 306,
+    "3": 632
+   }
+  },
+  {
+   "id": "paris-fr",
+   "name": "Paris",
+   "region": "Ile-de-France",
+   "country": "France",
+   "countryCode": "fr",
+   "bbox": [
+    [
+     2.2141686000000003,
+     48.8055755
+    ],
+    [
+     2.4797035,
+     48.912155999999996
+    ]
+   ],
+   "file": "paris-fr.json",
+   "counts": {
+    "1": 20,
+    "2": 62,
+    "3": 82
+   }
+  },
+  {
+   "id": "seattle-us",
+   "name": "Seattle",
+   "region": "Washington",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.469696,
+     47.4710022
+    ],
+    [
+     -122.214433,
+     47.744124299999996
+    ]
+   ],
+   "file": "seattle-us.json",
+   "counts": {
+    "1": 78,
+    "2": 98,
+    "3": 141
+   }
+  }
+ ]
+}

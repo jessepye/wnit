@@ -130,7 +130,8 @@ map.on('style.load', () => {
 });
 dark.addEventListener('change', (e) => applyTheme(e.matches));
 
-const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches });
+let switcher = null;
+const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches, onUpdate: () => switcher?.sync() });
 const storage = (() => {
   try {
     return globalThis.localStorage;
@@ -138,7 +139,7 @@ const storage = (() => {
     return null; // blocked: the choice just isn't remembered
   }
 })();
-const switcher = mountSwitcher(hoodLayers, {
+switcher = mountSwitcher(hoodLayers, {
   onChange: (mode) => rememberMode(mode, storage),
   storage,
   narrow: matchMedia('(max-width: 719px)').matches,

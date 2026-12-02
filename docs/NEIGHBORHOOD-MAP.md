@@ -1,11 +1,11 @@
-# The neighborhood map (Austin)
+# The neighborhood map
 
-WNIT can now draw its **own neighborhood map** on top of the normal map: every spot in Austin belongs to exactly one shape, the shapes follow real streets, creeks and the river, and they nest (Clarksville sits inside Old West Austin). It covers Austin so far, and it's **on by default** whenever the map shows Austin:
+WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). So far it covers **Austin, Seattle, Berlin and Paris**, and it's **on by default** wherever the map shows one of them:
 
-- On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000>
+- On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000> (Austin), `#52.49860,13.40330` (Berlin), `#48.85900,2.36220` (Paris), `#47.66870,-122.38420` (Seattle)
 - Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
 
-A small switcher in the corner (shown only while the map is near Austin) picks one of the options below, or turns the layer off. It folds into a "Neighborhoods" pill (folded by default on phones). Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
+A small switcher in the corner (shown only while the map is near a covered city) picks one of the options below, or turns the layer off. It folds into a "Neighborhoods" pill (folded by default on phones). Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
 <p>
   <img src="screenshots/hoodmap-areas.jpg" width="32%" alt="Central Austin, areas level: about 90 shapes">
@@ -14,6 +14,8 @@ A small switcher in the corner (shown only while the map is near Austin) picks o
 </p>
 
 ## The options: three levels of detail
+
+Austin's numbers as an example (Berlin: 97 / 306 / 632; Paris: 20 / 62 / 82; Seattle: 78 / 98 / 141):
 
 | Level | Shapes (Austin) | What it is | Feels like |
 |---|---|---|---|
@@ -48,16 +50,29 @@ People find their way by the usual landmarks (streets, the river, parks, highway
   <img src="screenshots/hoodmap-dark.jpg" width="66%" alt="Dark mode, neighborhoods level">
 </p>
 
+## Where the levels come from, city by city
+
+The same build runs on every city. What makes a good top level differs, so it picks the best source the city has:
+
+| The city has… | Then the levels are… | Example |
+|---|---|---|
+| Official neighborhood boundaries (Zillow's, in 151 US cities) | 1: those areas, under the names people use · 2: split by well-known names · 3: every label | Austin (the City's planning areas), Seattle |
+| OpenStreetMap labels in classes ("suburb" above "quarter" above "neighbourhood") | 1: the suburb labels (or the official districts, if those are labeled: "11th Arrondissement") · 2: quarters and well-known names · 3: every label | Berlin (its 96 Ortsteile), Paris (its 20 arrondissements) |
+| Neither | 3: every label · 2 and 1: neighbors grouped by size, named after the best-known member | Austin's suburbs |
+
+Official district lines from the map tiles (admin levels 9–10: Berlin's Ortsteile, Paris's arrondissements and quartiers) also count as "big" cuts, so top-level edges follow them exactly.
+
 ## How the shapes are made
 
-Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads the inputs, and `scripts/hoodmap/build.py` (Python + [Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/austin.json`. It takes about 7 seconds.
+Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads one city's inputs, and `scripts/hoodmap/build.py` (Python + [Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/<city>.json` and updates `data/hoods/index.json`, the list of cities the site knows. Austin takes about 7 seconds, Berlin about 11.
 
-**Inputs**
+**Inputs** (Austin's numbers)
 - **City limits** (one Nominatim lookup).
 - **Neighborhood labels:** 230 inside Austin, read from the same map tiles the site draws. Mappers placed these points where they think each neighborhood is.
 - **Streets, rail, the river, named creeks and lakes:** also from the map tiles.
 - **The City's planning areas:** Zillow's 2015 copy, already in `data/zillow/`.
-- **Wikidata:** every item in the Austin area that has an English Wikipedia article, with its type ("neighborhood", "railway station"…), so "Highland" the station doesn't make the Highland neighborhood famous.
+- **Wikidata:** every item in the city's box that has an English Wikipedia article, with its type ("neighborhood", "railway station"…), so "Highland" the station doesn't make the Highland neighborhood famous. A label whose only match is a building ("Romanisches Café" in Berlin) isn't a neighborhood and is dropped.
+- **Official district lines,** where a city has them (from the map tiles).
 
 **Step 1: cut the city into blocks.** Every street, rail line, creek and shoreline is a cut. This happens three times: *big* blocks are cut only by highways, the river and rail, *medium* blocks also by main streets and named creeks, and *small* blocks by every street. About 1,400 big, 5,700 medium and 11,400 small blocks.
 
@@ -79,9 +94,9 @@ Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads the inputs, and `script
 | Outside planning areas (the west side, the far north, the far south) | Every label gets a shape (level 3). Small neighbors are grouped until shapes are big enough for level 2 (2.5 km²) and level 1 (6 km²). Each group is named after its best-known member. | Avery Ranch, Oak Hill, Circle C Ranch |
 | A Wikipedia neighborhood with no map label | Only used outside planning areas, where names are scarce (they're often historic: "Wheatville" is West Campus today) | Circle C Ranch, Oak Hill, Onion Creek |
 
-The only hand-written part is a spelling table for the City's names ("Saint Edwards" → "St. Edward's", "Mlk" → "MLK"). Every *decision* comes from the rules above.
+The only hand-written part is Austin's spelling table for the City's names ("Saint Edwards" → "St. Edward's", "Mlk" → "MLK"), in `scripts/hoodmap/cities/austin-us.json`. Every *decision* comes from the rules above.
 
-**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. The data comes to 1.4 MB, about 350 KB when compressed in transit, and downloads only once the map shows Austin up close (zoom 8 or more), so visitors elsewhere never download it.
+**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. A city's file is 0.3 to 2.5 MB (a quarter of that compressed) and downloads only once the map shows that city up close (zoom 8 or more), so visitors elsewhere never download it.
 
 ## Known issues (good candidates for a follow-up)
 
@@ -92,23 +107,33 @@ These came out of the automatic rules, and I left them as they are so you can se
 - **"Westfield" covers much of south Tarrytown.** OSM's Westfield label sits in the middle of an area with few other labels, so it reaches far.
 - **South River City, Travis Heights and SoCo overlap in real life.** All three are famous, so the map splits one area three ways, and Travis Heights comes out pinched in the middle.
 - **West Lake Hills, Rollingwood and Sunset Valley are holes.** That's correct: they're separate cities surrounded by Austin.
-- **The data is a snapshot.** Rerun the two scripts to refresh it.
+- **Berlin and Paris:** a few big "areas" are named after the official district ("1st Arrondissement") because nothing better-known sits inside them, and OpenStreetMap labels some very broad areas ("Rive Gauche") as neighborhoods.
+- **The data is a snapshot.** Rerun `add-city.sh` to refresh a city.
 
 Each of these is a one-line instruction away ("call Upper Boggy Creek Cherrywood", "let Tarrytown own everything south to Lake Austin Blvd"). The clean way to apply them is a small overrides file the build reads, so the rules stay automatic and your corrections stay visible.
 
-## Rebuild it
+## Add or rebuild a city
 
 ```sh
-node scripts/hoodmap/fetch.mjs /tmp/hood-inputs           # ~36 MB of tiles, 1 Nominatim + 1 Wikidata request
-pip install -r scripts/hoodmap/requirements.txt           # shapely + numpy
-python3 scripts/hoodmap/build.py /tmp/hood-inputs data/hoods/austin.json
-npm test                                                  # tests/hoodmap.test.mjs checks the result
+pip install -r scripts/hoodmap/requirements.txt           # once: shapely + numpy
+scripts/hoodmap/add-city.sh 52.5200,13.4050              # any point inside the city (this is Berlin)
+npm test                                                  # tests/hoodmap.test.mjs checks every city file
 ```
 
-## From Austin to the world
+`add-city.sh` downloads the inputs (100–900 map tiles, one Nominatim lookup, one Wikidata query; reruns resume) and builds `data/hoods/<city>.json`. If Nominatim picks the wrong boundary at that point (a county, or a single district), pass a zoom: `add-city.sh <lat,lon> 8`.
 
-- **What already works anywhere:** the label path (every label → blocks → grouped levels) needs only OpenStreetMap labels, streets and Wikidata, which every city has. It's what draws Austin's suburbs today.
-- **What's Austin-specific:** the planning areas (Zillow covers 151 US cities, and many cities publish their own), the city box and the spelling table.
-- **Packaging:** one JSON file per city is fine for a few cities. For many cities, build vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) once, host them as a static file, and let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
-- **Better inputs:** OpenStreetMap's full data (from Geofabrik extracts) has each label's own Wikidata link and any neighborhood outlines mappers drew. That beats matching by name.
-- **Licensing, before this grows beyond Austin:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's copy of the planning areas is CC BY-SA. Mixing two different share-alike licenses in one file is murky. The fix is to use the City of Austin's own planning-area file from its open data portal (check its license) instead of Zillow's copy.
+## Going worldwide
+
+The build now works on any city with a point inside it, and the site loads whichever cities are on screen. What's left is **how to cover the whole world**, which comes down to where the shapes get built and stored:
+
+1. **A list of cities, built ahead of time** (what happens today, scaled up). A scheduled GitHub Action rebuilds, say, the 300 biggest cities every month, and GitHub Pages serves the files: roughly 300 MB, under Pages' 1 GB limit. It's free, but only those cities get maps, and rebuilding them all means about 150,000 tile downloads a month from OpenFreeMap.
+2. **On demand, for anywhere** (this is where the AWS account pays off). The first visitor to a city with no map triggers a build in AWS Lambda. That takes about a minute and is then cached in S3 behind CloudFront for everyone after. Until it's ready, the site shows what it does today (labels and OpenStreetMap). It costs pennies, only builds cities people actually visit, and is polite to the free services for the same reason.
+3. **Both (recommended):** pre-build the biggest cities so most visitors never wait, and build the rest on demand.
+
+Other things that matter at world scale:
+
+- **What a "city" is varies.** Nominatim's city-level boundary is right for Austin, Berlin and Paris. For Tokyo it's a single ward, for London a borough, and for some places a whole county. The fix is a short per-country rule for which boundary level counts as a city, plus the zoom option for odd cases.
+- **Label coverage varies by country.** OpenStreetMap is rich in Europe and North America and thinner elsewhere. Where a city has few labels, the map has few shapes (and the site falls back to what it does today).
+- **Packaging:** one JSON file per city is fine for hundreds of cities. Beyond that, vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
+- **Better inputs:** OpenStreetMap's full data (from Geofabrik extracts) has each label's own Wikidata link and any neighborhood outlines mappers drew. That beats matching by name, and it suits a batch build better than tiles.
+- **Licensing:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's boundaries are CC BY-SA. Mixing two share-alike licenses in one file is murky. Before going big in the US, use cities' own planning-area files from their open data portals (check each license) instead of Zillow's copy.

@@ -104,7 +104,7 @@ Rung 2 has a subtle trap. Out in the country, sources happily say "town: Tascosa
 
 The **Best guess** source (the default) combines the others:
 
-- where **WNIT's own neighborhood map** has the spot (Austin so far), it answers, with no outside lookup at all. The card names the shape you can see at the current zoom, so a tap on the area labeled "Chestnut" says "Chestnut";
+- where **WNIT's own neighborhood map** has the spot (Austin, Seattle, Berlin and Paris so far), it answers, with no outside lookup at all. The card names the shape you can see at the current zoom, so a tap on the area labeled "Chestnut" says "Chestnut";
 - otherwise the **nearest map label** names the spot, because those are the names people use, printed right on the map;
 - the **outline** comes from an OSM or Zillow boundary *with the same name*, or else from a differently named boundary around the pin, clearly labeled ("Zillow's boundary, which it calls “Rmma”");
 - if there's no label nearby, Nominatim's answer is used, with Zillow breaking ties in US cities.
@@ -210,7 +210,7 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/nominatim.js` | Polite networking (queue, spacing, cache) |
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
-| `src/hoodmap.js` | The neighborhood map (Austin): drawing, levels by zoom, the switcher, lookups |
+| `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |
 | `server/` | The AWS lookup cache (code + template + deploy guide) |

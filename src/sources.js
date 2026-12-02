@@ -27,7 +27,7 @@ export const SOURCE_INFO = {
   auto: {
     label: 'Best guess',
     blurb:
-      "WNIT's own neighborhood map where it has one (Austin so far). Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries, falling back to towns, counties and sea names.",
+      "WNIT's own neighborhood map where it has one (a few cities so far). Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries, falling back to towns, counties and sea names.",
   },
   labels: {
     label: 'Map labels (OpenStreetMap)',
@@ -56,7 +56,7 @@ export const SOURCE_INFO = {
   // Created in app.js from src/hoodmap.js.
   hoodmap: {
     label: 'WNIT neighborhood map',
-    blurb: 'Our own nested shapes along streets and creeks. Austin only so far.',
+    blurb: 'Our own nested shapes along streets and creeks. A few cities so far (Austin, Berlin, Paris, Seattle).',
   },
 };
 

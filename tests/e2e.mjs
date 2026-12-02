@@ -123,7 +123,7 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap', "in Austin, WNIT's own shape");
   });
 
-  await scenario('search -> pick result -> name + OSM outline', GPS, async (page, calls) => {
+  await scenario('search -> pick result -> name + outline', GPS, async (page, calls) => {
     await page.goto(BASE);
     await hood(page, 'Hyde Park');
     await page.fill('#q', 'Prinzenstraße, Berlin');
@@ -131,9 +131,9 @@ if (!LIVE) {
     await page.locator('#results button').first().waitFor();
     assert.equal(await page.locator('#results button').count(), 2);
     await page.locator('#results button').first().click();
-    await hood(page, /^Luisenstadt$/);
-    assert.match(await text(page, '#broader'), /in Kreuzberg · Friedrichshain-Kreuzberg/);
-    await waitBoundary(page, 'Luisenstadt');
+    await hood(page, /^Kreuzberg$/); // Berlin has a WNIT map: its Ortsteil, outlined
+    await waitBoundary(page, 'Kreuzberg');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap');
     assert.ok(calls.some((c) => c.url.pathname === '/search' && c.url.searchParams.get('accept-language')));
   });
 
@@ -222,7 +222,7 @@ if (!LIVE) {
     await hood(page, /^Capitol Hill$/);
     await page.click('#why');
     await allSourcesAnswered(page);
-    assert.match(await text(page, '#about-why'), /guesses “Madison Valley”, but Zillow/);
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map of Seattle/);
     assert.match(await says(page, 'osm').textContent(), /^Madison Valley/);
     assert.match(await says(page, 'esri').textContent(), /^Broadway/);
     await page.locator('.src', { hasText: 'Zillow neighborhoods' }).click();

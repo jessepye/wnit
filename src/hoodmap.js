@@ -1,4 +1,4 @@
-// WNIT's own neighborhood map (Austin only, so far).
+// WNIT's own neighborhood maps, one city at a time (data/hoods/index.json lists them).
 //
 // Shapes come from scripts/hoodmap/ (see docs/NEIGHBORHOOD-MAP.md): three
 // nested levels, each covering the whole city, each shape inside exactly one
@@ -13,18 +13,19 @@
 // place of the basemap's own neighborhood labels. "auto" shows the level that
 // suits the zoom.
 //
-// It's on by default. A small switcher (shown only when the map is near
-// Austin) picks a level or turns it off, and the choice is remembered on the
-// device. The data downloads only once the map shows Austin up close.
+// It's on by default. A small switcher (shown only when the map is near a
+// city that has a map) picks a level or turns it off, and the choice is
+// remembered on the device. A city's data downloads only once the map shows
+// it up close.
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
 
 export const HOOD_MODES = ['auto', 'areas', 'neighborhoods', 'labels', 'off'];
 export const MODE_INFO = {
   auto: { label: 'Auto', short: 'Auto', blurb: 'Bigger areas when zoomed out, smaller ones as you zoom in' },
-  areas: { label: 'Areas', short: 'Areas', level: 1, blurb: 'About 90 areas: the City’s planning areas, renamed where people use another name' },
-  neighborhoods: { label: 'Neighborhoods', short: 'Hoods', level: 2, blurb: 'About 125: areas split into the well-known neighborhoods inside them' },
-  labels: { label: 'Every label', short: 'Labels', level: 3, blurb: 'About 245: every neighborhood label on OpenStreetMap gets a shape' },
+  areas: { label: 'Areas', short: 'Areas', level: 1, blurb: 'The biggest shapes: official districts or planning areas, under the names people use' },
+  neighborhoods: { label: 'Neighborhoods', short: 'Hoods', level: 2, blurb: 'Areas split into the well-known neighborhoods inside them' },
+  labels: { label: 'Every label', short: 'Labels', level: 3, blurb: 'One shape for every neighborhood label on OpenStreetMap' },
   off: { label: 'Off', short: 'Off', blurb: 'Just the normal map' },
 };
 /** Zoom range [from, to) in which "auto" shows each level. */
@@ -88,41 +89,75 @@ export function rememberMode(mode, storage) {
 
 // ------------------------------------------------------------------ data
 
+export const INDEX_URL = 'data/hoods/index.json';
+
+const inBox = ([[w, s], [e, n]], lon, lat) => lon >= w && lon <= e && lat >= s && lat <= n;
+const boxesOverlap = ([[w, s], [e, n]], west, south, east, north) => east >= w && west <= e && north >= s && south <= n;
+
 /**
- * Loads a city's shapes (once) and finds the shapes around a point.
- * @returns {{load(): Promise<object>, find(lat, lon): {1?: object, 2?: object, 3?: object}|null, data: object|null}}
+ * Every city with a neighborhood map. data/hoods/index.json lists them (a
+ * few hundred bytes each); a city's own file downloads only when the map
+ * shows it, or a lookup lands in it.
  */
-export const CITY = { name: 'Austin', url: 'data/hoods/austin.json', bbox: [[-97.94, 30.1], [-97.56, 30.52]] };
+export function createHoodData({ indexUrl = INDEX_URL, fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
+  const base = new URL(indexUrl, globalThis.location?.href || 'http://localhost/');
+  const getJson = async (url) => {
+    const res = await fetchImpl(url.toString());
+    if (!res.ok) throw new Error(`Neighborhood map HTTP ${res.status}`);
+    return res.json();
+  };
+  let indexPromise = null;
+  let cities = null; // the list, once loaded
+  const loaded = new Map(); // city id -> {meta, data, shapes}
+  const pending = new Map(); // city id -> promise
+  let merged = null;
+  let coverage = null;
 
-export function createHoodData({ url = CITY.url, bbox = CITY.bbox, fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
-  let promise = null;
-  const store = { data: null, shapes: [], coverage: null };
-  const load = () =>
-    (promise ||= (async () => {
-      const res = await fetchImpl(new URL(url, globalThis.location?.href || 'http://localhost/').toString());
-      if (!res.ok) throw new Error(`Neighborhood map HTTP ${res.status}`);
-      const data = await res.json();
-      store.data = data;
-      store.shapes = data.features
-        .filter((f) => f.geometry.type !== 'Point')
-        .map((f) => ({ f, box: bboxOf(f.geometry) }));
-      // Where the map has shapes: the outer edges of the top level.
-      store.coverage = {
-        type: 'MultiPolygon',
-        coordinates: store.shapes
-          .filter(({ f }) => f.properties.level === 1)
-          .flatMap(({ f }) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates))
-          .map((rings) => [rings[0]]),
-      };
-      return data;
-    })().catch((err) => {
-      promise = null;
-      throw err;
-    }));
+  function list() {
+    indexPromise ||= getJson(base)
+      .then((j) => (cities = j.cities))
+      .catch((err) => {
+        indexPromise = null;
+        throw err;
+      });
+    return indexPromise;
+  }
 
-  function find(lat, lon) {
+  function rebuild() {
+    const all = [...loaded.values()];
+    merged = { type: 'FeatureCollection', features: all.flatMap((c) => c.data.features) };
+    // Where the map has shapes: the outer edges of each city's top level.
+    coverage = {
+      type: 'MultiPolygon',
+      coordinates: all
+        .flatMap((c) => c.shapes)
+        .filter(({ f }) => f.properties.level === 1)
+        .flatMap(({ f }) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates))
+        .map((rings) => [rings[0]]),
+    };
+  }
+
+  function loadCity(meta) {
+    if (!pending.has(meta.id)) {
+      const job = getJson(new URL(meta.file, base))
+        .then((data) => {
+          const shapes = data.features.filter((f) => f.geometry.type !== 'Point').map((f) => ({ f, box: bboxOf(f.geometry) }));
+          loaded.set(meta.id, { meta, data, shapes });
+          rebuild();
+          return data;
+        })
+        .catch((err) => {
+          pending.delete(meta.id);
+          throw err;
+        });
+      pending.set(meta.id, job);
+    }
+    return pending.get(meta.id);
+  }
+
+  function findIn(city, lat, lon) {
     const hit = {};
-    for (const { f, box } of store.shapes) {
+    for (const { f, box } of city.shapes) {
       const [[w, s], [e, n]] = box;
       if (lon < w || lon > e || lat < s || lat > n) continue;
       if (pointInGeometry(lon, lat, f.geometry)) hit[f.properties.level] = f;
@@ -131,23 +166,33 @@ export function createHoodData({ url = CITY.url, bbox = CITY.bbox, fetchImpl = (
   }
 
   return {
-    load,
-    find,
-    /** Cheap test before downloading anything: could this point be on the map? */
-    covers(lat, lon) {
-      const [[w, s], [e, n]] = bbox;
-      return lon >= w && lon <= e && lat >= s && lat <= n;
+    list,
+    /** Load every city that overlaps a view (west, south, east, north). */
+    async loadIn(west, south, east, north) {
+      const metas = (await list()).filter((m) => boxesOverlap(m.bbox, west, south, east, north));
+      await Promise.all(metas.map(loadCity));
+      return metas;
     },
-    /** Does a view (west, south, east, north) overlap the area the map covers? */
-    overlaps(west, south, east, north) {
-      const [[w, s], [e, n]] = bbox;
-      return east >= w && west <= e && north >= s && south <= n;
+    /** The shapes around a point, with the city they belong to, or null. */
+    async lookup(lat, lon) {
+      for (const meta of (await list()).filter((m) => inBox(m.bbox, lon, lat))) {
+        await loadCity(meta);
+        const hit = findIn(loaded.get(meta.id), lat, lon);
+        if (hit) return { city: meta, hit };
+      }
+      return null;
+    },
+    // Quick checks that need only the index (false until it has loaded).
+    overlaps: (west, south, east, north) => Boolean(cities?.some((m) => boxesOverlap(m.bbox, west, south, east, north))),
+    cityAt: (lat, lon) => cities?.find((m) => inBox(m.bbox, lon, lat)) || null,
+    get cities() {
+      return cities;
     },
     get data() {
-      return store.data;
+      return merged;
     },
     get coverage() {
-      return store.coverage;
+      return coverage;
     },
   };
 }
@@ -161,12 +206,13 @@ export function createHoodMapSource(hoods) {
   return {
     id: 'hoodmap',
     async lookup(lat, lon) {
-      const outside = () => emptyReport('hoodmap', { note: `WNIT's own neighborhood map only covers ${CITY.name} so far.` });
-      if (!hoods.covers(lat, lon)) return outside();
-      const data = await hoods.load();
-      const hit = hoods.find(lat, lon);
-      const city = data.properties || {};
-      if (!hit) return outside();
+      const found = await hoods.lookup(lat, lon);
+      if (!found) {
+        const names = (hoods.cities || []).map((c) => c.name);
+        const where = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || 'a few cities';
+        return emptyReport('hoodmap', { note: `WNIT's own neighborhood map only covers ${where} so far.` });
+      }
+      const { city, hit } = found;
       const rows = [3, 2, 1]
         .filter((l) => hit[l])
         .map((l) => ({ key: KEYS[l], name: hit[l].properties.name, adminCode: false, weak: false, why: hit[l].properties.why }))
@@ -174,13 +220,13 @@ export function createHoodMapSource(hoods) {
       const finest = hit[3] || hit[2] || hit[1];
       return emptyReport('hoodmap', {
         neighborhoods: rows,
-        settlement: { name: city.city, kind: 'city' },
+        settlement: { name: city.name, kind: 'city' },
         settlementStatus: 'in',
         region: city.region || null,
         country: city.country || null,
         countryCode: city.countryCode || null,
         outline: { name: finest.properties.name, geometry: finest.geometry, from: 'hoodmap' },
-        hoodmap: { names: { 1: hit[1]?.properties.name, 2: hit[2]?.properties.name, 3: hit[3]?.properties.name }, shapes: hit },
+        hoodmap: { city: city.name, names: { 1: hit[1]?.properties.name, 2: hit[2]?.properties.name, 3: hit[3]?.properties.name }, shapes: hit },
       });
     },
   };
@@ -220,7 +266,7 @@ export function atLevel(report, level) {
  * Draws the shapes on a MapLibre map and keeps them there across style
  * changes (dark mode). setMode() switches level; "off" restores the basemap.
  */
-export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
+export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {} } = {}) {
   let mode = 'off';
   let styleReady = false;
   const originalFilters = new Map();
@@ -241,10 +287,21 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
   }
 
   function install() {
-    if (!hoods.data || !styleReady || map.getSource('hoods')) return;
+    if (!hoods.data || !styleReady) return;
+    const existing = map.getSource('hoods');
+    if (existing) {
+      // another city arrived: same layers, more shapes
+      if (existing._wnitData !== hoods.data) {
+        existing.setData(hoods.data);
+        existing._wnitData = hoods.data;
+        originalFilters.size && basemapLabels(mode !== 'off');
+      }
+      return;
+    }
     const t = isDark() ? THEME.dark : THEME.light;
     const where = anchors(map.getStyle().layers);
     map.addSource('hoods', { type: 'geojson', data: hoods.data, attribution: 'Neighborhood shapes: WNIT' });
+    map.getSource('hoods')._wnitData = hoods.data;
     const shape = (l) => ['all', ['==', ['get', 'level'], l], ['!=', ['geometry-type'], 'Point']];
     const point = (l) => ['all', ['==', ['get', 'level'], l], ['==', ['geometry-type'], 'Point']];
     const palette = ['match', ['%', ['get', 'color'], t.colors.length], ...t.colors.flatMap((c, i) => [i, c]), t.colors[0]];
@@ -318,18 +375,23 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
     install();
   });
 
-  /** Is the map showing the covered city, close enough to draw neighborhoods? */
+  /** Is the map showing a city with a neighborhood map, close enough to draw it? */
   function nearby() {
     if (map.getZoom() < MIN_ZOOM) return false;
     const b = map.getBounds();
     return hoods.overlaps(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
   }
 
-  /** Download the shapes the first time they're needed, then draw them. */
+  /** Download what's on screen the first time it's needed, then draw it. */
   async function ensure() {
+    if (map.getZoom() < MIN_ZOOM) return;
+    await hoods.list(); // a few hundred bytes per city
+    onUpdate();
     if (mode === 'off' || !nearby()) return;
-    await hoods.load();
+    const b = map.getBounds();
+    await hoods.loadIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
     install();
+    onUpdate();
   }
   map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
 
@@ -342,6 +404,11 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
       return mode === 'off' ? null : MODE_INFO[mode].level || levelForZoom(map.getZoom());
     },
     nearby,
+    /** The city in the middle of the map, if it has a neighborhood map. */
+    cityInView() {
+      const c = map.getCenter();
+      return hoods.cityAt(c.lat, c.lng);
+    },
     async setMode(next) {
       mode = HOOD_MODES.includes(next) ? next : 'auto';
       await ensure();
@@ -384,7 +451,8 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
   head.className = 'hoodbar-head';
   const title = document.createElement('p');
   title.className = 'hoodbar-title';
-  title.innerHTML = `Neighborhood map <span>· ${CITY.name}</span>`;
+  const where = document.createElement('span');
+  title.append('Neighborhood map ', where);
   const fold = document.createElement('button');
   fold.type = 'button';
   fold.className = 'hoodbar-fold';
@@ -458,12 +526,15 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
   function sync() {
     box.hidden = !layers.nearby();
+    const city = layers.cityInView();
+    where.textContent = city ? `· ${city.name}` : '';
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === layers.mode));
     const l = layers.level;
     if (!l) status.textContent = MODE_INFO.off.blurb;
     else {
-      const what = MODE_INFO[LEVEL_MODE[l]].blurb;
-      status.textContent = layers.mode === 'auto' ? `At this zoom: ${MODE_INFO[LEVEL_MODE[l]].label.toLowerCase()}. ${what}.` : `${what}.`;
+      const info = MODE_INFO[LEVEL_MODE[l]];
+      const count = city?.counts?.[l] ? ` (${city.counts[l]} in ${city.name})` : '';
+      status.textContent = layers.mode === 'auto' ? `At this zoom: ${info.label.toLowerCase()}${count}. ${info.blurb}.` : `${info.blurb}${count}.`;
     }
   }
   sync();

@@ -7,10 +7,21 @@ import { readFileSync } from 'node:fs';
 import { answerFor, explain, levelsOf } from '../src/answer.js';
 import { AUTO_ZOOM, atLevel, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
 
-const data = JSON.parse(readFileSync(new URL('../data/hoods/austin.json', import.meta.url)));
-const hoods = () => createHoodData({ fetchImpl: async () => ({ ok: true, json: async () => data }) });
+const file = (name) => JSON.parse(readFileSync(new URL(`../data/hoods/${name}`, import.meta.url)));
+const INDEX = file('index.json');
+// The site's data layer, reading data/hoods/ from disk instead of the network.
+let requests = [];
+const hoods = () =>
+  createHoodData({
+    fetchImpl: async (url) => (requests.push(url.split('/').pop()), { ok: true, json: async () => file(url.split('/').pop()) }),
+  });
+const data = file('austin-us.json');
 const shapes = data.features.filter((f) => f.geometry.type !== 'Point');
 const points = data.features.filter((f) => f.geometry.type === 'Point');
+const namesAt = async (h, lat, lon) => {
+  const found = await h.lookup(lat, lon);
+  return found && [1, 2, 3].map((l) => found.hit[l]?.properties.name);
+};
 
 const SPOTS = {
   hydePark: [30.306, -97.729],
@@ -40,11 +51,44 @@ test('on by default ("auto"); a choice is remembered on the device', () => {
   assert.doesNotThrow(() => rememberMode('off', blocked));
 });
 
-test('only downloads anything when the view is over Austin', () => {
+test('only downloads a city when the view or a lookup is in it', async () => {
   const h = hoods();
+  requests = [];
+  assert.equal(h.overlaps(-97.8, 30.2, -97.7, 30.3), false, 'nothing known before the index loads');
+  await h.list();
   assert.equal(h.overlaps(-97.8, 30.2, -97.7, 30.3), true, 'central Austin');
   assert.equal(h.overlaps(-98.5, 29.3, -98.4, 29.5), false, 'San Antonio');
-  assert.equal(h.overlaps(-180, -85, 180, 85), true, 'the whole world (the layer also needs zoom >= 8)');
+  assert.equal(h.cityAt(52.5, 13.4)?.name, 'Berlin');
+  await h.loadIn(-97.8, 30.2, -97.7, 30.3);
+  assert.deepEqual(requests, ['index.json', 'austin-us.json'], 'just Austin');
+  await h.lookup(29.76, -95.37); // Houston: no map, nothing downloaded
+  assert.deepEqual(requests, ['index.json', 'austin-us.json']);
+});
+
+test('every city file: three levels, each shape nested in one of the level above', () => {
+  assert.ok(INDEX.cities.length >= 4);
+  for (const city of INDEX.cities) {
+    const d = file(city.file);
+    const feats = d.features.filter((f) => f.geometry.type !== 'Point');
+    const byId = new Map(feats.map((f) => [f.properties.id, f.properties]));
+    for (const level of [1, 2, 3]) assert.ok(feats.some((f) => f.properties.level === level), `${city.id} level ${level}`);
+    for (const { properties: p } of feats) {
+      assert.ok(p.id.startsWith(`${city.id}:`), `${p.id} carries its city`);
+      if (p.level > 1) assert.equal(byId.get(p.parent)?.level, p.level - 1, `${city.id}: ${p.name} sits in a level-${p.level - 1} shape`);
+    }
+    assert.deepEqual(d.properties.counts, city.counts, `${city.id} index is up to date`);
+  }
+});
+
+test("other cities: levels from the city's own districts", async () => {
+  const h = hoods();
+  const kreuzberg = await namesAt(h, 52.4986, 13.4033);
+  assert.equal(kreuzberg[0], 'Kreuzberg', 'Berlin: its official districts (Ortsteile) are the top level');
+  const marais = await namesAt(h, 48.8590, 2.3622);
+  assert.match(marais[0], /Arrondissement/, 'Paris: arrondissements on top');
+  assert.equal(marais[1], 'Le Marais');
+  const ballard = await namesAt(h, 47.6687, -122.3842);
+  assert.equal(ballard[0], 'Ballard');
 });
 
 test('auto mode: bigger areas zoomed out, smaller ones zoomed in', () => {
@@ -78,20 +122,16 @@ test('the Austin file: three levels, each shape nested in one of the level above
 
 test('finds the shapes around a spot, at every level', async () => {
   const h = hoods();
-  await h.load();
-  const names = (spot) => {
-    const hit = h.find(...SPOTS[spot]);
-    return hit && [1, 2, 3].map((l) => hit[l]?.properties.name);
-  };
-  assert.deepEqual(names('hydePark'), ['Hyde Park', 'Hyde Park', 'Hyde Park']);
-  assert.deepEqual(names('clarksville'), ['Old West Austin', 'Clarksville', 'Clarksville']);
-  assert.deepEqual(names('travisHeights').slice(0, 2), ['South River City', 'Travis Heights']);
+  const names = (spot) => namesAt(h, ...SPOTS[spot]);
+  assert.deepEqual(await names('hydePark'), ['Hyde Park', 'Hyde Park', 'Hyde Park']);
+  assert.deepEqual(await names('clarksville'), ['Old West Austin', 'Clarksville', 'Clarksville']);
+  assert.deepEqual((await names('travisHeights')).slice(0, 2), ['South River City', 'Travis Heights']);
   // the City calls it "RMMA" (the old airport); people say Mueller
-  const mueller = h.find(...SPOTS.mueller)[1].properties;
+  const mueller = (await h.lookup(...SPOTS.mueller)).hit[1].properties;
   assert.equal(mueller.name, 'Mueller');
   assert.match(mueller.why, /RMMA/);
-  assert.equal(h.find(...SPOTS.westLakeHills), null, 'not part of Austin');
-  assert.equal(h.covers(...SPOTS.houston), false);
+  assert.equal(await h.lookup(...SPOTS.westLakeHills), null, 'not part of Austin');
+  assert.equal(await h.lookup(...SPOTS.houston), null);
 });
 
 test('as a data source: the finest name, the bigger ones it sits in, an outline', async () => {
@@ -110,7 +150,7 @@ test('as a data source: the finest name, the bigger ones it sits in, an outline'
 
   const far = await source.lookup(...SPOTS.houston);
   assert.equal(answerFor(far).kind, 'none');
-  assert.match(far.note, /only covers Austin/);
+  assert.match(far.note, /only covers Austin, Berlin, Paris and Seattle so far/);
 });
 
 test('the card names the shape you can see at this zoom', async () => {
