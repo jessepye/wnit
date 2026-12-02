@@ -88,6 +88,7 @@ Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…)
 Inside the city, two more rules keep the map honest:
 
 - **Land more than 3 km from every label stays off the map** (and outside planning areas), so the farmland, forest and desert inside big city limits or a cropped province don't get made-up neighborhoods.
+- **Towns and villages inside a city are districts of it.** London grew around Camden Town, Hampstead and Greenwich, which OpenStreetMap still labels as towns.
 - **Numbered blocks join their neighborhood.** Japan's map labels every chōme ("Eifuku 2-chome", "鳩ヶ谷本町四丁目"), so Tokyo's 5,800 labels become 1,583 neighborhood names. Numbers that *are* the name stay ("Sector 15", "District 1").
 
 ## How the shapes are made
@@ -151,13 +152,22 @@ scripts/hoodmap/add-city.sh 35.6897,139.6922 --name Tokyo --wikidata Q1490   # a
 npm test && npm run test:py                               # checks every city file, and the pipeline
 ```
 
-`add-city.sh` downloads the inputs (only the map tiles over the city: 66 for Paris, 377 for Tokyo; four Nominatim lookups; one Wikidata query; reruns resume) and builds `data/hoods/<city>.json`. Other options go to `fetch.py` (`python3 scripts/hoodmap/fetch.py -h`), e.g. `--zoom 8` if OpenStreetMap's boundary at that point is the wrong one. Files in `data/hoods/` ship with the site, so keep that to a few cities; the rest belong on AWS.
+`add-city.sh` downloads the inputs (only the map tiles over the city: 66 for Paris, 377 for Tokyo, 1,030 for London; four Nominatim lookups; a few Wikidata queries; reruns resume) and builds `data/hoods/<city>.json`. Other options go to `fetch.py` (`python3 scripts/hoodmap/fetch.py -h`), e.g. `--zoom 8` if OpenStreetMap's boundary at that point is the wrong one. Files in `data/hoods/` ship with the site, so keep that to a few cities; the rest belong on AWS.
 
 ## Worldwide
 
-This repo can't hold maps of every city (they're 0.3–3.5 MB each), so the rest are built and stored on AWS (all of it is in `server/template.yaml`; deploy guide in [server/README.md](../server/README.md)). Here's Tokyo, built by the same code (the card says Shibuya; up close, Dōgenzaka in Shibuya):
+This repo can't hold maps of every city (they're 0.3–6 MB each), so the rest are built and stored on AWS (all of it is in `server/template.yaml`; deploy guide in [server/README.md](../server/README.md)). Here are Tokyo and London, built by the same code:
 
-<img src="screenshots/hoodmap-tokyo.jpg" width="640" alt="Tokyo around Shibuya, neighborhoods level, built by the same pipeline">
+<p>
+  <img src="screenshots/hoodmap-tokyo.jpg" width="49%" alt="Tokyo around Shibuya, neighborhoods level: 1,426 shapes in all">
+  <img src="screenshots/hoodmap-london.jpg" width="49%" alt="London around Camden Town, neighborhoods level: 716 shapes">
+</p>
+
+| City | Download | Build | Shapes (areas / neighborhoods / labels) | File |
+|---|---|---|---|---|
+| Paris | 25 s | 3 s | 20 / 62 / 82 | 0.3 MB |
+| Tokyo (30 km around the center) | 45 s | 50 s | 93 / 216 / 1,426 | 3.3 MB |
+| London | about 4 min (Wikidata is the slow part) | 25 s | 493 / 716 / 855 | 5.7 MB |
 
 ```
 big-city list (cities.json) ──schedule──┐

@@ -111,6 +111,11 @@ def official_areas(P):
     return out
 
 
+# A town or village inside a city is one of its districts (London's Camden Town, Hampstead,
+# Greenwich); the city's own label isn't.
+TOWN_CLASS = {'town': 'suburb', 'village': 'suburb'}
+LABEL_CLASSES = {'neighbourhood', 'suburb', 'quarter', *TOWN_CLASS}
+
 # Tuning knobs.
 TAU = 0.6            # a big/medium block goes whole to a label that already has this share of it
 WEIGHT = {'notable': 1.5, 'suburb': 1.5, 'area': 1.3, 'plain': 1.0}   # how far a label reaches
@@ -245,8 +250,11 @@ def load(indir):
     if Path(f'{indir}/boundaries.json').exists():   # official district lines (Berlin's Ortsteile...)
         for f in read(f'{indir}/boundaries.json')['features']:
             lines['admin'].append(P.fwd(shape(f['geometry'])))
-    labels = [(f['properties']['name'], f['properties']['cls'], P.pt(*f['geometry']['coordinates']))
-              for f in read(f'{indir}/labels.json')['features']]
+    labels = [(f['properties']['name'], TOWN_CLASS.get(f['properties']['cls'], f['properties']['cls']),
+               P.pt(*f['geometry']['coordinates']))
+              for f in read(f'{indir}/labels.json')['features']
+              if f['properties']['cls'] in LABEL_CLASSES
+              and not (f['properties']['cls'] in TOWN_CLASS and same_name(f['properties']['name'], CITY['name']))]
     wikidata = read(f'{indir}/wikidata.json')
     official = official_areas(P)
     land = within_reach(land, [pt for _, _, pt in labels] +

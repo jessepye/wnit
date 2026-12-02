@@ -16,13 +16,13 @@ counts as "the city" (docs/NEIGHBORHOOD-MAP.md, "What counts as a city"):
 area whose Wikidata item or name matches wins.
 
 Polite: about four requests to Nominatim (one per second), map tiles from
-OpenFreeMap (the ones the site draws; four at a time, only inside the city)
+OpenFreeMap (the ones the site draws; six at a time, only inside the city)
 and one Wikidata query. Data (c) OpenStreetMap contributors (ODbL); Wikidata is CC0.
 
 Writes:
   city.json        the city: name, OSM id, region, country, bounding box, how it was chosen
   limits.json      the area the map covers (city limits, maybe cropped)
-  labels.json      neighborhood labels (map tiles, zoom 14, "place" layer)
+  labels.json      neighborhood labels, and towns and villages inside the city (map tiles, zoom 14, "place" layer)
   lines.json       roads, rail and rivers (zoom 13, "transportation" + "waterway")
   streams.json     creeks (zoom 13, "waterway")
   water.json       lakes, rivers and sea as areas (zoom 13, "water")
@@ -63,6 +63,9 @@ BIG_KM2 = 1500
 DISTRICT_KM2 = 20     # a "city" smaller than this inside a bigger one is a district of it
 PEOPLE_PER_KM2 = 5000 # for a listed city: the area its population suggests (dense, on purpose)
 ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'rail'}
+# Map labels that can name a neighborhood. Towns and villages too: London's Camden Town,
+# Hampstead and Greenwich are towns the city grew around (build.py treats them as districts).
+LABEL_CLASSES = ('neighbourhood', 'suburb', 'quarter', 'town', 'village')
 DISTRICTS = {'suburb', 'city_district', 'borough', 'quarter', 'neighbourhood', 'district', 'subdistrict', 'city_block'}
 CITY_KINDS = {'city', 'town', 'village', 'municipality', 'hamlet'}
 
@@ -294,8 +297,8 @@ def tiles_over(area, z):
     return out
 
 
-def each_tile(tiles, layers, on_layer, workers=4):
-    """Downloads tiles (four at a time) and hands each wanted layer to on_layer(name, layer, tile)."""
+def each_tile(tiles, layers, on_layer, workers=6):
+    """Downloads tiles (six at a time, like a browser) and hands each wanted layer to on_layer(name, layer, tile)."""
     url = get_json(TILEJSON)['tiles'][0]
 
     def one(t):
@@ -523,6 +526,13 @@ def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10,
     if limits.is_empty:
         return city
 
+    # 4 (meanwhile). Wikidata: which places have an English Wikipedia article (and of what kind).
+    # It doesn't depend on the tiles, so it runs while they download.
+    wikidata = None
+    if not have('wikidata.json'):
+        b = city['box']
+        wikidata = ThreadPoolExecutor(1).submit(wikidata_grid, (b['w'], b['s'], b['e'], b['n']))
+
     # 2. Neighborhood labels (zoom 14 is the only zoom that has them all), a little past the limits.
     if not have('labels.json'):
         labels = {}
@@ -530,7 +540,7 @@ def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10,
         def on_place(_, layer, t):
             for f in layer['features']:
                 p = f['properties']
-                if f['type'] != 1 or p.get('class') not in ('neighbourhood', 'suburb', 'quarter') or not f['geometry']:
+                if f['type'] != 1 or p.get('class') not in LABEL_CLASSES or not f['geometry']:
                     continue
                 px, py = _zigzag(f['geometry'][1]), _zigzag(f['geometry'][2])
                 lo, la = lon_lat_of(t[0] + px / layer['extent'], t[1] + py / layer['extent'], t[2])
@@ -577,11 +587,9 @@ def fetch(out, lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10,
         for f in names:
             save(f, fc(got[f]))
 
-    # 4. Wikidata: which places have an English Wikipedia article (and of what kind).
-    if not have('wikidata.json'):
+    if wikidata is not None:
         rows = {}
-        b = city['box']
-        for r in wikidata_in((b['w'], b['s'], b['e'], b['n'])):
+        for r in wikidata.result():
             rows[r['item']['value']] = {
                 'id': r['item']['value'].rsplit('/', 1)[-1],
                 'name': r['itemLabel']['value'],
@@ -607,17 +615,33 @@ SPARQL = '''SELECT ?item ?itemLabel ?article ?lat ?lon ?links (GROUP_CONCAT(DIST
 } GROUP BY ?item ?itemLabel ?article ?lat ?lon ?links'''
 
 
+WIKIDATA_CELL = 0.04   # deg²: a bigger box is asked about in a grid of parts (London: 9)
+
+
+def wikidata_grid(box):
+    """Every Wikidata item with an English Wikipedia article in a box, asked a part at a time,
+    one after another (one query for all of London takes longer than the query service allows,
+    and two at once run into its per-minute limit)."""
+    w, s, e, n = box
+    k = max(1, math.ceil(math.sqrt((e - w) * (n - s) / WIKIDATA_CELL)))
+    parts = [(w + (e - w) * i / k, s + (n - s) * j / k, w + (e - w) * (i + 1) / k, s + (n - s) * (j + 1) / k)
+             for i in range(k) for j in range(k)]
+    return [row for part in parts for row in wikidata_in(part)]
+
+
 def wikidata_in(box, depth=0):
-    """Every Wikidata item with an English Wikipedia article in a box. Dense cities (Paris)
-    have too many for one query: then the box is split into quarters."""
+    """Every Wikidata item with an English Wikipedia article in a box. Dense parts (central
+    Paris, London) have too many for one query: then the box is split into quarters."""
     w, s, e, n = box
     try:
         res = get_json(WIKIDATA, data={'query': SPARQL % dict(w=w, s=s, e=e, n=n), 'format': 'json'},
-                       headers={'Accept': 'application/sparql-results+json'}, tries=2, timeout=70)
+                       headers={'Accept': 'application/sparql-results+json'}, tries=1, timeout=65)
         return res['results']['bindings']
     except Exception as err:   # a timeout shows up as a 5xx, or as the connection being cut
         if depth >= 4 or isinstance(err, urllib.error.HTTPError) and 400 <= err.code < 500 and err.code != 429:
             raise
+        if isinstance(err, urllib.error.HTTPError) and err.code == 429:
+            time.sleep(30)   # asked too fast: wait, then go on in smaller parts
         log(f'  Wikidata: too much in one go ({str(err)[:40]}), splitting the box')
         mx, my = (w + e) / 2, (s + n) / 2
         out = []

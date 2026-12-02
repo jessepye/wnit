@@ -36,7 +36,11 @@ export const MODE_INFO = {
 /** Zoom range [from, to) in which "auto" shows each level. */
 export const AUTO_ZOOM = { 1: [0, 11.8], 2: [11.8, 13.4], 3: [13.4, 24] };
 const LEVELS = [1, 2, 3];
-const BASEMAP_HOOD_CLASSES = ['neighbourhood', 'suburb', 'quarter'];
+// The basemap's labels that our shapes replace where we have a map (towns and villages too:
+// inside a city they're districts, like London's Camden Town).
+const BASEMAP_HOOD_CLASSES = ['neighbourhood', 'suburb', 'quarter', 'town', 'village'];
+// Only real neighborhood labels count as a sign that a place is worth a map.
+const ASK_CLASSES = ['neighbourhood', 'suburb', 'quarter'];
 
 // Tints: four well-separated hues for the colors neighbors use most (violet,
 // pink, amber, teal), then coral and gray. They avoid park green, water blue
@@ -474,7 +478,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     const layers = map.getStyle().layers.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place').map((l) => l.id);
     const seen = new Set();
     for (const f of map.queryRenderedFeatures({ layers })) {
-      if (BASEMAP_HOOD_CLASSES.includes(f.properties?.class)) seen.add(f.properties.name);
+      if (ASK_CLASSES.includes(f.properties?.class)) seen.add(f.properties.name);
     }
     return seen.size;
   }
