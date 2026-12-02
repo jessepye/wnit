@@ -73,6 +73,8 @@ class Names(unittest.TestCase):
         self.assertTrue(fetch.same('City of Westminster', 'Westminster'))
         self.assertTrue(fetch.same('Greater London', 'London'))
         self.assertTrue(fetch.same('Municipality of Athens', 'Athens'))
+        self.assertEqual(fetch.plain_name('Municipality of Athens'), 'Athens')
+        self.assertEqual(fetch.plain_name('City of Westminster'), 'City of Westminster')
         self.assertFalse(fetch.same('New York', 'York'))
 
 

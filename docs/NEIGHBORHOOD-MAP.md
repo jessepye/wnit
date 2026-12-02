@@ -77,6 +77,12 @@ A map covers one city, so the first question for any point is *which area is the
 | A listed city whose boundary is far too small for its population: a box sized by the population | Santiago (its 23 km² center, for 6 million people, is one of 32 municipalities) |
 | Leave out what other cities' maps already cover | maps never overlap |
 
+On the 160 listed cities, these rules give:
+- 142 cities their own boundary (126 by Wikidata id, 16 by name);
+- 3 OpenStreetMap's city at the point;
+- 7 with no city limits on OpenStreetMap a 40 km box (Copenhagen, Riyadh, Lagos…);
+- 8 a box sized by their population (Santiago, Lima, Dhaka…).
+
 Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…), which still works, just as many small maps. That's why the biggest cities are on a list: `scripts/hoodmap/cities.json`, 160 cities from 98 countries, made by `make-city-list.py` from Wikidata (cities with at least 600,000 people, most famous first, at most 10 per country). Edit it freely.
 
 Inside the city, two more rules keep the map honest:

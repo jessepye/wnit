@@ -329,6 +329,12 @@ def same(a, b):
     return bool(n(a)) and n(a) == n(b)
 
 
+def plain_name(name):
+    """'Municipality of Athens' -> 'Athens' (but 'City of Westminster' is that place's name)."""
+    m = re.match(r'^(?:municipality|municipal corporation|metropolitan municipality|municipio|commune) of (.+)$', name, re.I)
+    return m.group(1) if m else name
+
+
 def km2(geom):
     """Area of a lon/lat shape in km² (fine for picking between candidates)."""
     lat = geom.centroid.y
@@ -384,10 +390,16 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, po
     found = [Place(r10, 'OpenStreetMap\'s city here'), Place(r8, 'the area around it')]
     # The city a district belongs to, by name: Manhattan's address says "New York".
     addr = found[0].address
+    # (Also when the place here has no boundary of its own: Athens is a point; its address
+    # names the "Municipality of Athens", which has one.)
+    known = {found[0].name, name}
     parent = next((addr[k] for k in ('city', 'town', 'municipality')
-                   if addr.get(k) and not same(addr[k], found[0].name)), None)
+                   if addr.get(k) and addr[k] not in known
+                   and (found[0].shape is None or not same(addr[k], found[0].name))), None)
+    asked = set()
     for q, how in ((name, 'the big-city list'), (parent, f'the city "{parent}" in its address')):
-        if q:
+        if q and q not in asked:
+            asked.add(q)
             found += [Place(r, how) for r in nominatim('search', q=q, countrycodes=cc, limit=5, **params)]
     found = [p for p in found if p.shape is not None and p.shape.intersects(here)]
     pick, why = choose(found, name, wikidata, parent)
@@ -408,7 +420,8 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, po
                 'wikidata': wikidata or (r10.get('extratags') or {}).get('wikidata'), 'address': r10.get('address') or {}}
     else:
         limits = pick.shape
-        info = {'name': name or pick.name, 'osm': pick.osm, 'wikidata': wikidata or pick.wikidata, 'address': pick.address}
+        info = {'name': name or plain_name(pick.name), 'osm': pick.osm, 'wikidata': wikidata or pick.wikidata,
+                'address': pick.address}
         base = pick.raw
     cropped = False
     reach = around(lat, lon, radius_km)
