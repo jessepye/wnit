@@ -81,7 +81,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share.
 - **`src/mapstyle.js`**: the basemap style and its day and night palettes. **`src/theme.js`**: light/dark, following the system unless the top-bar button says otherwise.
-- **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
+- **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.py` picks the city's area and downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
   ```sh
   npm pack hoods@1.2.0 oceans-seas.geojson@0.5.0 && mkdir -p /tmp/hoods /tmp/seas

@@ -64,7 +64,7 @@ Official district lines from the map tiles (admin levels 9–10: Berlin's Ortste
 
 ## How the shapes are made
 
-Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads one city's inputs, and `scripts/hoodmap/build.py` (Python + [Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/<city>.json` and updates `data/hoods/index.json`, the list of cities the site knows. Austin takes about 7 seconds, Berlin about 11.
+Two Python scripts do it: `scripts/hoodmap/fetch.py` works out the city's area and downloads its inputs, and `scripts/hoodmap/build.py` ([Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/<city>.json` and updates `data/hoods/index.json`, the list of cities the site knows. Austin takes about 7 seconds, Berlin about 11.
 
 **Inputs** (Austin's numbers)
 - **City limits** (one Nominatim lookup).
