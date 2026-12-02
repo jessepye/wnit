@@ -240,3 +240,30 @@ test('Outlines: OSM neighborhood polygon, and Zillow borrowed for other sources'
   const o = await findOutline(answerFor(esriAustin), esriAustin, 30.306, -97.729);
   assert.deepEqual([o?.name, o?.from], ['Hyde Park', 'zillow']);
 });
+
+test("Best guess: WNIT's own map wins where it has the spot, with no outside lookup", async () => {
+  let osmCalls = 0;
+  const osmSpy = { lookup: async () => (osmCalls++, { neighborhoods: [], source: 'osm' }) };
+  const zillowStub = { lookup: async () => null };
+  const own = {
+    neighborhoods: [{ key: 'hood-label', name: 'Chestnut', adminCode: false, weak: false }],
+    settlement: { name: 'Austin', kind: 'city' },
+    outline: { name: 'Chestnut', geometry: { type: 'Polygon', coordinates: [] }, from: 'hoodmap' },
+    hoodmap: { names: { 1: 'Chestnut', 2: 'Chestnut', 3: 'Chestnut' } },
+    source: 'hoodmap',
+  };
+  const inAustin = createAutoSource({ osm: osmSpy, zillow: zillowStub, hoodmap: { lookup: async () => own } });
+  const report = await inAustin.lookup(30.2786, -97.7182);
+  assert.equal(report.source, 'auto');
+  assert.equal(report.neighborhoods[0].name, 'Chestnut');
+  assert.equal(report.outline.from, 'hoodmap');
+  assert.equal(osmCalls, 0);
+
+  // no shape there (or the map is down): the usual rules
+  const elsewhere = createAutoSource({ osm: osmSpy, zillow: zillowStub, hoodmap: { lookup: async () => ({ neighborhoods: [] }) } });
+  await elsewhere.lookup(47.62, -122.32);
+  assert.equal(osmCalls, 1);
+  const broken = createAutoSource({ osm: osmSpy, zillow: zillowStub, hoodmap: { lookup: async () => Promise.reject(new Error('offline')) } });
+  await broken.lookup(30.2786, -97.7182);
+  assert.equal(osmCalls, 2);
+});

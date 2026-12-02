@@ -135,12 +135,24 @@ for (const t of THEMES) {
 }
 
 test('neighborhood tints never look like parks, water or the orange outline', () => {
+  const park = hueSat(DAY.park).hue;
+  const water = hueSat(DAY.water).hue;
   for (const theme of ['light', 'dark']) {
     for (const c of THEME[theme].colors) {
       const { hue, sat } = hueSat(c);
       if (sat < 0.15) continue; // a gray
-      assert.ok(!(hue >= 75 && hue <= 215), `${theme} ${c} (hue ${hue.toFixed(0)}°) is not green or sky blue`);
+      const away = (h) => Math.min(Math.abs(hue - h), 360 - Math.abs(hue - h));
+      assert.ok(away(park) > 25, `${theme} ${c} (hue ${hue.toFixed(0)}°) is not park green (${park.toFixed(0)}°)`);
+      assert.ok(away(water) > 15, `${theme} ${c} (hue ${hue.toFixed(0)}°) is not water blue (${water.toFixed(0)}°)`);
       assert.ok(!(hue >= 15 && hue <= 35), `${theme} ${c} (hue ${hue.toFixed(0)}°) is not orange`);
+    }
+    // the four most-used slots are clearly different hues
+    const hues = THEME[theme].colors.slice(0, 4).map((c) => hueSat(c).hue);
+    for (let i = 0; i < hues.length; i++) {
+      for (let j = i + 1; j < hues.length; j++) {
+        const d = Math.min(Math.abs(hues[i] - hues[j]), 360 - Math.abs(hues[i] - hues[j]));
+        assert.ok(d >= 50, `${theme}: slots ${i} and ${j} are ${d.toFixed(0)}° apart`);
+      }
     }
   }
 });

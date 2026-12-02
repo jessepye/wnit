@@ -12,8 +12,9 @@
   color-scheme: light dark;
 }
 
+/* Dark: when the system says so (unless the page's button picked light), or when the button picked dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --accent: #ff7a33;
     --accent-ink: #1a0d05;
     --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
@@ -23,6 +24,22 @@
     --border: rgba(255, 255, 255, 0.1);
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
   }
+}
+
+:root[data-theme='dark'] {
+  --accent: #ff7a33;
+  --accent-ink: #1a0d05;
+  --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
+  --fg: #f1f0ee;
+  --muted: #b0aca7;
+  --panel: rgba(30, 30, 32, 0.95);
+  --border: rgba(255, 255, 255, 0.1);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -54,12 +71,13 @@ body {
   left: calc(env(safe-area-inset-left) + var(--gap));
   right: calc(env(safe-area-inset-right) + var(--gap));
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
 }
 
 .search,
 .locate,
+.theme-btn,
 .results,
 .card,
 .toast {
@@ -128,6 +146,22 @@ body {
   border-radius: 14px;
   width: 48px;
   height: 48px;
+}
+
+.theme-btn {
+  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+}
+
+/* the button shows where it takes you: a moon in light mode, a sun in dark */
+.theme-btn .sun,
+.theme-btn[data-showing='dark'] .moon {
+  display: none;
+}
+
+.theme-btn[data-showing='dark'] .sun {
+  display: block;
 }
 
 .locate .dot {
@@ -249,6 +283,39 @@ body {
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
+}
+
+.card-buttons {
+  display: flex;
+  gap: 6px;
+  margin: -6px -8px 0 0;
+}
+
+.card-buttons .why {
+  margin: 0;
+}
+
+.card-close {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.card-close[hidden] {
+  display: none;
+}
+
+.card-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.card[hidden] {
+  display: none;
 }
 
 .why:hover,
@@ -545,8 +612,95 @@ body {
   display: none;
 }
 
+.hoodbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.hoodbar-head .hoodbar-title {
+  margin: 0;
+}
+
+.hoodbar-fold {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -4px -4px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hoodbar-fold:hover,
+.hoodbar-fold:focus-visible {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  outline: none;
+}
+
+.hoodbar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* folded: just a small pill in the corner */
+.hoodbar-pill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hoodbar-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.hoodbar[data-folded] {
+  left: auto;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.hoodbar[data-folded] .hoodbar-pill {
+  display: inline-flex;
+}
+
+.hoodbar[data-folded] .hoodbar-panel {
+  display: none;
+}
+
 .hoodbar-title {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.02em;
@@ -605,8 +759,11 @@ body {
     padding: 6px 8px;
   }
 
-  .hoodbar-title {
+  .hoodbar-head {
     margin-bottom: 4px;
+  }
+
+  .hoodbar-title {
     font-size: 11.5px;
   }
 

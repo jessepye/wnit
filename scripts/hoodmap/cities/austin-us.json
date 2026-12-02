@@ -1,0 +1,16 @@
+{
+  "comment": "Spelling only: how the City's (Zillow's) planning-area names are normally written. Which name wins is decided by build.py's rules, not here.",
+  "official_spelling": {
+    "Rmma": "RMMA",
+    "Mlk": "MLK",
+    "Martin Luther King-Hwy 183": "MLK-183",
+    "University Of Texas": "University of Texas",
+    "North Burnett": "North Burnet",
+    "Saint Johns": "St. John",
+    "Saint Edwards": "St. Edward's",
+    "West Gate": "Westgate",
+    "Sweet Briar": "Sweetbriar",
+    "Triangle State": "The Triangle",
+    "Pecan Springs Springdale": "Pecan Springs-Springdale"
+  }
+}

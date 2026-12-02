@@ -119,11 +119,11 @@ if (!LIVE) {
     assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
     assert.match(await page.locator('#fix').getAttribute('href'), /map=18\/30\.30600\/-97\.72900/);
     assert.equal(await page.locator('.maplibregl-marker').count(), 1);
-    await waitBoundary(page, 'Hyde Park'); // OSM only has a point; Zillow's boundary fills in
-    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'zillow');
+    await waitBoundary(page, 'Hyde Park'); // WNIT's own shape
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap', "in Austin, WNIT's own shape");
   });
 
-  await scenario('search -> pick result -> name + OSM outline', GPS, async (page, calls) => {
+  await scenario('search -> pick result -> name + outline', GPS, async (page, calls) => {
     await page.goto(BASE);
     await hood(page, 'Hyde Park');
     await page.fill('#q', 'Prinzenstraße, Berlin');
@@ -131,9 +131,9 @@ if (!LIVE) {
     await page.locator('#results button').first().waitFor();
     assert.equal(await page.locator('#results button').count(), 2);
     await page.locator('#results button').first().click();
-    await hood(page, /^Luisenstadt$/);
-    assert.match(await text(page, '#broader'), /in Kreuzberg · Friedrichshain-Kreuzberg/);
-    await waitBoundary(page, 'Luisenstadt');
+    await hood(page, /^Kreuzberg$/); // Berlin has a WNIT map: its Ortsteil, outlined
+    await waitBoundary(page, 'Kreuzberg');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap');
     assert.ok(calls.some((c) => c.url.pathname === '/search' && c.url.searchParams.get('accept-language')));
   });
 
@@ -150,8 +150,10 @@ if (!LIVE) {
     await page.waitForFunction((h) => location.hash !== h, before, { timeout: 5000 });
     const [lat, lon] = new URL(page.url()).hash.slice(1).split(',').map(Number);
     await page.waitForFunction(() => document.querySelector('#hood').textContent !== 'This spot…', null, { timeout: 8000 });
-    assert.ok(calls.some((c) => c.url.pathname === '/reverse' && c.url.searchParams.get('lat') === lat.toFixed(5)));
     assert.ok(lon > HYDE_PARK.longitude, 'dragged east');
+    // In Austin the answer comes from WNIT's own map: no outside lookup for the new spot.
+    assert.ok(!calls.some((c) => c.url.pathname === '/reverse' && c.url.searchParams.get('lat') === lat.toFixed(5)));
+    assert.ok(await page.evaluate(() => Boolean(window.wnit.report?.hoodmap)));
   });
 
   await scenario('shared link opens that spot (NYC)', {}, async (page) => {
@@ -195,13 +197,14 @@ if (!LIVE) {
     await page.click('#why');
     await page.locator('#about[open]').waitFor();
     assert.equal(await text(page, '#about-title'), '“Hyde Park”');
-    assert.match(await text(page, '#about-why'), /agree/);
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
     assert.equal(await page.locator('.src').count(), 7);
     await allSourcesAnswered(page);
     for (const id of ['auto', 'osm', 'photon', 'zillow', 'esri', 'hoodmap']) assert.match(await says(page, id).textContent(), /^Hyde Park/, id);
     assert.match(await says(page, 'labels').textContent(), /^Austin/, 'no recorded Austin tile, so labels fall back to the city');
     const levels = await page.locator('#levels li').allTextContents();
-    assert.ok(levels.some((l) => /county\s*Travis County/i.test(l)), levels.join(' / '));
+    assert.ok(levels.some((l) => /city\s*Austin/i.test(l)), levels.join(' / '));
+    assert.ok(levels.some((l) => /state\s*Texas/i.test(l)), levels.join(' / '));
 
     await page.locator('.src', { hasText: 'Esri World Geocoder' }).click();
     await page.waitForFunction(() => window.wnit.source === 'esri');
@@ -219,7 +222,7 @@ if (!LIVE) {
     await hood(page, /^Capitol Hill$/);
     await page.click('#why');
     await allSourcesAnswered(page);
-    assert.match(await text(page, '#about-why'), /guesses “Madison Valley”, but Zillow/);
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map of Seattle/);
     assert.match(await says(page, 'osm').textContent(), /^Madison Valley/);
     assert.match(await says(page, 'esri').textContent(), /^Broadway/);
     await page.locator('.src', { hasText: 'Zillow neighborhoods' }).click();
@@ -266,6 +269,46 @@ if (!LIVE) {
     await page.waitForFunction(() => window.wnit.source === 'hoodmap');
     await page.waitForFunction(() => window.wnit.boundary?.properties?.from === 'hoodmap');
     assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
+  });
+
+  await scenario('clear the spot with × or Esc; fold the neighborhood switcher', GPS, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await page.click('#close');
+    await page.locator('#card').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('.maplibregl-marker').count(), 0, 'no pin');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.features?.length ?? 1), 0, 'no outline');
+    assert.equal(new URL(page.url()).hash, '');
+    await page.evaluate(() => window.wnit.go({ lat: 30.306, lon: -97.729 }, { move: false }));
+    await hood(page, /^Hyde Park$/);
+    await page.keyboard.press('Escape');
+    await page.locator('#card').waitFor({ state: 'hidden' });
+
+    await page.locator('.hoodbar-fold').click();
+    await page.locator('.hoodbar-pill').waitFor();
+    assert.equal(await page.locator('.hoodbar-modes').isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoodbar')), 'folded');
+    await page.locator('.hoodbar-pill').click();
+    await page.locator('.hoodbar-modes').waitFor();
+  });
+
+  await scenario('light/dark button: flips the page, survives a reload, flips back to following the system', GPS, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const light = await background();
+    assert.equal(await page.getAttribute('#theme', 'aria-label'), 'Switch to dark mode');
+    await page.click('#theme');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    assert.notEqual(await background(), light);
+    assert.equal(await page.getAttribute('#theme', 'aria-label'), 'Switch to light mode');
+    await page.waitForTimeout(1100); // keep Nominatim's 1 request/s across the reload
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'set before the page draws');
+    await page.click('#theme');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined, 'back to the system');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.theme')), null);
+    assert.equal(await background(), light);
   });
 
   await scenario('source choice survives a reload', {}, async (page) => {

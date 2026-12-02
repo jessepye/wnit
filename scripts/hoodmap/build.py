@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Neighborhood map builder (proof of concept: Austin).
+"""Neighborhood map builder: one city at a time (Austin was the first).
 
 Turns public data into nested neighborhood shapes whose edges run along
 streets, creeks, rail lines and shorelines:
@@ -26,8 +26,9 @@ How a shape gets its edges (docs/NEIGHBORHOOD-MAP.md has the long version):
      the whole block, so the edge moves onto the bigger road.
   4. Give pieces cut off from their label to the neighbor they touch most.
 
-Usage:  python3 scripts/hoodmap/build.py <input dir> <output .json>
-        (fill the input dir first: node scripts/hoodmap/fetch.mjs <input dir>)
+Usage:  python3 scripts/hoodmap/build.py <input dir> data/hoods/<city id>.json
+        (fill the input dir first: node scripts/hoodmap/fetch.mjs <input dir> <lat>,<lon>)
+        Also rewrites data/hoods/index.json, the list of cities the site knows.
 Needs:  pip install shapely numpy     (shapely 2.1+)
 """
 import collections
@@ -46,31 +47,46 @@ from shapely.ops import polygonize, polylabel, unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 
-CITY = {
-    'name': 'Austin',
-    'region': 'Texas',
-    'country': 'United States',
-    'countryCode': 'us',
-    'lon0': -97.75,
-    'lat0': 30.30,
-    'official': ROOT / 'data/zillow/cells/30_-98.json',
-    'official_city': 'Austin',
-    # How the City's (Zillow's) names are normally written. Spelling only:
-    # which name wins is decided by the rules below, not by hand.
-    'official_spelling': {
-        'Rmma': 'RMMA',
-        'Mlk': 'MLK',
-        'Martin Luther King-Hwy 183': 'MLK-183',
-        'University Of Texas': 'University of Texas',
-        'North Burnett': 'North Burnet',
-        'Saint Johns': 'St. John',
-        'Saint Edwards': "St. Edward's",
-        'West Gate': 'Westgate',
-        'Sweet Briar': 'Sweetbriar',
-        'Triangle State': 'The Triangle',
-        'Pecan Springs Springdale': 'Pecan Springs-Springdale',
-    },
-}
+# Filled in by configure() from <input dir>/city.json (written by fetch.mjs)
+# plus optional per-city overrides in scripts/hoodmap/cities/<id>.json.
+CITY = {}
+
+
+def configure(indir):
+    city = read(f'{indir}/city.json')
+    box = city['box']
+    CITY.clear()
+    CITY.update({
+        'id': city['id'], 'name': city['name'], 'region': city.get('region'), 'country': city.get('country'),
+        'countryCode': city.get('countryCode', ''), 'osm': city.get('osm'),
+        'bbox': [[box['w'], box['s']], [box['e'], box['n']]],
+        'lon0': (box['w'] + box['e']) / 2, 'lat0': (box['s'] + box['n']) / 2,
+        'official_spelling': {},
+    })
+    overrides = ROOT / 'scripts/hoodmap/cities' / f"{city['id']}.json"
+    if overrides.exists():
+        CITY.update({k: v for k, v in read(overrides).items() if k != 'comment'})
+
+
+def official_areas(P):
+    """Zillow's neighborhood boundaries for this city (US only; for Austin they are the City's planning areas)."""
+    if CITY['countryCode'] != 'us':
+        return []
+    index = read(ROOT / 'data/zillow/index.json')
+    (w, s), (e, n) = CITY['bbox']
+    out, seen = [], set()
+    for lat in range(math.floor(s), math.floor(n) + 1):
+        for lon in range(math.floor(w), math.floor(e) + 1):
+            key = f'{lat}_{lon}'
+            if key not in index['cells']:
+                continue
+            for f in read(ROOT / f'data/zillow/cells/{key}.json')['features']:
+                name = f['properties']['name']
+                if (f['properties'].get('city') or '').lower() == CITY['name'].lower() and name not in seen:
+                    seen.add(name)   # a neighborhood on a cell edge is in both cells
+                    out.append((name, P.fwd(shape(f['geometry'])).buffer(0)))
+    return out
+
 
 # Tuning knobs.
 TAU = 0.6            # a big/medium block goes whole to a label that already has this share of it
@@ -83,13 +99,29 @@ SLIVER = 0.5e6       # uncovered pockets smaller than this join the planning are
 HOLE = 0.3e6         # fill holes (ponds, slivers) smaller than this
 SIMPLIFY = 5         # m; shared edges are simplified once, so neighbors still fit
 
-# Wikidata classes that make an article count as "a place people know".
-PLACE_CLASSES = re.compile(r'neighborhood|neighbourhood|census-designated place|unincorporated community|'
-                           r'planned community|human settlement|suburb|residential|quarter|shopping center|'
-                           r'central business district|historic district')
+# Wikidata classes that make an article count as "a place people know"...
+PLACE_CLASSES = re.compile(r'\b(neighbou?rhood|census-designated place|unincorporated community|planned community|'
+                           r'human settlement|suburb|residential area|housing estate|quarter|city district|'
+                           r'urban district|borough|ward|arrondissement|Ortsteil|locality|shopping center|'
+                           r'central business district|historic district)\b', re.I)
+# ...unless it is (also) a building. OpenStreetMap has a few buildings and
+# cafés tagged as neighborhoods ("Romanisches Café"); those are dropped.
+NOT_PLACES = re.compile(r'\b(building|palace|museum|café|cafe|restaurant|hotel|church|station|school|tower|office)\b',
+                        re.I)
 # A Wikipedia place with no map label is used only if it is one of these.
-SEED_CLASSES = re.compile(r'neighborhood|neighbourhood|census-designated place|unincorporated community|'
-                          r'planned community|suburb|residential')
+SEED_CLASSES = re.compile(r'\b(neighbou?rhood|census-designated place|unincorporated community|planned community|'
+                          r'suburb|residential area|housing estate)\b', re.I)
+# A map label whose only Wikipedia match is one of these is a building, not a neighborhood.
+# (Not stations, schools or churches: those are named after their neighborhood.)
+BUILDINGS = re.compile(r'\b(building|palace|café|cafe|restaurant|museum|hotel|skyscraper|office)\b', re.I)
+# Labels that name an official district rather than a neighborhood ("11th Arrondissement").
+ADMIN_NAME = re.compile(r'\b(arrondissement|district|ward|bezirk|borough|municipio|delegaci[oó]n|sector|okrug|rayon)\b'
+                        r'|\d', re.I)
+
+
+def is_place(classes):
+    text = ' '.join(classes)
+    return bool(PLACE_CLASSES.search(text)) and not NOT_PLACES.search(text)
 SUFFIX = re.compile(r'\s+(Historic District|Community|Civic Association|Neighborhood Association)$', re.I)
 
 
@@ -101,7 +133,7 @@ def log(*a):
 
 def norm(s):
     s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode().lower().replace("'", '')
-    s = re.sub(r',\s*austin(,\s*texas)?$', '', s)
+    s = s.split(',')[0]   # "Blackland, Austin, Texas" -> "blackland"
     s = re.sub(r'\s*\(.*\)$', '', s)
     s = re.sub(r'\b(historic district|community|neighborhood|neighbourhood|civic association)\b', '', s)
     s = re.sub(r'\bsaint\b', 'st', s)
@@ -165,14 +197,16 @@ def load(indir):
     for f in read(f'{indir}/lines.json')['features']:
         lines[f['properties']['cls']].append(P.fwd(shape(f['geometry'])))
     for f in read(f'{indir}/streams.json')['features']:
-        if re.search(r'(Creek|Branch)$', f['properties'].get('name', '')):
+        name = f['properties'].get('name', '')
+        if name and not re.search(r'tributary', name, re.I):   # named creeks, in any language
             lines['creek'].append(P.fwd(shape(f['geometry'])))
+    if Path(f'{indir}/boundaries.json').exists():   # official district lines (Berlin's Ortsteile...)
+        for f in read(f'{indir}/boundaries.json')['features']:
+            lines['admin'].append(P.fwd(shape(f['geometry'])))
     labels = [(f['properties']['name'], f['properties']['cls'], P.pt(*f['geometry']['coordinates']))
               for f in read(f'{indir}/labels.json')['features']]
     wikidata = read(f'{indir}/wikidata.json')
-    official = [(f['properties']['name'], P.fwd(shape(f['geometry'])).buffer(0))
-                for f in read(CITY['official'])['features'] if f['properties'].get('city') == CITY['official_city']]
-    return P, land, lines, labels, wikidata, official
+    return P, land, lines, labels, wikidata, official_areas(P)
 
 
 # ------------------------------------------------------------------ seeds (labels)
@@ -182,6 +216,7 @@ class Seed:
         self.name, self.xy, self.cls, self.notable, self.source = name, xy, cls, notable, source
         self.block = None
         self.namesake = False      # carries the name of the planning area it is in
+        self.admin = False         # names an official district ("11th Arrondissement"): top level only
 
     @property
     def weight(self):
@@ -201,12 +236,20 @@ def make_seeds(labels, wikidata, land, P):
             by_norm[norm(t)].append(w)
 
     def article(name):
-        ws = [w for w in by_norm.get(norm(name), []) if PLACE_CLASSES.search(' '.join(w['classes']))]
+        ws = [w for w in by_norm.get(norm(name), []) if is_place(w['classes'])]
         return max((w['links'] for w in ws), default=0)
 
+    def a_building(name, pt):
+        near = [w for w in by_norm.get(norm(name), []) if P.pt(w['lon'], w['lat']).distance(pt) < 1500]
+        return bool(near) and all(BUILDINGS.search(' '.join(w['classes'])) and not is_place(w['classes']) for w in near)
+
     seeds = []
+    dropped = []
     for name, cls, pt in labels:
         if land.distance(pt) > SNAP:
+            continue
+        if a_building(name, pt):
+            dropped.append(name)
             continue
         if any(s.name == name and s.xy.distance(pt) < 1500 for s in seeds):
             continue   # the same label in two tiles
@@ -216,7 +259,7 @@ def make_seeds(labels, wikidata, land, P):
     coords = collections.Counter((round(w['lat'], 4), round(w['lon'], 4)) for w in wikidata)
     for w in wikidata:
         classes = ' '.join(w['classes'])
-        if not SEED_CLASSES.search(classes) or 'historic district' in classes:
+        if not SEED_CLASSES.search(classes) or 'historic district' in classes or NOT_PLACES.search(classes):
             continue
         if coords[(round(w['lat'], 4), round(w['lon'], 4))] > 1:
             continue   # several items share it: a placeholder coordinate
@@ -225,18 +268,19 @@ def make_seeds(labels, wikidata, land, P):
         pt = P.pt(w['lon'], w['lat'])
         if land.distance(pt) > 0:
             continue
-        name = re.sub(r',\s*Austin(,\s*Texas)?$', '', w['name'])
-        if any(same_name(s.name, name) and s.xy.distance(pt) < 3000 for s in seeds):
-            continue
+        name = w['name'].split(',')[0].strip()   # "Canyon Creek, Austin, Texas" -> "Canyon Creek"
+        if any(same_name(s.name, name) for s in seeds):
+            continue   # the map already has this name
         seeds.append(Seed(name, pt, 'neighbourhood', w['links'], 'wikidata'))
     log(f'labels: {n_osm} on the map + {len(seeds) - n_osm} from Wikipedia only; '
-        f'{sum(1 for s in seeds if s.notable)} have an article')
+        f'{sum(1 for s in seeds if s.notable)} have an article'
+        + (f'; dropped {len(dropped)} that are buildings ({", ".join(dropped[:4])}…)' if dropped else ''))
     return seeds
 
 
 # ------------------------------------------------------------------ blocks
 
-ROADS = {1: ['motorway', 'trunk', 'primary', 'rail', 'river'],
+ROADS = {1: ['motorway', 'trunk', 'primary', 'rail', 'river', 'admin'],
          2: ['secondary', 'tertiary', 'creek'],
          3: ['minor']}
 
@@ -336,12 +380,18 @@ class Blocks:
 def partition(B, ids, seeds):
     """Split blocks `ids` among `seeds`. Returns {block: seed index}."""
     ids = np.asarray(sorted(ids))
+    if not len(ids) or not seeds:
+        return {}
     if len(seeds) == 1:
         return {int(i): 0 for i in ids}
     S = np.array([[s.xy.x, s.xy.y] for s in seeds])
     w = np.array([s.weight for s in seeds])
-    d = np.sqrt(((B.rp[ids][:, None, :] - S[None, :, :]) ** 2).sum(-1)) / w[None, :]
-    own = np.argmin(d, 1)
+    own = np.empty(len(ids), dtype=int)
+    step = max(1, 4_000_000 // len(seeds))   # keep each distance matrix to a few million cells
+    for k in range(0, len(ids), step):
+        part = B.rp[ids[k:k + step]]
+        d = np.sqrt(((part[:, None, :] - S[None, :, :]) ** 2).sum(-1)) / w[None, :]
+        own[k:k + step] = np.argmin(d, 1)
     pos = {int(b): k for k, b in enumerate(ids)}
     home = {}
     for i, s in enumerate(seeds):
@@ -457,9 +507,41 @@ def importance(seed, area):
     return (seed.notable > 0, seed.namesake, seed.cls == 'suburb', seed.notable, area)
 
 
+def unique(seeds):
+    """One seed per name: a map label and a Wikipedia place both called "Ballard" make one shape, not two."""
+    rank = lambda s: (s.namesake, s.source == 'osm', s.notable > 0, s.cls == 'suburb', s.notable)
+    best = {}
+    for s in seeds:
+        k = norm(s.name)
+        if k not in best or rank(s) > rank(best[k]):
+            best[k] = s
+    keep = {id(s) for s in best.values()}
+    return [s for s in seeds if id(s) in keep]
+
+
+def label_hierarchy(seeds):
+    """OpenStreetMap's own classes as levels, where a city has them: suburb > quarter > neighbourhood.
+    Berlin's 96 Ortsteile are its "suburb" labels; Paris's arrondissements are suburb labels that name
+    official districts. Returns (top seeds, middle seeds), or None (Austin: two suburbs, so group by size)."""
+    sub = [s for s in seeds if s.cls == 'suburb' and s.source == 'osm']
+    admin = [s for s in sub if ADMIN_NAME.search(s.name)]
+    if len(admin) >= 5:
+        for s in admin:
+            s.admin = True
+        tops = admin
+    elif len(sub) >= 5:
+        tops = sub
+    else:
+        return None
+    top_ids = {id(s) for s in tops}
+    mids = [s for s in seeds if id(s) not in top_ids and not s.admin and (s.cls in ('suburb', 'quarter') or s.notable)]
+    return tops, mids
+
+
 # ------------------------------------------------------------------ the build
 
 def build(indir, out_path):
+    configure(indir)
     P, land, lines, labels, wikidata, official = load(indir)
     log(f'city land {land.area / 1e6:.0f} km², {len(labels)} map labels nearby, '
         f'{len(official)} official planning areas')
@@ -522,7 +604,7 @@ def build(indir, out_path):
     # Keep the City's name if people use it too (a map label or a Wikipedia
     # article has it). Otherwise rename the area after the famous label inside
     # that covers most of it ("RMMA" -> "Mueller").
-    known = [s.name for s in seeds] + [w['name'] for w in wikidata if PLACE_CLASSES.search(' '.join(w['classes']))]
+    known = [s.name for s in seeds] + [w['name'] for w in wikidata if is_place(w['classes'])]
     seeds_in = seeds_by_area()
     names = {}
     for o, (raw, _) in enumerate(official):
@@ -574,13 +656,13 @@ def build(indir, out_path):
                              'why': why})
         return cid
 
-    def split_down(level, name, blocks, parent, why, inside):
+    def split_down(level, name, blocks, parent, why, inside, level2=lambda s: s.notable or s.namesake):
         cid = add(level, name, blocks, parent, why)
         if level == 3:
             return
         bset = set(int(b) for b in blocks)
         here = [s for s in inside if s.block in bset]
-        nxt = [s for s in here if s.notable or s.namesake] if level == 1 else here
+        nxt = unique([s for s in here if not s.admin and (level2(s) if level == 1 else True)])
         if len(nxt) <= 1:
             only = nxt[0] if nxt else None
             split_down(level + 1, clean(only.name) if only else name, blocks, cid,
@@ -598,8 +680,28 @@ def build(indir, out_path):
         split_down(1, nm, np.flatnonzero(off == o), None, why, seeds_in.get(o, []))
     log(f'inside planning areas: {len(cells[1])} areas, {len(cells[2])} neighborhoods, {len(cells[3])} labels')
 
-    # -------------------------------------------------- outside them: every label, then grouped
-    out_seeds = seeds_in.get(-1, [])
+    # -------------------------------------------------- outside them
+    out_seeds = unique(seeds_in.get(-1, []))
+    hierarchy = label_hierarchy(out_seeds)
+    if hierarchy:
+        # The city's own label classes give the levels (Berlin, Paris): top down, like planning areas.
+        tops, mids = hierarchy
+        mid_ids = {id(m) for m in mids}
+        owner = partition(B, np.flatnonzero(off < 0), tops)
+        for i, t in enumerate(tops):
+            mine = [f for f, o in owner.items() if o == i]
+            if not mine:
+                continue
+            t.namesake = not t.admin   # Ortsteil "Kreuzberg" stays a name inside itself; "11th Arrondissement" doesn't
+            split_down(1, clean(t.name), mine, None,
+                       'an official district' if t.admin else "one of OpenStreetMap's district labels (suburb)",
+                       out_seeds, level2=lambda x, t=t: id(x) in mid_ids or x is t)
+        log(f'whole city: {len(cells[1])} areas, {len(cells[2])} neighborhoods, {len(cells[3])} labels '
+            f'(levels from OpenStreetMap\'s label classes: {len(tops)} {"districts" if tops[0].admin else "suburbs"})')
+        write(B, cells, P, out_path, official)
+        return
+
+    # No hierarchy in the labels (Austin's suburbs): every label, then grouped by size.
     owner = partition(B, np.flatnonzero(off < 0), out_seeds)
     leaf = []
     for i, s in enumerate(out_seeds):
@@ -624,7 +726,7 @@ def build(indir, out_path):
             for li in m['leaves']:
                 add(3, clean(leaf[li]['seeds'][0].name), leaf[li]['blocks'], b, 'its own map label')
     log(f'whole city: {len(cells[1])} areas, {len(cells[2])} neighborhoods, {len(cells[3])} labels')
-    write(B, cells, P, out_path)
+    write(B, cells, P, out_path, official)
 
 
 # ------------------------------------------------------------------ output
@@ -671,7 +773,7 @@ def colors(geoms):
     return [col[i] for i in range(len(geoms))]
 
 
-def write(B, cells, P, out_path):
+def write(B, cells, P, out_path, official=()):
     g3 = np.array([B.union(c['blocks']) for c in cells[3]], dtype=object)
     if shapely.coverage_is_valid(g3):
         g3 = shapely.coverage_simplify(g3, SIMPLIFY)
@@ -697,25 +799,41 @@ def write(B, cells, P, out_path):
                 continue
             km2 = round(g.area / 1e6, 2)
             shapes.append({'type': 'Feature', 'geometry': mapping(gll),
-                           'properties': {'level': lv, 'id': c['id'], 'name': c['name'], 'parent': c['parent'],
+                           'properties': {'level': lv, 'id': f"{CITY['id']}:{c['id']}", 'name': c['name'],
+                                          'parent': f"{CITY['id']}:{c['parent']}" if c['parent'] else None,
                                           'color': cols[k], 'km2': km2, 'why': c['why']}})
             biggest = max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
             lon, lat = P.inv(polylabel(biggest, tolerance=10)).coords[0]
             points.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(lon, 5), round(lat, 5)]},
-                           'properties': {'level': lv, 'id': c['id'], 'name': c['name'], 'rank': rank[k], 'km2': km2}})
+                           'properties': {'level': lv, 'id': f"{CITY['id']}:{c['id']}", 'name': c['name'], 'rank': rank[k],
+                                          'km2': km2}})
         counts[lv] = len(gs)
+    sources = ['OpenStreetMap (ODbL)', 'Wikidata (CC0)'] + (['Zillow neighborhood boundaries (CC BY-SA 3.0)'] if official else [])
     out = {'type': 'FeatureCollection',
-           'properties': {'city': CITY['name'], 'region': CITY['region'], 'country': CITY['country'],
-                          'countryCode': CITY['countryCode'],
+           'properties': {'id': CITY['id'], 'city': CITY['name'], 'region': CITY['region'], 'country': CITY['country'],
+                          'countryCode': CITY['countryCode'], 'bbox': CITY['bbox'],
                           'levels': {'1': 'areas', '2': 'neighborhoods', '3': 'every label'},
                           'counts': counts, 'built': time.strftime('%Y-%m-%d'),
-                          'attribution': 'Shapes by WNIT from OpenStreetMap (ODbL), City of Austin planning areas '
-                                         'via Zillow (CC BY-SA 3.0) and Wikidata (CC0)'},
+                          'attribution': 'Shapes by WNIT from ' + ', '.join(sources)},
            'features': shapes + points}
     text = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(text)
     log(f'wrote {out_path}: {len(text) / 1e6:.2f} MB; shapes per level {counts}')
+    reindex(Path(out_path).parent)
+
+
+def reindex(folder):
+    """data/hoods/index.json: which cities have a map, and where (the site reads this first)."""
+    cities = []
+    for f in sorted(folder.glob('*.json')):
+        if f.name == 'index.json':
+            continue
+        p = json.loads(f.read_text())['properties']
+        cities.append({'id': p['id'], 'name': p['city'], 'region': p['region'], 'country': p['country'],
+                       'countryCode': p['countryCode'], 'bbox': p['bbox'], 'file': f.name, 'counts': p['counts']})
+    (folder / 'index.json').write_text(json.dumps({'cities': cities}, indent=1, ensure_ascii=False))
+    log(f'index: {len(cities)} cities')
 
 
 if __name__ == '__main__':

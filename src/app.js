@@ -6,8 +6,9 @@
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
-import { createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
+import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
 import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
+import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -31,12 +32,24 @@ const EMPTY = { type: 'FeatureCollection', features: [] };
 const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 
 const ids = [
-  'search', 'q', 'locate', 'results', 'card', 'eyebrow', 'tag', 'why', 'hood', 'broader', 'where', 'note', 'via',
+  'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
   'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
+// localStorage, when the browser allows it (source choice, light/dark, switcher state).
+const storage = (() => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null; // blocked: choices just aren't remembered
+  }
+})();
+
+// Light/dark: the system's setting, unless the top-bar button picked the other one.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let themeChoice = savedChoice(storage);
+const isDark = () => themeOf(themeChoice, systemDark.matches) === 'dark';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // -------------------------------------------------------------- sources
@@ -48,17 +61,19 @@ const nominatim = createNominatim(API ? { baseUrl: `${API}/nominatim`, minInterv
 const zillow = createZillowSource();
 const osm = createOsmSource(nominatim);
 const labels = createLabelSource(); // names printed on the map (same tiles the map draws)
+// WNIT's own neighborhood map (Austin so far): drawn on the map, Best guess's
+// first choice where it has the spot, and its own row in "?".
+const hoodData = createHoodData();
+const hoodmap = createHoodMapSource(hoodData);
 const SOURCES = {
-  auto: createAutoSource({ osm, zillow, labels }),
+  auto: createAutoSource({ osm, zillow, labels, hoodmap }),
   labels: createLabelsSource({ osm, labels }),
   osm,
   photon: createPhotonSource(API ? { baseUrl: `${API}/photon` } : {}),
   zillow,
   esri: createEsriSource(),
+  hoodmap,
 };
-// WNIT's own neighborhood map (Austin so far): drawn on the map, and a source in "?".
-const hoodData = createHoodData();
-SOURCES.hoodmap = createHoodMapSource(hoodData);
 const sourceIds = [...SOURCE_IDS, 'hoodmap'];
 const findOutline = createOutlineFinder({ nominatim, zillow });
 const waterAt = createWaterLookup();
@@ -94,10 +109,25 @@ function persistSource(id) {
 const map = new maplibregl.Map({ container: 'map', ...WORLD, attributionControl: false });
 
 // One basemap, recolored as it loads with a day or night palette (src/mapstyle.js).
-function applyTheme(isDark) {
-  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (isDark ? nightStyle(next) : dayStyle(next)) });
+let mapIsDark = null;
+function applyTheme() {
+  const darkNow = isDark();
+  if (themeChoice === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = themeChoice;
+  els.theme.dataset.showing = darkNow ? 'dark' : 'light';
+  els.theme.title = els.theme.ariaLabel = darkNow ? 'Switch to light mode' : 'Switch to dark mode';
+  if (darkNow === mapIsDark) return;
+  mapIsDark = darkNow;
+  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (darkNow ? nightStyle(next) : dayStyle(next)) });
 }
-applyTheme(dark.matches);
+applyTheme();
+// Phones: three buttons share the top bar, so the search box gets a shorter hint.
+if (matchMedia('(max-width: 719px)').matches) els.q.placeholder = 'Search a place';
+els.theme.addEventListener('click', () => {
+  themeChoice = toggledChoice(themeChoice, systemDark.matches);
+  saveChoice(themeChoice, storage);
+  applyTheme();
+});
 map.addControl(
   new maplibregl.AttributionControl({
     compact: true,
@@ -126,18 +156,17 @@ map.on('style.load', () => {
     firstLabel,
   );
 });
-dark.addEventListener('change', (e) => applyTheme(e.matches));
+systemDark.addEventListener('change', applyTheme);
 
-const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches });
-const storage = (() => {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return null; // blocked: the choice just isn't remembered
-  }
-})();
-const switcher = mountSwitcher(hoodLayers, { onChange: (mode) => rememberMode(mode, storage) });
+let switcher = null;
+const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => switcher?.sync() });
+switcher = mountSwitcher(hoodLayers, {
+  onChange: (mode) => rememberMode(mode, storage),
+  storage,
+  narrow: matchMedia('(max-width: 719px)').matches,
+});
 map.on('moveend', switcher.sync);
+map.on('zoomend', () => relevel());
 hoodLayers
   .setMode(initialMode(storage))
   .then(switcher.sync)
@@ -181,6 +210,10 @@ map.on('movestart', (e) => {
 // below only passes a small margin).
 function syncPadding() {
   const bar = els.search.getBoundingClientRect();
+  if (els.card.hidden) {
+    map.setPadding({ top: innerWidth >= 720 ? 0 : bar.bottom, right: 0, bottom: 0, left: 0 });
+    return;
+  }
   const card = els.card.getBoundingClientRect();
   map.setPadding(
     innerWidth >= 720
@@ -270,8 +303,11 @@ async function show(s, id) {
   }
   if (s !== spot || id !== sourceId) return;
 
+  // With WNIT's own map, the answer is the shape you can see at this zoom.
+  const level = hoodLayers.level;
+  report = atLevel(report, level);
   const answer = answerFor(report);
-  s.shown = { id, report, answer, outline: null };
+  s.shown = { id, report, answer, outline: null, level };
   setBoundary(null);
   renderAnswer(s);
   refreshAbout();
@@ -295,10 +331,18 @@ async function show(s, id) {
   renderAnswer(s);
   refreshAbout();
   if (outline && autoFit) {
+    autoFit = false; // once per lookup (the zoom it lands on can change the level, and so the outline)
     const [[w, south], [e, n]] = bboxOf(outline.geometry);
     const max = FIT_SPAN[answer.kind] || 0;
     if (e - w < max && n - south < max) fitTo([[w, south], [e, n]], { maxZoom: 16 });
   }
+}
+
+// Zooming changes which neighborhood level the map shows: keep the card and outline in step.
+function relevel() {
+  const s = spot;
+  if (!s?.shown?.report?.hoodmap || s.shown.level === hoodLayers.level) return;
+  show(s, s.shown.id);
 }
 
 // ------------------------------------------------------------ rendering
@@ -337,6 +381,7 @@ function renderAnswer(s) {
 }
 
 function render({ state, eyebrow, tag = '', title, broader = '', where = '', note = '', via = '' }) {
+  els.card.hidden = false;
   els.card.dataset.state = state;
   els.eyebrow.textContent = eyebrow;
   setText(els.tag, tag);
@@ -347,7 +392,22 @@ function render({ state, eyebrow, tag = '', title, broader = '', where = '', not
   setText(els.via, via);
   els.actions.hidden = !['result', 'empty'].includes(state);
   els.why.hidden = !['result', 'empty', 'error'].includes(state);
+  els.close.hidden = !spot;
 }
+
+/** Forget the current spot: no pin, no outline, no card (until the next tap, search or "find me"). */
+function clearSpot() {
+  if (!spot) return;
+  spot.ctrl.abort();
+  spot = null;
+  marker?.remove();
+  marker = null;
+  setBoundary(null);
+  history.replaceState(null, '', location.pathname + location.search);
+  els.card.hidden = true;
+}
+
+els.close.addEventListener('click', clearSpot);
 
 function formatCoords(lat, lon) {
   return `${Math.abs(lat).toFixed(3)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(3)}°${lon >= 0 ? 'E' : 'W'}`;
@@ -550,8 +610,12 @@ function hideResults() {
   els.results.hidden = true;
 }
 
+// Esc: close the search results, else leave the search box, else clear the spot.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') hideResults();
+  if (e.key !== 'Escape' || els.about.open) return;
+  if (!els.results.hidden) hideResults();
+  else if (document.activeElement === els.q) els.q.blur();
+  else clearSpot();
 });
 
 // ---------------------------------------------------------------- share
