@@ -244,7 +244,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 
 ## Try it yourself
 
-1. **Watch the network.** Open the site, open your browser's developer tools (`F12`, or `Cmd+Option+I` on a Mac), and choose the **Network** tab. Drag the pin and watch the requests: tiles (`.pbf`), `nominatim…/reverse`, Zillow cells (`data/zillow/cells/…`).
+1. **Watch the network.** Open the site, open your browser's developer tools (`F12`, or `Cmd+Option+I` on a Mac), and choose the **Network** tab. Tap somewhere new and watch the requests: tiles (`.pbf`), `nominatim…/reverse`, Zillow cells (`data/zillow/cells/…`).
 2. **Poke the data.** In the **Console** tab, type `wnit.answer` or `wnit.report` to see what the app decided, as data.
 3. **Switch sources from the link:** add `?source=zillow`, `?source=labels` or `?source=esri` before the `#`.
 4. **Run it locally:** with Node.js installed, run `npm start`, then open `http://localhost:8000`.

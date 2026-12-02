@@ -137,23 +137,30 @@ if (!LIVE) {
     assert.ok(calls.some((c) => c.url.pathname === '/search' && c.url.searchParams.get('accept-language')));
   });
 
-  await scenario('drag the pin -> new lookup', GPS, async (page, calls) => {
+  await scenario('dragging from the pin pans the map; the pin stays put', GPS, async (page, calls) => {
     await page.goto(BASE);
     await hood(page, 'Hyde Park');
     await page.waitForTimeout(2600); // let the map settle
     const before = new URL(page.url()).hash;
+    const pin = await page.evaluate(() => window.wnit.pin());
+    const center = await page.evaluate(() => window.wnit.map.getCenter().toArray());
+    const lookups = calls.length;
     const box = await page.locator('.maplibregl-marker').boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 90, box.y - 70, { steps: 10 });
     await page.mouse.up();
-    await page.waitForFunction((h) => location.hash !== h, before, { timeout: 5000 });
-    const [lat, lon] = new URL(page.url()).hash.slice(1).split(',').map(Number);
-    await page.waitForFunction(() => document.querySelector('#hood').textContent !== 'This spot…', null, { timeout: 8000 });
-    assert.ok(lon > HYDE_PARK.longitude, 'dragged east');
-    // In Austin the answer comes from WNIT's own map: no outside lookup for the new spot.
-    assert.ok(!calls.some((c) => c.url.pathname === '/reverse' && c.url.searchParams.get('lat') === lat.toFixed(5)));
-    assert.ok(await page.evaluate(() => Boolean(window.wnit.report?.hoodmap)));
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => window.wnit.map.getCenter().toArray());
+    assert.ok(after[0] < center[0] - 1e-4, 'the map moved (dragged east, so the center went west)');
+    assert.deepEqual(await page.evaluate(() => window.wnit.pin()), pin, 'the pin is where it was');
+    assert.equal(new URL(page.url()).hash, before);
+    assert.equal(calls.length, lookups, 'no new lookup');
+    // A tap on the pin itself isn't a new spot either.
+    const box2 = await page.locator('.maplibregl-marker').boundingBox();
+    await page.mouse.click(box2.x + box2.width / 2, box2.y + box2.height / 3);
+    await page.waitForTimeout(400);
+    assert.equal(new URL(page.url()).hash, before);
   });
 
   await scenario('shared link opens that spot (NYC)', {}, async (page) => {

@@ -183,14 +183,13 @@ function placeMarker(lon, lat) {
     marker.setLngLat([lon, lat]);
     return;
   }
-  marker = new maplibregl.Marker({ color: ACCENT, draggable: true }).setLngLat([lon, lat]).addTo(map);
+  // Not draggable: dragging that starts on the pin pans the map like anywhere
+  // else. Tap the map to move the pin.
+  marker = new maplibregl.Marker({ color: ACCENT }).setLngLat([lon, lat]).addTo(map);
   const el = marker.getElement();
-  el.setAttribute('aria-label', 'Your pin. Drag it to look up another spot.');
-  el.title = 'Drag me';
-  marker.on('dragend', () => {
-    const { lat: la, lng } = marker.getLngLat();
-    go({ lat: la, lon: lng }, { move: false });
-  });
+  el.setAttribute('aria-label', 'Your pin. Tap the map to move it.');
+  // A tap on the pin itself isn't a new spot (it would land a little above the tip).
+  el.addEventListener('click', (e) => e.stopPropagation());
 }
 
 map.on('click', (e) => {
@@ -360,7 +359,7 @@ function renderAnswer(s) {
     });
     return;
   }
-  const gps = s.accuracy > 150 ? `Your location is approximate (±${Math.round(s.accuracy)} m). Drag the pin if it's off.` : '';
+  const gps = s.accuracy > 150 ? `Your location is approximate (±${Math.round(s.accuracy)} m). Tap where you are if it's off.` : '';
   const outlineNote =
     !outline || outline.isPrimary
       ? ''
@@ -663,5 +662,7 @@ window.wnit = {
   get boundary() {
     return boundaryData;
   },
+  /** The pin's [lon, lat], or null. */
+  pin: () => (marker ? marker.getLngLat().toArray() : null),
   hoods: hoodLayers,
 };
