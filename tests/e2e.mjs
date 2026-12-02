@@ -243,6 +243,26 @@ if (!LIVE) {
     assert.match(await says(page, 'zillow').textContent(), /^Southeast/);
   });
 
+  await scenario('neighborhood map preview (?hoods=): switcher, and its own answer in "?"', GPS, async (page) => {
+    await page.goto(`${BASE}?hoods=auto`);
+    await hood(page, /^Hyde Park$/);
+    await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
+    await page.locator('.hoodbar [data-mode="labels"]').click();
+    await page.waitForFunction(() => window.wnit.hoods.mode === 'labels');
+    assert.equal(new URL(page.url()).searchParams.get('hoods'), 'labels');
+    assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
+
+    await page.click('#why');
+    await page.locator('#about[open]').waitFor();
+    assert.equal(await page.locator('.src').count(), 7);
+    await allSourcesAnswered(page);
+    assert.match(await says(page, 'hoodmap').textContent(), /^Hyde Park/);
+    await page.locator('.src', { hasText: 'WNIT neighborhood map' }).click();
+    await page.waitForFunction(() => window.wnit.source === 'hoodmap');
+    await page.waitForFunction(() => window.wnit.boundary?.properties?.from === 'hoodmap');
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
+  });
+
   await scenario('source choice survives a reload', {}, async (page) => {
     await page.goto(`${BASE}?source=photon#30.30600,-97.72900`);
     await hood(page, /^Hyde Park$/);

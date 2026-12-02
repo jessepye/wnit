@@ -1,0 +1,96 @@
+// WNIT's own neighborhood map (preview): the data file scripts/hoodmap/
+// builds, and the code that reads it. Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { answerFor, explain, levelsOf } from '../src/answer.js';
+import { AUTO_ZOOM, createHoodData, createHoodMapSource, levelForZoom, modeFromUrl } from '../src/hoodmap.js';
+
+const data = JSON.parse(readFileSync(new URL('../data/hoods/austin.json', import.meta.url)));
+const hoods = () => createHoodData({ fetchImpl: async () => ({ ok: true, json: async () => data }) });
+const shapes = data.features.filter((f) => f.geometry.type !== 'Point');
+const points = data.features.filter((f) => f.geometry.type === 'Point');
+
+const SPOTS = {
+  hydePark: [30.306, -97.729],
+  clarksville: [30.2805, -97.76],
+  mueller: [30.299, -97.706],
+  travisHeights: [30.244, -97.742],
+  westLakeHills: [30.296, -97.802], // its own city, surrounded by Austin
+  houston: [29.76, -95.37],
+};
+
+test('modeFromUrl: off unless asked, unknown values mean auto', () => {
+  assert.equal(modeFromUrl(''), null);
+  assert.equal(modeFromUrl('?source=osm'), null);
+  assert.equal(modeFromUrl('?hoods'), 'auto');
+  assert.equal(modeFromUrl('?hoods=sideways'), 'auto');
+  for (const m of ['auto', 'areas', 'neighborhoods', 'labels', 'off']) assert.equal(modeFromUrl(`?hoods=${m}`), m);
+});
+
+test('auto mode: bigger areas zoomed out, smaller ones zoomed in', () => {
+  assert.equal(levelForZoom(9), 1);
+  assert.equal(levelForZoom(AUTO_ZOOM[2][0]), 2);
+  assert.equal(levelForZoom(12.5), 2);
+  assert.equal(levelForZoom(AUTO_ZOOM[3][0]), 3);
+  assert.equal(levelForZoom(18), 3);
+});
+
+test('the Austin file: three levels, each shape nested in one of the level above', () => {
+  const byId = new Map(shapes.map((f) => [f.properties.id, f.properties]));
+  for (const level of [1, 2, 3]) {
+    const n = shapes.filter((f) => f.properties.level === level).length;
+    assert.equal(n, data.properties.counts[level], `level ${level} count`);
+    assert.ok(n > 50, `level ${level} has a real number of shapes (${n})`);
+  }
+  for (const { properties: p } of shapes) {
+    assert.ok(p.name && typeof p.name === 'string', p.id);
+    assert.equal(typeof p.color, 'number', p.id);
+    if (p.level === 1) assert.equal(p.parent, null, p.id);
+    else assert.equal(byId.get(p.parent)?.level, p.level - 1, `${p.id} (${p.name}) sits inside a level-${p.level - 1} shape`);
+  }
+  // one label point per shape
+  assert.equal(points.length, shapes.length);
+  const ids = new Set(points.map((f) => f.properties.id));
+  assert.ok(shapes.every((f) => ids.has(f.properties.id)));
+  // finer levels have more shapes
+  assert.ok(data.properties.counts[1] < data.properties.counts[2] && data.properties.counts[2] < data.properties.counts[3]);
+});
+
+test('finds the shapes around a spot, at every level', async () => {
+  const h = hoods();
+  await h.load();
+  const names = (spot) => {
+    const hit = h.find(...SPOTS[spot]);
+    return hit && [1, 2, 3].map((l) => hit[l]?.properties.name);
+  };
+  assert.deepEqual(names('hydePark'), ['Hyde Park', 'Hyde Park', 'Hyde Park']);
+  assert.deepEqual(names('clarksville'), ['Old West Austin', 'Clarksville', 'Clarksville']);
+  assert.deepEqual(names('travisHeights').slice(0, 2), ['South River City', 'Travis Heights']);
+  // the City calls it "RMMA" (the old airport); people say Mueller
+  const mueller = h.find(...SPOTS.mueller)[1].properties;
+  assert.equal(mueller.name, 'Mueller');
+  assert.match(mueller.why, /RMMA/);
+  assert.equal(h.find(...SPOTS.westLakeHills), null, 'not part of Austin');
+  assert.equal(h.covers(...SPOTS.houston), false);
+});
+
+test('as a data source: the finest name, the bigger ones it sits in, an outline', async () => {
+  const source = createHoodMapSource(hoods());
+  const report = await source.lookup(...SPOTS.clarksville);
+  const answer = answerFor(report);
+  assert.equal(answer.title, 'Clarksville');
+  assert.deepEqual(answer.broader, ['Old West Austin']);
+  assert.equal(answer.where, 'Austin, Texas, United States');
+  assert.equal(report.outline.from, 'hoodmap');
+  const why = explain(answer, report).join(' ');
+  assert.match(why, /WNIT's own neighborhood map/);
+  assert.match(why, /inside “Old West Austin”/);
+  const rows = levelsOf(report).map((r) => `${r.label}: ${r.name}`);
+  assert.deepEqual(rows.slice(0, 3), ['smallest: Clarksville', 'area: Old West Austin', 'city: Austin']);
+
+  const far = await source.lookup(...SPOTS.houston);
+  assert.equal(answerFor(far).kind, 'none');
+  assert.match(far.note, /only covers Austin/);
+});
