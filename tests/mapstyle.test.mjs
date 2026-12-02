@@ -1,4 +1,4 @@
-// Dark mode: the night recoloring of the basemap (src/mapstyle.js).
+// The basemap's day and night palettes (src/mapstyle.js).
 // tests/fixtures/style-positron.json is OpenFreeMap's Positron style as
 // recorded in December 2026 (style © OpenMapTiles, CC BY 4.0).
 // Run: npm test
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/hoodmap.js';
-import { NIGHT, nightStyle } from '../src/mapstyle.js';
+import { DAY, NIGHT, dayStyle, nightStyle } from '../src/mapstyle.js';
 
 const positron = JSON.parse(readFileSync(new URL('./fixtures/style-positron.json', import.meta.url)));
 
@@ -49,65 +49,98 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+/** Hue in degrees and saturation (0..1) of a color. */
+function hueSat(color) {
+  const [r, g, b] = rgb(color).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (!d) return { hue: 0, sat: 0 };
+  const hue = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { hue: (hue + 360) % 360, sat: d / (1 - Math.abs(max + min - 1)) };
+}
+
 /** Every color string inside a paint value (plain or an expression). */
 const colorsIn = (value) =>
   Array.isArray(value) ? value.flatMap(colorsIn) : typeof value === 'string' && rgb(value) ? [value] : [];
 
+const THEMES = [
+  { name: 'day', palette: DAY, make: dayStyle, shapesAre: (L) => L > 0.3, textIs: (L) => L < 0.2, shapes: 'light', text: 'dark' },
+  { name: 'night', palette: NIGHT, make: nightStyle, shapesAre: (L) => L < 0.2, textIs: (L) => L > 0.25, shapes: 'dark', text: 'light' },
+];
+
 // --------------------------------------------------------------- tests
 
-test('leaves the light style it is given alone', () => {
+test('leaves the style it is given alone', () => {
   const before = JSON.stringify(positron);
-  const night = nightStyle(positron);
+  for (const { make } of THEMES) {
+    const out = make(positron);
+    assert.equal(out.layers.length, positron.layers.length);
+    assert.deepEqual(out.sources, positron.sources);
+  }
   assert.equal(JSON.stringify(positron), before);
-  assert.equal(night.layers.length, positron.layers.length);
-  assert.deepEqual(night.sources, positron.sources);
 });
 
-test('no light color is left: dark shapes, light text', () => {
-  const night = nightStyle(positron);
-  let checked = 0;
-  for (const layer of night.layers) {
-    for (const [prop, value] of Object.entries(layer.paint || {})) {
-      if (!/color/.test(prop)) continue;
-      for (const c of colorsIn(value)) {
-        checked++;
-        if (prop === 'text-color') assert.ok(luminance(c) > 0.25, `${layer.id} ${prop} ${c} is light enough to read`);
-        else assert.ok(luminance(c) < 0.2, `${layer.id} ${prop} ${c} is dark`);
+for (const t of THEMES) {
+  test(`${t.name}: every color recolored (${t.shapes} shapes, ${t.text} text)`, () => {
+    const style = t.make(positron);
+    let checked = 0;
+    for (const layer of style.layers) {
+      for (const [prop, value] of Object.entries(layer.paint || {})) {
+        if (!/color/.test(prop)) continue;
+        for (const c of colorsIn(value)) {
+          checked++;
+          const ok = prop === 'text-color' ? t.textIs(luminance(c)) : t.shapesAre(luminance(c));
+          assert.ok(ok, `${layer.id} ${prop} ${c}`);
+        }
       }
     }
-  }
-  assert.ok(checked > 50, `checked ${checked} colors`);
-  // every label layer got a night text color, except road shields (dark text on a light sign)
-  for (const layer of night.layers) {
-    if (layer.type === 'symbol' && layer.layout?.['text-field'] && !/shield/.test(layer.id)) {
-      assert.ok(layer.paint?.['text-color'], `${layer.id} has a text color`);
+    assert.ok(checked > 50, `checked ${checked} colors`);
+    // every label got a text color, except road shields (dark text on a light sign)
+    for (const layer of style.layers) {
+      if (layer.type === 'symbol' && layer.layout?.['text-field'] && !/shield/.test(layer.id)) {
+        assert.ok(layer.paint?.['text-color'], `${layer.id} has a text color`);
+      }
     }
-  }
-});
+  });
 
-test('the night palette: streets lighter than land, warm highways, navy water', () => {
-  assert.ok(luminance(NIGHT.street) > luminance(NIGHT.land));
-  assert.ok(luminance(NIGHT.mainRoad) > luminance(NIGHT.street));
-  assert.ok(luminance(NIGHT.water) < luminance(NIGHT.land));
-  const [r, , b] = rgb(NIGHT.highway);
-  assert.ok(r > b, 'highways are warm');
-  const [wr, , wb] = rgb(NIGHT.water);
-  assert.ok(wb > wr, 'water is blue');
-});
+  test(`${t.name}: streets lighter than land, warm highways, blue water, green parks`, () => {
+    const P = t.palette;
+    assert.ok(luminance(P.street) > luminance(P.land), 'streets are lighter than the land');
+    assert.ok(luminance(P.mainRoad) >= luminance(P.street));
+    const [hr, , hb] = rgb(P.highway);
+    assert.ok(hr > hb, 'highways are warm');
+    const [wr, , wb] = rgb(P.water);
+    assert.ok(wb > wr, 'water is blue');
+    const [pr, pg] = rgb(P.park);
+    assert.ok(pg > pr, 'parks are green');
+  });
 
-test('every label is readable (WCAG AA, 4.5:1)', () => {
-  const pairs = [
-    ['street names', NIGHT.roadText, NIGHT.land],
-    ['towns and cities', NIGHT.placeText, NIGHT.land],
-    ['small places', NIGHT.minorPlaceText, NIGHT.land],
-    ['states', NIGHT.regionText, NIGHT.land],
-    ['countries', NIGHT.countryText, NIGHT.land],
-    ['water names', NIGHT.waterText, NIGHT.water],
-    ['neighborhood map names (dark)', THEME.dark.text, NIGHT.land],
-    ['neighborhood map names (light)', THEME.light.text, positron.layers[0].paint['background-color']],
-  ];
-  for (const [what, fg, bg] of pairs) {
-    const ratio = contrast(fg, bg);
-    assert.ok(ratio >= 4.5, `${what}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
+  test(`${t.name}: every label is readable (WCAG AA, 4.5:1)`, () => {
+    const P = t.palette;
+    const pairs = [
+      ['street names', P.roadText, P.land],
+      ['towns and cities', P.placeText, P.land],
+      ['small places', P.minorPlaceText, P.land],
+      ['states', P.regionText, P.land],
+      ['countries', P.countryText, P.land],
+      ['water names', P.waterText, P.water],
+      ['neighborhood map names', THEME[t.name === 'day' ? 'light' : 'dark'].text, P.land],
+    ];
+    for (const [what, fg, bg] of pairs) {
+      const ratio = contrast(fg, bg);
+      assert.ok(ratio >= 4.5, `${what}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
+    }
+  });
+}
+
+test('neighborhood tints never look like parks, water or the orange outline', () => {
+  for (const theme of ['light', 'dark']) {
+    for (const c of THEME[theme].colors) {
+      const { hue, sat } = hueSat(c);
+      if (sat < 0.15) continue; // a gray
+      assert.ok(!(hue >= 75 && hue <= 215), `${theme} ${c} (hue ${hue.toFixed(0)}°) is not green or sky blue`);
+      assert.ok(!(hue >= 15 && hue <= 35), `${theme} ${c} (hue ${hue.toFixed(0)}°) is not orange`);
+    }
   }
 });

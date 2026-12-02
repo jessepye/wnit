@@ -7,7 +7,7 @@ import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { createHoodData, createHoodLayers, createHoodMapSource, modeFromUrl, mountSwitcher } from './hoodmap.js';
-import { STYLE_URL, nightStyle } from './mapstyle.js';
+import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -94,9 +94,9 @@ function persistSource(id) {
 
 const map = new maplibregl.Map({ container: 'map', ...WORLD, attributionControl: false });
 
-// One basemap for both themes; dark mode recolors it as it loads (src/mapstyle.js).
+// One basemap, recolored as it loads with a day or night palette (src/mapstyle.js).
 function applyTheme(isDark) {
-  map.setStyle(STYLE_URL, { diff: false, transformStyle: isDark ? (_previous, next) => nightStyle(next) : undefined });
+  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (isDark ? nightStyle(next) : dayStyle(next)) });
 }
 applyTheme(dark.matches);
 map.addControl(

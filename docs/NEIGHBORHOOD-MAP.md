@@ -38,10 +38,10 @@ Auto switches at zoom 11.8 and 13.4 (`AUTO_ZOOM` in `src/hoodmap.js`). Phones an
 
 People find their way by the usual landmarks (streets, the river, parks, highway shields), so the neighborhood layer stays quiet:
 
-- **A faint tint (14% in light mode, 9% in dark mode).** It sits *under* streets, buildings and water, so only land is tinted and every street stays crisp. Dark mode uses a night palette modeled on Google Maps' night mode (`src/mapstyle.js`).
+- **A faint tint (14% in light mode, 9% in dark mode).** It sits *under* streets, buildings and water, so only land is tinted and every street stays crisp. The tints avoid green, sky blue and orange, so they never look like a park, water or the orange outline of your answer. The basemap uses day and night palettes modeled on Google Maps (`src/mapstyle.js`).
 - **Thin edges, drawn just above the roads.** Most edges run along a street, so the edge and the street line up.
 - **Quiet names in small capitals,** drawn under town and city names. The basemap's own neighborhood labels are hidden, but only inside the area we cover, so other cities look exactly as before.
-- **No two touching shapes share a color.** The map uses six soft colors. In theory four always suffice, but the quick method used here needs one or two more.
+- **No two touching shapes share a color.** Five soft colors cover it: in theory four always suffice, and the quick method used here needs one more only twice.
 
 <p>
   <img src="screenshots/hoodmap-phone.jpg" width="30%" alt="Phone: Rainey Street, in Downtown, with the shape outlined">
