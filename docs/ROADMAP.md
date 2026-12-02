@@ -10,7 +10,7 @@
 - **"?" panel:** why this name, every level the spot belongs to, and what each of 5 sources says (best guess, OSM Nominatim, OSM Photon, Zillow, Esri). Tap one to switch; the choice is remembered and shareable with `?source=`.
 - **More outlines:** Zillow's 2015 boundaries for 6,957 neighborhoods in 151 US cities ship with the site. Towns and counties get outlined when they're the answer.
 
-**v0.4 preview, WNIT's own neighborhood map (Austin):** add `?hoods=auto` to the address. Three nested levels (about 94 areas, 125 neighborhoods and 245 label shapes), with edges along streets and creeks, drawn faintly under the normal map. It's also a data source in the "?" panel. Built from OSM labels and streets, the City's planning areas and Wikipedia; see [NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md). This is the first piece of Phase 4.
+**v0.4, WNIT's own neighborhood map (Austin) and familiar map colors:** on by default whenever the map shows Austin, with a switcher to pick the level or turn it off. Three nested levels (about 94 areas, 125 neighborhoods and 245 label shapes), with edges along streets and creeks, drawn faintly under the normal map. It's also a data source in the "?" panel. Built from OSM labels and streets, the City's planning areas and Wikipedia; see [NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md). This is the first piece of Phase 4. The basemap is also recolored with day and night palettes modeled on Google Maps (white streets, blue water, green parks, yellow highways by day; blue-gray land and light labels at night).
 
 ## Phase 1: put it online (an evening, about $10–15)
 
@@ -51,7 +51,7 @@ Why: Nominatim's 1 request/second limit applies to the whole app, not per user. 
 
 The goal: see every neighborhood drawn and labeled, tap any of them, and look it up instantly and offline, with no geocoder at all.
 
-**Started:** an Austin preview ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) tests the hardest part, which is deciding where the lines go and what each shape is called. It uses nested levels picked by zoom, block-snapped Voronoi shapes from map labels, the City's planning areas renamed to names people use, and Wikipedia articles as the test for "well-known". The plan below is about doing that for every city.
+**Started:** Austin ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) tests the hardest part, which is deciding where the lines go and what each shape is called. It uses nested levels picked by zoom, block-snapped Voronoi shapes from map labels, the City's planning areas renamed to names people use, and Wikipedia articles as the test for "well-known". The plan below is about doing that for every city.
 
 1. **Collect polygons** in a monthly GitHub Action:
    - OSM areas tagged `place=neighbourhood|quarter|suburb` plus city sub-district boundaries (`admin_level` 9–10). Get them from Geofabrik extracts, or from Overture's `division_area` (`neighborhood` / `macrohood` / `microhood`) with DuckDB.

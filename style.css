@@ -1,7 +1,7 @@
 :root {
   --accent: #e8590c;
   --accent-ink: #ffffff;
-  --bg: #f4f3f1;
+  --bg: #eef0f2; /* matches the day map (src/mapstyle.js) while it loads */
   --fg: #1c1b1a;
   --muted: #5d5a57;
   --panel: rgba(255, 255, 255, 0.96);
@@ -16,7 +16,7 @@
   :root {
     --accent: #ff7a33;
     --accent-ink: #1a0d05;
-    --bg: #121212;
+    --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
     --fg: #f1f0ee;
     --muted: #b0aca7;
     --panel: rgba(30, 30, 32, 0.95);
@@ -524,7 +524,7 @@ body {
   font-size: 14px;
 }
 
-/* ---------- neighborhood map preview switcher (?hoods=) ---------- */
+/* ---------- neighborhood map switcher (shown near Austin) ---------- */
 
 .hoodbar {
   position: fixed;
@@ -539,6 +539,10 @@ body {
   box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+.hoodbar[hidden] {
+  display: none;
 }
 
 .hoodbar-title {

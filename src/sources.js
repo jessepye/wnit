@@ -52,9 +52,9 @@ export const SOURCE_INFO = {
     blurb: 'Commercial map data, used without a key. Experimental; no outlines.',
     href: 'https://developers.arcgis.com/rest/geocode/',
   },
-  // Only listed when the neighborhood-map preview is on (?hoods=…).
+  // Created in app.js from src/hoodmap.js.
   hoodmap: {
-    label: 'WNIT neighborhood map (preview)',
+    label: 'WNIT neighborhood map',
     blurb: 'Our own nested shapes along streets and creeks. Austin only so far.',
   },
 };

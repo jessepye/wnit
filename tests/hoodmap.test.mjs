@@ -1,11 +1,11 @@
-// WNIT's own neighborhood map (preview): the data file scripts/hoodmap/
+// WNIT's own neighborhood map: the data file scripts/hoodmap/
 // builds, and the code that reads it. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { answerFor, explain, levelsOf } from '../src/answer.js';
-import { AUTO_ZOOM, createHoodData, createHoodMapSource, levelForZoom, modeFromUrl } from '../src/hoodmap.js';
+import { AUTO_ZOOM, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/hoods/austin.json', import.meta.url)));
 const hoods = () => createHoodData({ fetchImpl: async () => ({ ok: true, json: async () => data }) });
@@ -21,12 +21,30 @@ const SPOTS = {
   houston: [29.76, -95.37],
 };
 
-test('modeFromUrl: off unless asked, unknown values mean auto', () => {
-  assert.equal(modeFromUrl(''), null);
-  assert.equal(modeFromUrl('?source=osm'), null);
-  assert.equal(modeFromUrl('?hoods'), 'auto');
-  assert.equal(modeFromUrl('?hoods=sideways'), 'auto');
-  for (const m of ['auto', 'areas', 'neighborhoods', 'labels', 'off']) assert.equal(modeFromUrl(`?hoods=${m}`), m);
+test('on by default ("auto"); a choice is remembered on the device', () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(initialMode(storage), 'auto');
+  assert.equal(initialMode(null), 'auto');
+  for (const m of ['areas', 'neighborhoods', 'labels', 'off', 'auto']) {
+    rememberMode(m, storage);
+    assert.equal(initialMode(storage), m);
+  }
+  store.set('wnit.hoods', 'sideways');
+  assert.equal(initialMode(storage), 'auto', 'unknown values mean auto');
+  const fail = () => {
+    throw new Error('denied');
+  };
+  const blocked = { getItem: fail, setItem: fail };
+  assert.equal(initialMode(blocked), 'auto');
+  assert.doesNotThrow(() => rememberMode('off', blocked));
+});
+
+test('only downloads anything when the view is over Austin', () => {
+  const h = hoods();
+  assert.equal(h.overlaps(-97.8, 30.2, -97.7, 30.3), true, 'central Austin');
+  assert.equal(h.overlaps(-98.5, 29.3, -98.4, 29.5), false, 'San Antonio');
+  assert.equal(h.overlaps(-180, -85, 180, 85), true, 'the whole world (the layer also needs zoom >= 8)');
 });
 
 test('auto mode: bigger areas zoomed out, smaller ones zoomed in', () => {

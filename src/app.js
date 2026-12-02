@@ -6,7 +6,8 @@
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
-import { createHoodData, createHoodLayers, createHoodMapSource, modeFromUrl, mountSwitcher } from './hoodmap.js';
+import { createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
+import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -22,10 +23,6 @@ import {
   createZillowSource,
 } from './sources.js';
 
-const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
 const WORLD = { center: [-40, 25], zoom: 1.4 };
 const LOOKUP_ZOOM = 15;
 const ACCENT = '#e8590c';
@@ -59,11 +56,10 @@ const SOURCES = {
   zillow,
   esri: createEsriSource(),
 };
-// WNIT's own neighborhood map: a preview, only when the URL asks for it (?hoods=auto).
-const hoodMode = modeFromUrl();
+// WNIT's own neighborhood map (Austin so far): drawn on the map, and a source in "?".
 const hoodData = createHoodData();
-if (hoodMode) SOURCES.hoodmap = createHoodMapSource(hoodData);
-const sourceIds = hoodMode ? [...SOURCE_IDS, 'hoodmap'] : SOURCE_IDS;
+SOURCES.hoodmap = createHoodMapSource(hoodData);
+const sourceIds = [...SOURCE_IDS, 'hoodmap'];
 const findOutline = createOutlineFinder({ nominatim, zillow });
 const waterAt = createWaterLookup();
 
@@ -95,12 +91,13 @@ function persistSource(id) {
 
 // ------------------------------------------------------------------ map
 
-const map = new maplibregl.Map({
-  container: 'map',
-  style: dark.matches ? STYLE.dark : STYLE.light,
-  ...WORLD,
-  attributionControl: false,
-});
+const map = new maplibregl.Map({ container: 'map', ...WORLD, attributionControl: false });
+
+// One basemap, recolored as it loads with a day or night palette (src/mapstyle.js).
+function applyTheme(isDark) {
+  map.setStyle(STYLE_URL, { diff: false, transformStyle: (_previous, next) => (isDark ? nightStyle(next) : dayStyle(next)) });
+}
+applyTheme(dark.matches);
 map.addControl(
   new maplibregl.AttributionControl({
     compact: true,
@@ -129,23 +126,22 @@ map.on('style.load', () => {
     firstLabel,
   );
 });
-dark.addEventListener('change', (e) => map.setStyle(e.matches ? STYLE.dark : STYLE.light, { diff: false }));
+dark.addEventListener('change', (e) => applyTheme(e.matches));
 
 const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches });
-if (hoodMode) {
-  const switcher = mountSwitcher(hoodLayers, {
-    onChange(mode) {
-      const url = new URL(location.href);
-      url.searchParams.set('hoods', mode);
-      history.replaceState(null, '', url);
-    },
-  });
-  map.on('zoomend', switcher.sync);
-  hoodLayers
-    .setMode(hoodMode)
-    .then(switcher.sync)
-    .catch((err) => console.warn('[hoods]', err.message));
-}
+const storage = (() => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null; // blocked: the choice just isn't remembered
+  }
+})();
+const switcher = mountSwitcher(hoodLayers, { onChange: (mode) => rememberMode(mode, storage) });
+map.on('moveend', switcher.sync);
+hoodLayers
+  .setMode(initialMode(storage))
+  .then(switcher.sync)
+  .catch((err) => console.warn('[hoods]', err.message));
 
 function setBoundary(b) {
   boundaryData = b ? { type: 'Feature', properties: { name: b.name, from: b.from || 'osm' }, geometry: b.geometry } : EMPTY;

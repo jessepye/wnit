@@ -61,6 +61,8 @@ The map uses **MapLibre GL JS**, an open-source library that draws maps with you
 
 These are **vector tiles**: instead of a picture, each tile holds *data* (shapes of roads, buildings, water, and labels with their positions), and your browser draws them. That matters a lot, because **we can read the labels out of the same tiles** (step 4).
 
+How the data looks (colors, line widths, fonts) comes from a separate **style** file. We use OpenFreeMap's "Positron" style, and `src/mapstyle.js` recolors it as it loads with a day or a night palette modeled on Google Maps. In both, streets are *lighter* than the land, highways are warm, water is blue and parks are green, because those are the cues people find their way by. The tests check that every label passes the standard readability bar (WCAG contrast 4.5:1).
+
 ### Step 4: what is this place called?
 
 This is the heart of WNIT. It asks several **sources**, each turning a coordinate into place names. Turning a coordinate into a name or address is called **reverse geocoding**; turning an address into a coordinate, like the search box does, is **forward geocoding**.
@@ -206,7 +208,8 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/hood.js` | OSM address parsing, admin-code filter, geometry (point-in-polygon) |
 | `src/nominatim.js` | Polite networking (queue, spacing, cache) |
 | `src/config.js` | Where to send lookups (direct, or your cache) |
-| `src/hoodmap.js` | The neighborhood map preview (`?hoods=auto`): drawing, levels by zoom, lookups |
+| `src/mapstyle.js` | The basemap style and its day and night palettes |
+| `src/hoodmap.js` | The neighborhood map (Austin): drawing, levels by zoom, the switcher, lookups |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |
 | `server/` | The AWS lookup cache (code + template + deploy guide) |

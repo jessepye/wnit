@@ -1,4 +1,4 @@
-// WNIT's own neighborhood map (preview: Austin only so far).
+// WNIT's own neighborhood map (Austin only, so far).
 //
 // Shapes come from scripts/hoodmap/ (see docs/NEIGHBORHOOD-MAP.md): three
 // nested levels, each covering the whole city, each shape inside exactly one
@@ -13,7 +13,9 @@
 // place of the basemap's own neighborhood labels. "auto" shows the level that
 // suits the zoom.
 //
-// Turn it on with ?hoods=auto (or areas, neighborhoods, labels).
+// It's on by default. A small switcher (shown only when the map is near
+// Austin) picks a level or turns it off, and the choice is remembered on the
+// device. The data downloads only once the map shows Austin up close.
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
 
@@ -30,20 +32,23 @@ export const AUTO_ZOOM = { 1: [0, 11.8], 2: [11.8, 13.4], 3: [13.4, 24] };
 const LEVELS = [1, 2, 3];
 const BASEMAP_HOOD_CLASSES = ['neighbourhood', 'suburb', 'quarter'];
 
-const THEME = {
+// Tints avoid green and sky blue (the basemap's parks and water) and orange
+// (the answer outline). The same slot is the same hue family in both themes.
+export const THEME = {
   light: {
-    colors: ['#5c7cfa', '#20c997', '#fcc419', '#cc5de8', '#22b8cf', '#ff8787'],
+    colors: ['#5c7cfa', '#f06595', '#fcc419', '#cc5de8', '#ff8787', '#adb5bd'],
     fill: 0.14,
     line: 'rgba(64, 52, 46, 0.45)',
     text: 'rgba(78, 60, 50, 0.92)',
-    halo: 'rgba(246, 245, 242, 0.9)',
+    halo: 'rgba(246, 247, 248, 0.9)',
   },
+  // on the night basemap (src/mapstyle.js): blue-gray land, light streets
   dark: {
-    colors: ['#748ffc', '#38d9a9', '#ffd43b', '#da77f2', '#3bc9db', '#ffa8a8'],
-    fill: 0.085,
-    line: 'rgba(240, 228, 218, 0.3)',
-    text: 'rgba(236, 222, 208, 0.9)',
-    halo: 'rgba(14, 14, 14, 0.85)',
+    colors: ['#91a7ff', '#f783ac', '#ffe066', '#e599f7', '#ffa8a8', '#ced4da'],
+    fill: 0.09,
+    line: 'rgba(214, 222, 235, 0.34)',
+    text: '#dde3ec',
+    halo: 'rgba(27, 35, 48, 0.92)',
   },
 };
 const TEXT_SIZE = {
@@ -57,10 +62,27 @@ export function levelForZoom(zoom) {
   return LEVELS.find((l) => zoom >= AUTO_ZOOM[l][0] && zoom < AUTO_ZOOM[l][1]) ?? 3;
 }
 
-export function modeFromUrl(search = globalThis.location?.search || '') {
-  const raw = new URLSearchParams(search).get('hoods');
-  if (raw === null) return null; // not asked for: the preview stays hidden
-  return HOOD_MODES.includes(raw) ? raw : 'auto';
+const STORAGE_KEY = 'wnit.hoods';
+/** Below this zoom the map is too far out for neighborhoods (and their data isn't downloaded). */
+export const MIN_ZOOM = 8;
+
+/** The mode this device chose last time, or "auto". */
+export function initialMode(storage) {
+  try {
+    const saved = storage?.getItem(STORAGE_KEY);
+    if (HOOD_MODES.includes(saved)) return saved;
+  } catch {
+    /* storage blocked: use the default */
+  }
+  return 'auto';
+}
+
+export function rememberMode(mode, storage) {
+  try {
+    storage?.setItem(STORAGE_KEY, mode);
+  } catch {
+    /* storage blocked: fine, it just won't be remembered */
+  }
 }
 
 // ------------------------------------------------------------------ data
@@ -115,6 +137,11 @@ export function createHoodData({ url = CITY.url, bbox = CITY.bbox, fetchImpl = (
       const [[w, s], [e, n]] = bbox;
       return lon >= w && lon <= e && lat >= s && lat <= n;
     },
+    /** Does a view (west, south, east, north) overlap the area the map covers? */
+    overlaps(west, south, east, north) {
+      const [[w, s], [e, n]] = bbox;
+      return east >= w && west <= e && north >= s && south <= n;
+    },
     get data() {
       return store.data;
     },
@@ -133,7 +160,7 @@ export function createHoodMapSource(hoods) {
   return {
     id: 'hoodmap',
     async lookup(lat, lon) {
-      const outside = () => emptyReport('hoodmap', { note: `WNIT's own neighborhood map is a preview that only covers ${CITY.name} so far.` });
+      const outside = () => emptyReport('hoodmap', { note: `WNIT's own neighborhood map only covers ${CITY.name} so far.` });
       if (!hoods.covers(lat, lon)) return outside();
       const data = await hoods.load();
       const hit = hoods.find(lat, lon);
@@ -188,7 +215,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
     if (!hoods.data || !styleReady || map.getSource('hoods')) return;
     const t = isDark() ? THEME.dark : THEME.light;
     const where = anchors(map.getStyle().layers);
-    map.addSource('hoods', { type: 'geojson', data: hoods.data, attribution: 'Neighborhood map: WNIT (preview)' });
+    map.addSource('hoods', { type: 'geojson', data: hoods.data, attribution: 'Neighborhood shapes: WNIT' });
     const shape = (l) => ['all', ['==', ['get', 'level'], l], ['!=', ['geometry-type'], 'Point']];
     const point = (l) => ['all', ['==', ['get', 'level'], l], ['==', ['geometry-type'], 'Point']];
     const palette = ['match', ['%', ['get', 'color'], t.colors.length], ...t.colors.flatMap((c, i) => [i, c]), t.colors[0]];
@@ -262,6 +289,21 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
     install();
   });
 
+  /** Is the map showing the covered city, close enough to draw neighborhoods? */
+  function nearby() {
+    if (map.getZoom() < MIN_ZOOM) return false;
+    const b = map.getBounds();
+    return hoods.overlaps(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+  }
+
+  /** Download the shapes the first time they're needed, then draw them. */
+  async function ensure() {
+    if (mode === 'off' || !nearby()) return;
+    await hoods.load();
+    install();
+  }
+  map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
+
   return {
     get mode() {
       return mode;
@@ -270,12 +312,10 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
     get level() {
       return mode === 'off' ? null : MODE_INFO[mode].level || levelForZoom(map.getZoom());
     },
+    nearby,
     async setMode(next) {
       mode = HOOD_MODES.includes(next) ? next : 'auto';
-      if (mode !== 'off') {
-        await hoods.load();
-        install();
-      }
+      await ensure();
       apply();
     },
   };
@@ -283,15 +323,16 @@ export function createHoodLayers(map, hoods, { isDark = () => false } = {}) {
 
 // --------------------------------------------------------------- switcher
 
-/** The small "Neighborhood map" control (only shown when ?hoods= is in the URL). */
+/** The small "Neighborhood map" control. It shows only while the map is near the covered city. */
 export function mountSwitcher(layers, { onChange = () => {} } = {}) {
   const box = document.createElement('div');
   box.className = 'hoodbar';
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Neighborhood map (preview)');
+  box.setAttribute('aria-label', 'Neighborhood map');
+  box.hidden = true;
   const title = document.createElement('p');
   title.className = 'hoodbar-title';
-  title.innerHTML = 'Neighborhood map <span>preview · Austin</span>';
+  title.innerHTML = `Neighborhood map <span>· ${CITY.name}</span>`;
   const row = document.createElement('div');
   row.className = 'hoodbar-modes';
   const status = document.createElement('p');
@@ -327,6 +368,7 @@ export function mountSwitcher(layers, { onChange = () => {} } = {}) {
 
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
   function sync() {
+    box.hidden = !layers.nearby();
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === layers.mode));
     const l = layers.level;
     if (!l) status.textContent = MODE_INFO.off.blurb;
