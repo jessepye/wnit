@@ -7,9 +7,17 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createCacheService, memoryLimiter, memoryStore } from './src/core.mjs';
+import { createHoodsService, memoryCells } from './src/hoods.mjs';
 
-export function startApiServer({ port = 8787, host = '127.0.0.1', ...options } = {}) {
+/**
+ * `builder(job, cells)`, if given, stands in for the AWS map builder: it gets each job that
+ * GET /hoods/at queues, and the cells to mark (tests/e2e.mjs uses it). Without one, jobs
+ * just stay queued.
+ */
+export function startApiServer({ port = 8787, host = '127.0.0.1', builder = null, ...options } = {}) {
   const service = createCacheService({ store: memoryStore(), limiter: memoryLimiter(), ...options });
+  const cells = memoryCells();
+  const hoods = createHoodsService({ cells, enqueue: async (job) => builder?.(job, cells) });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const cors = {
@@ -25,9 +33,11 @@ export function startApiServer({ port = 8787, host = '127.0.0.1', ...options } =
       res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end('{"ok":true,"service":"wnit-cache"}');
       return;
     }
-    const out = await service.handle(url.pathname, Object.fromEntries(url.searchParams));
+    const query = Object.fromEntries(url.searchParams);
+    const out = url.pathname === '/hoods/at' ? await hoods.handle(query) : await service.handle(url.pathname, query);
     res.writeHead(out.status, { ...cors, ...out.headers }).end(out.body);
   });
+  server.hoodCells = cells;
   return new Promise((ok) => server.listen(port, host, () => ok(server)));
 }
 

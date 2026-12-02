@@ -7,7 +7,7 @@
 //
 // Needs Playwright once per machine:  npm i -D playwright && npx playwright install chromium
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -39,9 +39,17 @@ const MOCKED = ['https://nominatim.openstreetmap.org/**', 'https://photon.komoot
 const server = await startServer(0);
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 // The lookup cache (server/), run locally; offline it answers from the same recorded fixtures.
+// Its stand-in map builder "builds" tests/fixtures/hoods-remote/wicker-test-us.json a second
+// after GET /hoods/at queues a job.
+const builtJobs = [];
 const apiServer = await startApiServer({
   port: 0,
   intervals: { nominatim: 50, photon: 20 },
+  builder: (job, cells) => {
+    builtJobs.push(job);
+    const city = readFileSync(new URL('./fixtures/hoods-remote/entry.json', import.meta.url), 'utf8');
+    setTimeout(() => cells.put(job.cell, { status: 'ready', at: 'now', expiresAt: Date.now() / 1000 + 3600, city }), 1000);
+  },
   ...(LIVE ? {} : { fetchImpl: async (url) => ({ ok: true, status: 200, text: async () => mockBody(url) }) }),
 });
 const API = `http://127.0.0.1:${apiServer.address().port}`;
@@ -161,6 +169,23 @@ if (!LIVE) {
     await page.mouse.click(box2.x + box2.width / 2, box2.y + box2.height / 3);
     await page.waitForTimeout(400);
     assert.equal(new URL(page.url()).hash, before);
+  });
+
+  await scenario('a city with no map gets one the first time someone looks at it', {}, async (page) => {
+    // (the AWS side, faked: GET /hoods/at on the local API, maps "published" in tests/fixtures/hoods-remote/)
+    await page.addInitScript(() => {
+      window.WNIT_HOODS_TEST = { pollMs: 300, askWithoutLabels: true };
+    });
+    await page.goto(`${BASE}?api=${encodeURIComponent(API)}&hoodsBase=/tests/fixtures/hoods-remote/#41.90880,-87.67960`);
+    await hood(page, 'Wicker Park');
+    await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map for this area' }).waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('.hoodbar').isVisible(), true, 'the switcher says so, even with no map nearby yet');
+    await page.waitForFunction(() => window.wnit.hoods.cityInView()?.id === 'wicker-test-us', null, { timeout: 15000 });
+    await page.locator('.hoodbar-title', { hasText: 'Wicker (test)' }).waitFor({ timeout: 5000 });
+    // once its file is in, the spot is covered: nothing more to ask
+    await page.waitForFunction(() => window.wnit.hoods.request === null, null, { timeout: 5000 });
+    assert.equal(builtJobs.length, 1, 'one build');
+    assert.equal(builtJobs[0].cell, '419_-877');
   });
 
   await scenario('shared link opens that spot (NYC)', {}, async (page) => {

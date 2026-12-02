@@ -394,10 +394,10 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10):
         base = r10
         why = f'OpenStreetMap has no city limits here: {size} km around the point'
         info = {'name': name or r10.get('name') or 'Here', 'osm': {'type': r10.get('osm_type'), 'id': r10.get('osm_id')},
-                'wikidata': (r10.get('extratags') or {}).get('wikidata'), 'address': r10.get('address') or {}}
+                'wikidata': wikidata or (r10.get('extratags') or {}).get('wikidata'), 'address': r10.get('address') or {}}
     else:
         limits = pick.shape
-        info = {'name': name or pick.name, 'osm': pick.osm, 'wikidata': pick.wikidata, 'address': pick.address}
+        info = {'name': name or pick.name, 'osm': pick.osm, 'wikidata': wikidata or pick.wikidata, 'address': pick.address}
         base = pick.raw
     cropped = False
     reach = around(lat, lon, radius_km)

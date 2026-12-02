@@ -75,15 +75,15 @@ def configure(indir):
 
 
 def zillow(rel):
-    """A file of data/zillow/: from this checkout, or (the AWS builder) from the published site at
-    $ZILLOW_BASE. None if there's neither."""
+    """A file of data/zillow/: from this checkout, or (the AWS builder) from the published site
+    ($SITE_URL, e.g. https://www.jessepye.com/wnit/). None if there's neither."""
     if (ROOT / 'data/zillow' / rel).exists():
         return read(ROOT / 'data/zillow' / rel)
-    base = os.environ.get('ZILLOW_BASE')
-    if not base:
+    site = os.environ.get('SITE_URL')
+    if not site:
         return None
     try:
-        with urllib.request.urlopen(base.rstrip('/') + '/' + rel, timeout=60) as res:
+        with urllib.request.urlopen(f"{site.rstrip('/')}/data/zillow/{rel}", timeout=60) as res:
             return json.loads(res.read())
     except urllib.error.HTTPError as err:
         if err.code == 404:
@@ -935,7 +935,7 @@ def index_entry(p, file):
     """A city's line in index.json."""
     return {'id': p['id'], 'name': p['city'], 'region': p['region'], 'country': p['country'],
             'countryCode': p['countryCode'], 'bbox': p['bbox'], 'file': file, 'counts': p['counts'],
-            'osm': p.get('osm'), 'built': p.get('built')}
+            'osm': p.get('osm'), 'wikidata': p.get('wikidata'), 'built': p.get('built')}
 
 
 def reindex(folder):

@@ -29,7 +29,7 @@ export class HttpError extends Error {
 
 // ----------------------------------------------------------- normalizing
 
-function num(value, name, min, max) {
+export function num(value, name, min, max) {
   const n = Number(value);
   if (value === undefined || value === '' || !Number.isFinite(n) || n < min || n > max) {
     throw new HttpError(400, `"${name}" must be a number between ${min} and ${max}`);
@@ -232,8 +232,11 @@ export function createCacheService({
   return { handle, lookup };
 }
 
-/** Adapts the service to a Lambda function URL event (payload format 2.0). */
-export function lambdaAdapter(service) {
+/**
+ * Adapts the service to a Lambda function URL event (payload format 2.0). `routes` adds
+ * other endpoints: {'/hoods/at': (query) => ({status, headers, body})}.
+ */
+export function lambdaAdapter(service, routes = {}) {
   return async function handler(event) {
     const method = event.requestContext?.http?.method || 'GET';
     if (method !== 'GET') {
@@ -244,7 +247,8 @@ export function lambdaAdapter(service) {
       return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, service: 'wnit-cache' }) };
     }
     const query = Object.fromEntries(new URLSearchParams(event.rawQueryString || ''));
-    const res = await service.handle(path, query);
+    const route = routes[path.replace(/\/+$/, '')];
+    const res = route ? await route(query) : await service.handle(path, query);
     return { statusCode: res.status, headers: res.headers, body: res.body };
   };
 }

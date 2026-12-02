@@ -17,6 +17,11 @@
 // city that has a map) picks a level or turns it off, and the choice is
 // remembered on the device. A city's data downloads only once the map shows
 // it up close.
+//
+// The maps come from data/hoods/ (a few, in this repo) and, once the AWS side
+// in server/ is deployed, from CloudFront: the big cities ahead of time, any
+// other city the first time someone looks at it ("Making a neighborhood map
+// for this area…"; see docs/NEIGHBORHOOD-MAP.md).
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
 
@@ -94,28 +99,54 @@ export const INDEX_URL = 'data/hoods/index.json';
 const inBox = ([[w, s], [e, n]], lon, lat) => lon >= w && lon <= e && lat >= s && lat <= n;
 const boxesOverlap = ([[w, s], [e, n]], west, south, east, north) => east >= w && west <= e && north >= s && south <= n;
 
+/** One list of cities from several indexes: where two maps are the same city (same id, or
+ * the same OpenStreetMap boundary), the newer one wins. */
+export function mergeCities(...lists) {
+  const out = new Map();
+  for (const c of lists.flat()) {
+    const twin = out.get(c.id) || [...out.values()].find((o) => o.osm?.id && o.osm.id === c.osm?.id && o.osm.type === c.osm?.type);
+    if (!twin) out.set(c.id, c);
+    else if ((c.built || '') > (twin.built || '')) {
+      out.delete(twin.id);
+      out.set(c.id, c);
+    }
+  }
+  return [...out.values()];
+}
+
 /**
- * Every city with a neighborhood map. data/hoods/index.json lists them (a
- * few hundred bytes each); a city's own file downloads only when the map
- * shows it, or a lookup lands in it.
+ * Every city with a neighborhood map. data/hoods/index.json lists the ones in
+ * this repo, `remoteBase` + index.json the ones built on AWS (a few hundred
+ * bytes each); a city's own file downloads only when the map shows it, or a
+ * lookup lands in it.
  */
-export function createHoodData({ indexUrl = INDEX_URL, fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
-  const base = new URL(indexUrl, globalThis.location?.href || 'http://localhost/');
-  const getJson = async (url) => {
-    const res = await fetchImpl(url.toString());
+export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
+  const page = globalThis.location?.href || 'http://localhost/';
+  const base = new URL(indexUrl, page);
+  const remote = remoteBase ? new URL(remoteBase, page) : null;
+  const getJson = async (url, init) => {
+    const res = await fetchImpl(url.toString(), init);
     if (!res.ok) throw new Error(`Neighborhood map HTTP ${res.status}`);
     return res.json();
   };
+  const withUrls = (list, from) => (list || []).map((c) => ({ ...c, url: new URL(c.file, from).toString() }));
   let indexPromise = null;
   let cities = null; // the list, once loaded
+  const added = []; // maps that were built while this page was open
   const loaded = new Map(); // city id -> {meta, data, shapes}
   const pending = new Map(); // city id -> promise
   let merged = null;
   let coverage = null;
 
   function list() {
-    indexPromise ||= getJson(base)
-      .then((j) => (cities = j.cities))
+    const remoteIndex = remote
+      ? getJson(new URL('index.json', remote)).then((j) => withUrls(j.cities, remote)).catch((err) => {
+          console.warn('[hoods] maps on AWS:', err.message); // the site still has its own
+          return [];
+        })
+      : [];
+    indexPromise ||= Promise.all([getJson(base).then((j) => withUrls(j.cities, base)), remoteIndex])
+      .then(([mine, built]) => (cities = mergeCities(mine, built, added)))
       .catch((err) => {
         indexPromise = null;
         throw err;
@@ -139,7 +170,7 @@ export function createHoodData({ indexUrl = INDEX_URL, fetchImpl = (...a) => glo
 
   function loadCity(meta) {
     if (!pending.has(meta.id)) {
-      const job = getJson(new URL(meta.file, base))
+      const job = getJson(meta.url || new URL(meta.file, base))
         .then((data) => {
           const shapes = data.features.filter((f) => f.geometry.type !== 'Point').map((f) => ({ f, box: bboxOf(f.geometry) }));
           loaded.set(meta.id, { meta, data, shapes });
@@ -169,13 +200,15 @@ export function createHoodData({ indexUrl = INDEX_URL, fetchImpl = (...a) => glo
     list,
     /** Load every city that overlaps a view (west, south, east, north). */
     async loadIn(west, south, east, north) {
-      const metas = (await list()).filter((m) => boxesOverlap(m.bbox, west, south, east, north));
+      await list();
+      const metas = cities.filter((m) => boxesOverlap(m.bbox, west, south, east, north)); // (with maps added since)
       await Promise.all(metas.map(loadCity));
       return metas;
     },
     /** The shapes around a point, with the city they belong to, or null. */
     async lookup(lat, lon) {
-      for (const meta of (await list()).filter((m) => inBox(m.bbox, lon, lat))) {
+      await list();
+      for (const meta of cities.filter((m) => inBox(m.bbox, lon, lat))) {
         await loadCity(meta);
         const hit = findIn(loaded.get(meta.id), lat, lon);
         if (hit) return { city: meta, hit };
@@ -185,6 +218,22 @@ export function createHoodData({ indexUrl = INDEX_URL, fetchImpl = (...a) => glo
     // Quick checks that need only the index (false until it has loaded).
     overlaps: (west, south, east, north) => Boolean(cities?.some((m) => boxesOverlap(m.bbox, west, south, east, north))),
     cityAt: (lat, lon) => cities?.find((m) => inBox(m.bbox, lon, lat)) || null,
+    /** Does a loaded map cover this point? */
+    covers(lat, lon) {
+      for (const c of loaded.values()) if (inBox(c.meta.bbox, lon, lat) && findIn(c, lat, lon)) return true;
+      return false;
+    },
+    /** A map that was just built (its line in the AWS index, from GET /hoods/at). */
+    add(entry) {
+      if (!remote) return;
+      const [c] = withUrls([entry], remote);
+      added.push(c);
+      if (cities) cities = mergeCities(cities, [c]);
+    },
+    /** Are the AWS-built maps switched on? */
+    get remote() {
+      return Boolean(remote);
+    },
     get cities() {
       return cities;
     },
@@ -210,7 +259,10 @@ export function createHoodMapSource(hoods) {
       if (!found) {
         const names = (hoods.cities || []).map((c) => c.name);
         const where = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || 'a few cities';
-        return emptyReport('hoodmap', { note: `WNIT's own neighborhood map only covers ${where} so far.` });
+        const note = names.length > 8
+          ? "WNIT's own neighborhood map doesn't cover this spot yet."
+          : `WNIT's own neighborhood map only covers ${where} so far.`;
+        return emptyReport('hoodmap', { note });
       }
       const { city, hit } = found;
       const rows = [3, 2, 1]
@@ -262,14 +314,27 @@ export function atLevel(report, level) {
 
 // ------------------------------------------------------------- map layers
 
+/** Asking for a new map: only this close in, and only where the basemap shows neighborhood names. */
+export const ASK_ZOOM = 11;
+const ASK_MIN_LABELS = 3;
+// tests/e2e.mjs only: {pollMs, askWithoutLabels} (its basemap is blank, and it can't wait 15 s)
+const TEST = globalThis.WNIT_HOODS_TEST || {};
+
 /**
  * Draws the shapes on a MapLibre map and keeps them there across style
  * changes (dark mode). setMode() switches level; "off" restores the basemap.
+ *
+ * `requestMap(lat, lon)`, when the AWS side is deployed, asks GET /hoods/at
+ * for a map of a place that has none. It's asked for the middle of the view,
+ * one place at a time, and only where the basemap shows a few neighborhood
+ * names (no maps of oceans or farmland); then polled until the map is ready.
  */
-export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {} } = {}) {
+export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {}, requestMap = null } = {}) {
   let mode = 'off';
   let styleReady = false;
   const originalFilters = new Map();
+  const asked = new Map(); // map cell (0.1°) -> {status, cell}
+  let request = null; // the ask for the place in view, if any
 
   const ids = (l) => ({ fill: `hoods-fill-${l}`, line: `hoods-line-${l}`, label: `hoods-label-${l}` });
 
@@ -384,16 +449,71 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
   /** Download what's on screen the first time it's needed, then draw it. */
   async function ensure() {
-    if (map.getZoom() < MIN_ZOOM) return;
+    if (map.getZoom() < MIN_ZOOM) {
+      request = null;
+      return;
+    }
     await hoods.list(); // a few hundred bytes per city
     onUpdate();
-    if (mode === 'off' || !nearby()) return;
-    const b = map.getBounds();
-    await hoods.loadIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
-    install();
+    if (mode === 'off') return;
+    if (nearby()) {
+      const b = map.getBounds();
+      await hoods.loadIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+      install();
+    }
+    maybeAsk();
     onUpdate();
   }
   map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
+
+  /** Neighborhood names the basemap is showing right now (outside our maps). */
+  function basemapNames() {
+    if (!styleReady) return 0;
+    const layers = map.getStyle().layers.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place').map((l) => l.id);
+    const seen = new Set();
+    for (const f of map.queryRenderedFeatures({ layers })) {
+      if (BASEMAP_HOOD_CLASSES.includes(f.properties?.class)) seen.add(f.properties.name);
+    }
+    return seen.size;
+  }
+
+  function maybeAsk() {
+    const c = map.getCenter();
+    const cell = `${Math.floor(c.lat * 10)}_${Math.floor(c.lng * 10)}`;
+    if (!requestMap || !hoods.remote || map.getZoom() < ASK_ZOOM || hoods.covers(c.lat, c.lng)) {
+      request = null;
+      return;
+    }
+    if (asked.has(cell)) {
+      request = asked.get(cell);
+      return;
+    }
+    const busy = [...asked.values()].some((r) => r.status === 'asking' || r.status === 'queued' || r.status === 'building');
+    if (busy || (basemapNames() < ASK_MIN_LABELS && !TEST.askWithoutLabels)) {
+      request = null;
+      return;
+    }
+    request = { status: 'asking', cell, tries: 0 };
+    asked.set(cell, request);
+    poll(request, c.lat, c.lng);
+  }
+
+  async function poll(r, lat, lon) {
+    try {
+      const res = await requestMap(lat, lon);
+      r.status = res.status;
+      if (res.status === 'ready' && res.city) {
+        hoods.add(res.city);
+        await ensure();
+      } else if ((res.status === 'queued' || res.status === 'building') && r.tries++ < 60) {
+        setTimeout(() => poll(r, lat, lon), TEST.pollMs || 15000);
+      }
+    } catch (err) {
+      r.status = 'error';
+      console.warn('[hoods] asking for a map:', err.message);
+    }
+    onUpdate();
+  }
 
   return {
     get mode() {
@@ -404,6 +524,10 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
       return mode === 'off' ? null : MODE_INFO[mode].level || levelForZoom(map.getZoom());
     },
     nearby,
+    /** The ask for a new map of the place in view: {status: 'asking' | 'queued' | 'building' | 'ready' | 'none' | 'busy' | 'failed' | 'error'}, or null. */
+    get request() {
+      return request;
+    },
     /** The city in the middle of the map, if it has a neighborhood map. */
     cityInView() {
       const c = map.getCenter();
@@ -524,13 +648,24 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
   document.body.append(box);
 
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
+  const ASKING = {
+    asking: 'Making a neighborhood map for this area. It takes a minute or two (big cities longer).',
+    queued: 'Making a neighborhood map for this area. It takes a minute or two (big cities longer).',
+    building: 'Making a neighborhood map for this area. Almost there…',
+    busy: 'WNIT made a lot of new maps today. Try this area again tomorrow.',
+    failed: "Couldn't make a map of this area. It'll try again tomorrow.",
+    error: "Couldn't ask for a map of this area. Check your connection.",
+  };
   function sync() {
-    box.hidden = !layers.nearby();
+    const asking = ASKING[layers.request?.status] || '';
+    box.hidden = !layers.nearby() && !asking;
+    box.toggleAttribute('data-asking', Boolean(asking));
     const city = layers.cityInView();
-    where.textContent = city ? `· ${city.name}` : '';
+    where.textContent = city ? `· ${city.name}` : asking ? '· new' : '';
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === layers.mode));
     const l = layers.level;
-    if (!l) status.textContent = MODE_INFO.off.blurb;
+    if (asking && !layers.cityInView()) status.textContent = asking;
+    else if (!l) status.textContent = MODE_INFO.off.blurb;
     else {
       const info = MODE_INFO[LEVEL_MODE[l]];
       const count = city?.counts?.[l] ? ` (${city.counts[l]} in ${city.name})` : '';
