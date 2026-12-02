@@ -14,7 +14,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
 - ✋ Drag the pin or tap anywhere; search an address, or paste `lat, lon`
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
-- 🌙 Dark mode, phone + desktop layouts, no ads, no tracking, no API keys
+- 🌙 Dark mode with a readable night palette (blue-gray land, light streets, navy water, modeled on Google Maps' night mode), phone + desktop layouts, no ads, no tracking, no API keys
 - 🧩 **New, preview (Austin):** WNIT's own neighborhood map. Add `?hoods=auto` to the address to see nested shapes that follow the streets: areas when zoomed out, neighborhoods, then every label up close. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
@@ -54,7 +54,7 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 ## Test it
 
 ```sh
-npm test           # 61 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map
+npm test           # 65 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, dark-mode contrast
 npm run e2e        # 14 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
 ```
@@ -77,6 +77,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/hood.js`**: reads OSM's address levels, demotes admin codes ("Manhattan Community Board 7", "RW 05", "Kitazawa 2"), and does point-in-polygon geometry.
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share.
+- **`src/mapstyle.js`**: the basemap style, and its night recoloring for dark mode.
 - **`src/hoodmap.js`**: the neighborhood map preview: draws `data/hoods/austin.json` under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
   ```sh

@@ -16,7 +16,7 @@
   :root {
     --accent: #ff7a33;
     --accent-ink: #1a0d05;
-    --bg: #121212;
+    --bg: #1b2330; /* matches the night map (src/mapstyle.js) while it loads */
     --fg: #f1f0ee;
     --muted: #b0aca7;
     --panel: rgba(30, 30, 32, 0.95);

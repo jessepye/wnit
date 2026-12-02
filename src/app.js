@@ -7,6 +7,7 @@ import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { createHoodData, createHoodLayers, createHoodMapSource, modeFromUrl, mountSwitcher } from './hoodmap.js';
+import { STYLE_URL, nightStyle } from './mapstyle.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
 import {
@@ -22,10 +23,6 @@ import {
   createZillowSource,
 } from './sources.js';
 
-const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
 const WORLD = { center: [-40, 25], zoom: 1.4 };
 const LOOKUP_ZOOM = 15;
 const ACCENT = '#e8590c';
@@ -95,12 +92,13 @@ function persistSource(id) {
 
 // ------------------------------------------------------------------ map
 
-const map = new maplibregl.Map({
-  container: 'map',
-  style: dark.matches ? STYLE.dark : STYLE.light,
-  ...WORLD,
-  attributionControl: false,
-});
+const map = new maplibregl.Map({ container: 'map', ...WORLD, attributionControl: false });
+
+// One basemap for both themes; dark mode recolors it as it loads (src/mapstyle.js).
+function applyTheme(isDark) {
+  map.setStyle(STYLE_URL, { diff: false, transformStyle: isDark ? (_previous, next) => nightStyle(next) : undefined });
+}
+applyTheme(dark.matches);
 map.addControl(
   new maplibregl.AttributionControl({
     compact: true,
@@ -129,7 +127,7 @@ map.on('style.load', () => {
     firstLabel,
   );
 });
-dark.addEventListener('change', (e) => map.setStyle(e.matches ? STYLE.dark : STYLE.light, { diff: false }));
+dark.addEventListener('change', (e) => applyTheme(e.matches));
 
 const hoodLayers = createHoodLayers(map, hoodData, { isDark: () => dark.matches });
 if (hoodMode) {

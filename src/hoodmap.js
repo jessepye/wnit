@@ -30,7 +30,7 @@ export const AUTO_ZOOM = { 1: [0, 11.8], 2: [11.8, 13.4], 3: [13.4, 24] };
 const LEVELS = [1, 2, 3];
 const BASEMAP_HOOD_CLASSES = ['neighbourhood', 'suburb', 'quarter'];
 
-const THEME = {
+export const THEME = {
   light: {
     colors: ['#5c7cfa', '#20c997', '#fcc419', '#cc5de8', '#22b8cf', '#ff8787'],
     fill: 0.14,
@@ -38,12 +38,13 @@ const THEME = {
     text: 'rgba(78, 60, 50, 0.92)',
     halo: 'rgba(246, 245, 242, 0.9)',
   },
+  // on the night basemap (src/mapstyle.js): blue-gray land, light streets
   dark: {
-    colors: ['#748ffc', '#38d9a9', '#ffd43b', '#da77f2', '#3bc9db', '#ffa8a8'],
-    fill: 0.085,
-    line: 'rgba(240, 228, 218, 0.3)',
-    text: 'rgba(236, 222, 208, 0.9)',
-    halo: 'rgba(14, 14, 14, 0.85)',
+    colors: ['#91a7ff', '#63e6be', '#ffe066', '#e599f7', '#66d9e8', '#ffa8a8'],
+    fill: 0.09,
+    line: 'rgba(214, 222, 235, 0.34)',
+    text: '#dde3ec',
+    halo: 'rgba(27, 35, 48, 0.92)',
   },
 };
 const TEXT_SIZE = {
