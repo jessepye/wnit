@@ -1,6 +1,35 @@
 {
  "cities": [
   {
+   "id": "alameda-us",
+   "name": "Alameda",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.3497404,
+     37.6982002
+    ],
+    [
+     -122.21405089999999,
+     37.8100005
+    ]
+   ],
+   "file": "alameda-us.json",
+   "counts": {
+    "1": 3,
+    "2": 5,
+    "3": 7
+   },
+   "osm": {
+    "type": "relation",
+    "id": 2999120
+   },
+   "wikidata": "Q490744",
+   "built": "2026-12-03"
+  },
+  {
    "id": "austin-us",
    "name": "Austin",
    "region": "Texas",
@@ -25,6 +54,35 @@
    "osm": null,
    "wikidata": null,
    "built": "2026-12-02"
+  },
+  {
+   "id": "berkeley-us",
+   "name": "Berkeley",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.3786918,
+     37.8256877
+    ],
+    [
+     -122.22442,
+     37.9166896
+    ]
+   ],
+   "file": "berkeley-us.json",
+   "counts": {
+    "1": 3,
+    "2": 19,
+    "3": 26
+   },
+   "osm": {
+    "type": "relation",
+    "id": 2833528
+   },
+   "wikidata": "Q484678",
+   "built": "2026-12-03"
   },
   {
    "id": "berlin-de",
@@ -53,6 +111,209 @@
    "built": "2026-12-02"
   },
   {
+   "id": "concord-us",
+   "name": "Concord",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.0745819,
+     37.9138607
+    ],
+    [
+     -121.9228265,
+     38.032717
+    ]
+   ],
+   "file": "concord-us.json",
+   "counts": {
+    "1": 3,
+    "2": 3,
+    "3": 6
+   },
+   "osm": {
+    "type": "relation",
+    "id": 3705569
+   },
+   "wikidata": "Q490441",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "daly-city-us",
+   "name": "Daly City",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.5107732,
+     37.638519800000005
+    ],
+    [
+     -122.39514708281406,
+     37.71825
+    ]
+   ],
+   "file": "daly-city-us.json",
+   "counts": {
+    "1": 2,
+    "2": 3,
+    "3": 5
+   },
+   "osm": {
+    "type": "relation",
+    "id": 112271
+   },
+   "wikidata": "Q370925",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "fremont-us",
+   "name": "Fremont",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.1603563,
+     37.4439161
+    ],
+    [
+     -121.86012889999999,
+     37.6166394
+    ]
+   ],
+   "file": "fremont-us.json",
+   "counts": {
+    "1": 28,
+    "2": 28,
+    "3": 34
+   },
+   "osm": {
+    "type": "relation",
+    "id": 111943
+   },
+   "wikidata": "Q49220",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "hayward-us",
+   "name": "Hayward",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.227547,
+     37.5374556
+    ],
+    [
+     -121.9103973,
+     37.6999445
+    ]
+   ],
+   "file": "hayward-us.json",
+   "counts": {
+    "1": 18,
+    "2": 18,
+    "3": 18
+   },
+   "osm": {
+    "type": "relation",
+    "id": 253652
+   },
+   "wikidata": "Q491114",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "houston-us",
+   "name": "Houston",
+   "region": "Texas",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -95.9197419,
+     29.5370115
+    ],
+    [
+     -95.00205249999999,
+     30.120350600000002
+    ]
+   ],
+   "file": "houston-us.json",
+   "counts": {
+    "1": 33,
+    "2": 88,
+    "3": 252
+   },
+   "osm": {
+    "type": "relation",
+    "id": 2688911
+   },
+   "wikidata": "Q16555",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "oakland-us",
+   "name": "Oakland",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.3658935,
+     37.6201063
+    ],
+    [
+     -122.1044203,
+     37.8954257
+    ]
+   ],
+   "file": "oakland-us.json",
+   "counts": {
+    "1": 129,
+    "2": 141,
+    "3": 150
+   },
+   "osm": {
+    "type": "relation",
+    "id": 2833530
+   },
+   "wikidata": "Q17042",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "palo-alto-us",
+   "name": "Palo Alto",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.2126647,
+     37.277678900000005
+    ],
+    [
+     -122.06109699999999,
+     37.487923099999996
+    ]
+   ],
+   "file": "palo-alto-us.json",
+   "counts": {
+    "1": 20,
+    "2": 20,
+    "3": 26
+   },
+   "osm": {
+    "type": "relation",
+    "id": 1544955
+   },
+   "wikidata": "Q47265",
+   "built": "2026-12-03"
+  },
+  {
    "id": "paris-fr",
    "name": "Paris",
    "region": "Ile-de-France",
@@ -79,6 +340,180 @@
    "built": "2026-12-02"
   },
   {
+   "id": "richmond-us",
+   "name": "Richmond",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.45148400000001,
+     37.8735693
+    ],
+    [
+     -122.2334491,
+     38.0385668
+    ]
+   ],
+   "file": "richmond-us.json",
+   "counts": {
+    "1": 7,
+    "2": 20,
+    "3": 22
+   },
+   "osm": {
+    "type": "relation",
+    "id": 114481
+   },
+   "wikidata": "Q495377",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "san-francisco-us",
+   "name": "San Francisco",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -123.183825,
+     37.6303143
+    ],
+    [
+     -122.2714578,
+     37.939667799999995
+    ]
+   ],
+   "file": "san-francisco-us.json",
+   "counts": {
+    "1": 36,
+    "2": 66,
+    "3": 84
+   },
+   "osm": {
+    "type": "relation",
+    "id": 111968
+   },
+   "wikidata": "Q62",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "san-jose-us",
+   "name": "San Jose",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.056227,
+     37.1131596
+    ],
+    [
+     -121.5758438,
+     37.4789897
+    ]
+   ],
+   "file": "san-jose-us.json",
+   "counts": {
+    "1": 19,
+    "2": 29,
+    "3": 42
+   },
+   "osm": {
+    "type": "relation",
+    "id": 112143
+   },
+   "wikidata": "Q16553",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "san-mateo-us",
+   "name": "San Mateo",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.36490660000001,
+     37.5028069
+    ],
+    [
+     -122.26458579999999,
+     37.6092964
+    ]
+   ],
+   "file": "san-mateo-us.json",
+   "counts": {
+    "1": 13,
+    "2": 13,
+    "3": 13
+   },
+   "osm": {
+    "type": "relation",
+    "id": 2835017
+   },
+   "wikidata": "Q169943",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "san-rafael-us",
+   "name": "San Rafael",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.599722,
+     37.9288466
+    ],
+    [
+     -122.42542019999999,
+     38.0390987
+    ]
+   ],
+   "file": "san-rafael-us.json",
+   "counts": {
+    "1": 2,
+    "2": 5,
+    "3": 6
+   },
+   "osm": {
+    "type": "relation",
+    "id": 112679
+   },
+   "wikidata": "Q631915",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "santa-rosa-us",
+   "name": "Santa Rosa",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.844437,
+     38.354289
+    ],
+    [
+     -122.56003899999999,
+     38.518176
+    ]
+   ],
+   "file": "santa-rosa-us.json",
+   "counts": {
+    "1": 5,
+    "2": 5,
+    "3": 5
+   },
+   "osm": {
+    "type": "relation",
+    "id": 113158
+   },
+   "wikidata": "Q212991",
+   "built": "2026-12-03"
+  },
+  {
    "id": "seattle-us",
    "name": "Seattle",
    "region": "Washington",
@@ -103,6 +538,64 @@
    "osm": null,
    "wikidata": null,
    "built": "2026-12-02"
+  },
+  {
+   "id": "vallejo-us",
+   "name": "Vallejo",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.3975532,
+     38.0493812
+    ],
+    [
+     -122.15615,
+     38.183496
+    ]
+   ],
+   "file": "vallejo-us.json",
+   "counts": {
+    "1": 3,
+    "2": 6,
+    "3": 6
+   },
+   "osm": {
+    "type": "relation",
+    "id": 112533
+   },
+   "wikidata": "Q208445",
+   "built": "2026-12-03"
+  },
+  {
+   "id": "walnut-creek-us",
+   "name": "Walnut Creek",
+   "region": "California",
+   "country": "United States",
+   "countryCode": "us",
+   "bbox": [
+    [
+     -122.11014940000001,
+     37.8324681
+    ],
+    [
+     -121.9706066,
+     37.9563371
+    ]
+   ],
+   "file": "walnut-creek-us.json",
+   "counts": {
+    "1": 4,
+    "2": 5,
+    "3": 7
+   },
+   "osm": {
+    "type": "relation",
+    "id": 3705576
+   },
+   "wikidata": "Q493261",
+   "built": "2026-12-03"
   }
  ]
 }

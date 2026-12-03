@@ -29,7 +29,7 @@ const SPOTS = {
   mueller: [30.299, -97.706],
   travisHeights: [30.244, -97.742],
   westLakeHills: [30.296, -97.802], // its own city, surrounded by Austin
-  houston: [29.76, -95.37],
+  dallas: [32.78, -96.8], // no map
 };
 
 test('on by default ("auto"); a choice is remembered on the device', () => {
@@ -61,7 +61,7 @@ test('only downloads a city when the view or a lookup is in it', async () => {
   assert.equal(h.cityAt(52.5, 13.4)?.name, 'Berlin');
   await h.loadIn(-97.8, 30.2, -97.7, 30.3);
   assert.deepEqual(requests, ['index.json', 'austin-us.json'], 'just Austin');
-  await h.lookup(29.76, -95.37); // Houston: no map, nothing downloaded
+  await h.lookup(32.78, -96.8); // Dallas: no map, nothing downloaded
   assert.deepEqual(requests, ['index.json', 'austin-us.json']);
 });
 
@@ -131,7 +131,7 @@ test('finds the shapes around a spot, at every level', async () => {
   assert.equal(mueller.name, 'Mueller');
   assert.match(mueller.why, /RMMA/);
   assert.equal(await h.lookup(...SPOTS.westLakeHills), null, 'not part of Austin');
-  assert.equal(await h.lookup(...SPOTS.houston), null);
+  assert.equal(await h.lookup(...SPOTS.dallas), null);
 });
 
 test('as a data source: the finest name, the bigger ones it sits in, an outline', async () => {
@@ -148,9 +148,9 @@ test('as a data source: the finest name, the bigger ones it sits in, an outline'
   const rows = levelsOf(report).map((r) => `${r.label}: ${r.name}`);
   assert.deepEqual(rows.slice(0, 3), ['smallest: Clarksville', 'area: Old West Austin', 'city: Austin']);
 
-  const far = await source.lookup(...SPOTS.houston);
+  const far = await source.lookup(...SPOTS.dallas);
   assert.equal(answerFor(far).kind, 'none');
-  assert.match(far.note, /only covers Austin, Berlin, Paris and Seattle so far/);
+  assert.match(far.note, /doesn't cover this spot yet/);
 });
 
 test('the card names the shape you can see at this zoom', async () => {
@@ -223,6 +223,17 @@ test('a map built while the page is open is added; covers() knows what is loaded
   await h.lookup(47.668, -122.384);
   assert.equal(h.covers(47.668, -122.384), true, 'Ballard');
   assert.equal(h.covers(47.0, -122.384), false);
+});
+
+test('the city at a point is the one whose map covers it, not just the first box', async () => {
+  // Alameda's box (its island, Bay Farm and the water between) reaches over Lake Merritt in Oakland
+  const h = hoods();
+  await h.list();
+  const [lat, lon] = [37.81, -122.24];
+  const boxes = h.cities.filter((c) => lon >= c.bbox[0][0] && lon <= c.bbox[1][0] && lat >= c.bbox[0][1] && lat <= c.bbox[1][1]);
+  assert.deepEqual(boxes.map((c) => c.id).sort(), ['alameda-us', 'oakland-us']);
+  await h.loadIn(lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01);
+  assert.equal(h.cityAt(lat, lon).id, 'oakland-us');
 });
 
 test('a broken AWS index never hides the maps in this repo', async () => {

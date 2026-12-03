@@ -127,6 +127,8 @@ SLIVER = 0.5e6       # uncovered pockets smaller than this join the planning are
 HOLE = 0.3e6         # fill holes (ponds, slivers) smaller than this
 SIMPLIFY = 5         # m; shared edges are simplified once, so neighbors still fit
 REACH = 3000         # m; land farther than this from every label (and outside planning areas) stays off the map
+MIN_NAMES = 5        # a city with fewer neighborhood names (and no planning areas) gets no map: a few huge
+                     # shapes would mislead more than they help (Santa Clara has one label)
 
 # Wikidata classes that make an article count as "a place people know"...
 PLACE_CLASSES = re.compile(r'\b(neighbou?rhood|census-designated place|unincorporated community|planned community|'
@@ -650,7 +652,11 @@ def build(indir, out_path):
     if land.is_empty or not seeds and not official:
         log('no neighborhood names here: nothing to map')
         return None
-    B = Blocks(land, lines, shapely.points([[s.xy.x, s.xy.y] for s in seeds]))
+    if not official and len(unique(seeds)) < MIN_NAMES:
+        n = len(unique(seeds))
+        log(f'only {n} neighborhood name{"" if n == 1 else "s"} here (fewer than {MIN_NAMES}): no map')
+        return None
+    B = Blocks(land, lines, shapely.points(np.array([[s.xy.x, s.xy.y] for s in seeds]).reshape(-1, 2)))
     for s in seeds:
         s.block = B.block_at(s.xy)
 

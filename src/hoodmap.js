@@ -223,7 +223,11 @@ export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImp
     },
     // Quick checks that need only the index (false until it has loaded).
     overlaps: (west, south, east, north) => Boolean(cities?.some((m) => boxesOverlap(m.bbox, west, south, east, north))),
-    cityAt: (lat, lon) => cities?.find((m) => inBox(m.bbox, lon, lat)) || null,
+    /** The city at a point: the one whose loaded map covers it, else the first whose box does. */
+    cityAt(lat, lon) {
+      for (const c of loaded.values()) if (inBox(c.meta.bbox, lon, lat) && findIn(c, lat, lon)) return c.meta;
+      return cities?.find((m) => inBox(m.bbox, lon, lat)) || null;
+    },
     /** Does a loaded map cover this point? */
     covers(lat, lon) {
       for (const c of loaded.values()) if (inBox(c.meta.bbox, lon, lat) && findIn(c, lat, lon)) return true;

@@ -264,16 +264,18 @@ if (!LIVE) {
     assert.match(await text(page, '#note'), /151 US cities/);
   });
 
-  await scenario('map labels name the spot: Third Ward, outlined, with Zillow\'s "Southeast" explained', {}, async (page) => {
+  await scenario('Houston: WNIT\'s map names Third Ward, inside Zillow\'s "Southeast"; the "?" panel compares', {}, async (page) => {
     await page.goto(`${BASE}#29.72437,-95.35760`);
     await hood(page, /^Third Ward$/);
     assert.equal(await text(page, '#tag'), 'neighborhood');
     assert.equal(await text(page, '#where'), 'Houston, Texas, United States');
     await waitBoundary(page, 'Third Ward');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap');
     await page.click('#why');
     await allSourcesAnswered(page);
-    assert.match(await text(page, '#about-why'), /printed on the map nearest your pin/);
-    assert.match(await text(page, '#about-why'), /Zillow's boundary says “Southeast”/);
+    assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map of Houston/);
+    assert.match(await text(page, '#about-why'), /“Southeast”/);
+    // the other sources still answer: the map label, and Zillow's own name for the area
     assert.match(await says(page, 'labels').textContent(), /^Third Ward/);
     assert.match(await says(page, 'zillow').textContent(), /^Southeast/);
   });

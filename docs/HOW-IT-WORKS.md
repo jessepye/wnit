@@ -104,7 +104,7 @@ Rung 2 has a subtle trap. Out in the country, sources happily say "town: Tascosa
 
 The **Best guess** source (the default) combines the others:
 
-- where **WNIT's own neighborhood map** has the spot (Austin, Seattle, Berlin and Paris so far), it answers, with no outside lookup at all. The card names the shape you can see at the current zoom, so a tap on the area labeled "Chestnut" says "Chestnut";
+- where **WNIT's own neighborhood map** has the spot (Austin, Houston, Seattle, the Bay Area, Berlin and Paris so far), it answers, with no outside lookup at all. The card names the shape you can see at the current zoom, so a tap on the area labeled "Chestnut" says "Chestnut";
 - otherwise the **nearest map label** names the spot, because those are the names people use, printed right on the map;
 - the **outline** comes from an OSM or Zillow boundary *with the same name*, or else from a differently named boundary around the pin, clearly labeled ("Zillow's boundary, which it calls “Rmma”");
 - if there's no label nearby, Nominatim's answer is used, with Zillow breaking ties in US cities.

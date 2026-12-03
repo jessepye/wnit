@@ -1,0 +1,7 @@
+{
+ "comment": "How Zillow's names for Houston's areas should read (build.py reads this). Zillow's \"Pasadina\" is the Clear Lake area (Pasadena is the separate city next to it), and its \"Far Northeast\" is best known as Kingwood.",
+ "official_spelling": {
+  "Pasadina": "Clear Lake",
+  "Far Northeast": "Kingwood"
+ }
+}
