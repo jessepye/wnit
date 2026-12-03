@@ -7,5 +7,5 @@ build-BuilderFunction:
 	$(PYTHON) -m pip install --quiet --upgrade --target "$(ARTIFACTS_DIR)" -r requirements.txt \
 		--platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64 \
 		--implementation cp --python-version 3.13 --only-binary=:all:
-	cp aws_builder.py build.py fetch.py cities.json "$(ARTIFACTS_DIR)/"
+	cp aws_builder.py build.py fetch.py cities.json cities-extra.json "$(ARTIFACTS_DIR)/"
 	cp -R cities "$(ARTIFACTS_DIR)/"

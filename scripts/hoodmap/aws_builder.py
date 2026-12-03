@@ -5,7 +5,7 @@ Jobs come from the build queue (SQS), one per message:
   {"lat": 30.27, "lon": -97.74, "cell": "302_-978"}
       a visitor's map has no neighborhood map there (GET /hoods/at queued it)
   {"lat": 35.69, "lon": 139.69, "name": "Tokyo", "wikidata": "Q1490"}
-      a city from the big-city list (cities.json), matched to its map by Wikidata id
+      a city from the big-city list (cities.json + cities-extra.json), matched to its map by Wikidata id
 
 and on a schedule {"seed": true}: queue every listed city that has no map yet, or an old one.
 
@@ -218,7 +218,7 @@ def run(job):
         return out
 
     city = fetch.fetch(WORK / 'in', lat, lon, job.get('name'), job.get('wikidata'), decide=decide,
-                       population=job.get('population'))
+                       population=job.get('population'), radius_km=float(job.get('radius_km') or fetch.RADIUS_KM))
     if notes.get('ready'):
         mark(cell, 'ready', 30 * DAY, city=json.dumps(notes['ready'], ensure_ascii=False))
         return notes['ready']
@@ -242,7 +242,16 @@ def run(job):
 
 
 def listed_cities():
-    return json.loads((HERE / 'cities.json').read_text())['cities']
+    """The cities built ahead of time: cities.json (made by make-city-list.py) plus the ones picked
+    by hand in cities-extra.json (the Bay Area, Houston). For a city in both, the hand-picked
+    entry's settings win (Houston reaches 40 km)."""
+    out = {}
+    for name in ('cities.json', 'cities-extra.json'):
+        path = HERE / name
+        if path.exists():
+            for c in json.loads(path.read_text())['cities']:
+                out[c['wikidata']] = {**out.get(c['wikidata'], {}), **c}
+    return list(out.values())
 
 
 def seed(today=None):
@@ -255,7 +264,8 @@ def seed(today=None):
         return not built or (today - datetime.date.fromisoformat(built)).days >= REBUILD_DAYS
 
     jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
-             'population': c.get('population')} for c in listed_cities() if due(c)]
+             'population': c.get('population'), **({'radius_km': c['radius_km']} if c.get('radius_km') else {})}
+            for c in listed_cities() if due(c)]
     for k in range(0, len(jobs), 10):
         Aws.ready().sqs.send_message_batch(QueueUrl=os.environ['QUEUE_URL'], Entries=[
             {'Id': str(i), 'MessageBody': json.dumps(j, ensure_ascii=False)} for i, j in enumerate(jobs[k:k + 10])])

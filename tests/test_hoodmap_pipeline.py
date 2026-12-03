@@ -131,6 +131,28 @@ class CityRule(unittest.TestCase):
         self.assertGreater(fetch.km2(limits), 1000)
         self.assertEqual(city['id'], 'santiago-cl')
 
+    def test_a_listed_city_whose_point_is_just_outside_it_still_gets_its_own_limits(self):
+        # Wikidata's point for Daly City is in Broadmoor, an unincorporated pocket: Nominatim says "the county"
+        county = {'name': 'San Mateo County', 'addresstype': 'county', 'type': 'administrative', 'category': 'boundary',
+                  'osm_type': 'relation', 'osm_id': 1, 'extratags': {'wikidata': 'Q108101'},
+                  'address': {'county': 'San Mateo County', 'country_code': 'us'},
+                  'geojson': mapping(box(-122.6, 37.1, -122.0, 37.8))}
+        daly = {'name': 'Daly City', 'addresstype': 'city', 'type': 'administrative', 'category': 'boundary',
+                'osm_type': 'relation', 'osm_id': 2, 'extratags': {'wikidata': 'Q370925'},
+                'address': {'city': 'Daly City', 'country_code': 'us'},
+                'geojson': mapping(box(-122.50, 37.66, -122.47, 37.70))}   # misses the point by ~150 m
+        real = fetch.nominatim
+        fetch.nominatim = lambda path, **p: county if path == 'reverse' else [daly]
+        try:
+            city, limits = fetch.city_at(37.6864, -122.4683, 'Daly City', 'Q370925', population=104901)
+            self.assertEqual((city['id'], city['osm']['id']), ('daly-city-us', 2))
+            # without its Wikidata id matching, a listed city is never its county: a box instead
+            city, limits = fetch.city_at(37.6864, -122.4683, 'Daly City', 'Q1', population=104901)
+            self.assertIsNone(city['osm'], "the box isn't the county")
+            self.assertLess(fetch.km2(limits), 500)
+        finally:
+            fetch.nominatim = real
+
     def test_a_city_with_no_boundary_gets_a_box(self):
         node = {'name': 'Somewhere', 'addresstype': 'city', 'type': 'city', 'category': 'place', 'osm_type': 'node',
                 'osm_id': 1, 'address': {'city': 'Somewhere', 'country': 'Nowhere', 'country_code': 'xx'},
@@ -349,7 +371,24 @@ class Builder(unittest.TestCase):
         self.assertEqual(len(qids), len(set(qids)))
         for c in cities:
             self.assertTrue(-90 <= c['lat'] <= 90 and -180 <= c['lon'] <= 180, c)
+            self.assertRegex(c['wikidata'], r'^Q\d+$')
         self.assertIn('Q1490', qids)   # Tokyo
+        # picked by hand (cities-extra.json): the Bay Area and Houston, which reaches 40 km
+        for qid in ('Q62', 'Q16553', 'Q17042', 'Q484678', 'Q47265'):   # SF, San Jose, Oakland, Berkeley, Palo Alto
+            self.assertIn(qid, qids)
+        houston = next(c for c in cities if c['wikidata'] == 'Q16555')
+        self.assertEqual(houston['radius_km'], 40)
+
+    def test_seed_passes_a_hand_picked_radius(self):
+        real = aws_builder.listed_cities
+        aws_builder.listed_cities = lambda: [{'name': 'Houston', 'lat': 29.76, 'lon': -95.38, 'wikidata': 'Q16555',
+                                              'population': 2304580, 'radius_km': 40},
+                                             {'name': 'Oakland', 'lat': 37.8, 'lon': -122.25, 'wikidata': 'Q17042'}]
+        self.addCleanup(lambda: setattr(aws_builder, 'listed_cities', real))
+        aws_builder.seed(today=datetime.date(2026, 12, 3))
+        jobs = {j['name']: j for j in aws_builder.Aws.sqs.sent}
+        self.assertEqual(jobs['Houston']['radius_km'], 40)
+        self.assertNotIn('radius_km', jobs['Oakland'])
 
 
 if __name__ == '__main__':

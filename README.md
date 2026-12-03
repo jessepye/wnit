@@ -60,7 +60,7 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 npm test           # 89 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
 npm run e2e        # 17 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 23 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
+npm run test:py    # 25 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`

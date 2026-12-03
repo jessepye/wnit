@@ -62,6 +62,8 @@ RADIUS_KM = 30        # a city bigger than BIG_KM2 is cropped to this far from t
 BIG_KM2 = 1500
 DISTRICT_KM2 = 20     # a "city" smaller than this inside a bigger one is a district of it
 PEOPLE_PER_KM2 = 5000 # for a listed city: the area its population suggests (dense, on purpose)
+NEAR_DEG = 0.02       # about 2 km: how far a listed city's point may be from its own boundary
+NOT_CITIES = {'county', 'state', 'province', 'region', 'country', 'state_district'}
 ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'rail'}
 # Map labels that can name a neighborhood. Towns and villages too: London's Camden Town,
 # Hampstead and Greenwich are towns the city grew around (build.py treats them as districts).
@@ -404,7 +406,10 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, po
         if q and q not in asked:
             asked.add(q)
             found += [Place(r, how) for r in nominatim('search', q=q, countrycodes=cc, limit=5, **params)]
-    found = [p for p in found if p.shape is not None and p.shape.intersects(here)]
+    # Areas around the point. The listed city's own boundary may miss it by a little: Wikidata's
+    # point for Daly City is in Broadmoor, an unincorporated pocket inside it.
+    found = [p for p in found if p.shape is not None and (
+        p.shape.intersects(here) or wikidata and p.wikidata == wikidata and p.shape.distance(here) < NEAR_DEG)]
     pick, why = choose(found, name, wikidata, parent)
     # A listed city made of many municipalities (Santiago, 32 of them) may match just the central
     # one: if that's under a tenth of the area its population suggests, use a box of that area.
@@ -415,12 +420,20 @@ def city_at(lat, lon, name=None, wikidata=None, radius_km=RADIUS_KM, zoom=10, po
         pick = None
     if pick is None:   # a city with no boundary in OpenStreetMap (Mumbai): a box around the point
         if not why:
-            size = round(radius_km * 2 / 3) if name else 12 if r10.get('type') in ('city', 'municipality') else 6
+            if expect:   # a listed city: as big as its population suggests
+                size = min(radius_km, max(5, round(math.sqrt(expect) / 2)))
+            else:
+                size = round(radius_km * 2 / 3) if name else 12 if r10.get('type') in ('city', 'municipality') else 6
             why = f'OpenStreetMap has no city limits here: {size} km around the point'
         limits = around(lat, lon, size)
         base = r10
-        info = {'name': name or r10.get('name') or 'Here', 'osm': {'type': r10.get('osm_type'), 'id': r10.get('osm_id')},
-                'wikidata': wikidata or (r10.get('extratags') or {}).get('wikidata'), 'address': r10.get('address') or {}}
+        # The box is this city only if OpenStreetMap's place here is the city itself (Mumbai's point),
+        # not a county around it.
+        its_own = (r10.get('addresstype') or r10.get('type')) not in NOT_CITIES
+        info = {'name': name or r10.get('name') or 'Here',
+                'osm': {'type': r10.get('osm_type'), 'id': r10.get('osm_id')} if its_own else None,
+                'wikidata': wikidata or ((r10.get('extratags') or {}).get('wikidata') if its_own else None),
+                'address': r10.get('address') or {}}
     else:
         limits = pick.shape
         info = {'name': name or plain_name(pick.name), 'osm': pick.osm, 'wikidata': wikidata or pick.wikidata,
@@ -460,6 +473,8 @@ def choose(found, name, wikidata, parent):
             return min(hits, key=lambda p: p.km2), 'the boundary with the city\'s name'
     here = [p for p in found if p.how.startswith('OpenStreetMap')]
     pick = here[0] if here else None
+    if name and pick is not None and pick.kind in NOT_CITIES and not pick.city_like:
+        pick = None   # a listed city isn't its county: better a box (see city_at)
     # A district: step up to the city named in its address (Manhattan -> New York).
     if parent and (pick is None or pick.district_like or pick.km2 < DISTRICT_KM2 or not pick.city_like):
         parents = [p for p in found if same(p.name, parent) and (pick is None or p.km2 > pick.km2)]

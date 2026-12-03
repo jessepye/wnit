@@ -1,0 +1,167 @@
+{
+ "comment": "Cities picked by hand, built ahead of time along with cities.json (the AWS builder reads both; make-city-list.py never touches this file). Required: name, lat, lon (any point in the city), wikidata. Optional: population (for the size rule), radius_km (how far a very big city reaches from that point; default 30).",
+ "cities": [
+  {
+   "name": "Houston",
+   "lat": 29.7628,
+   "lon": -95.3831,
+   "wikidata": "Q16555",
+   "population": 2304580,
+   "radius_km": 40
+  },
+  {
+   "name": "San Francisco",
+   "lat": 37.775,
+   "lon": -122.4194,
+   "wikidata": "Q62",
+   "population": 873965
+  },
+  {
+   "name": "San Jose",
+   "lat": 37.3042,
+   "lon": -121.8728,
+   "wikidata": "Q16553",
+   "population": 1013240
+  },
+  {
+   "name": "Oakland",
+   "lat": 37.8,
+   "lon": -122.25,
+   "wikidata": "Q17042",
+   "population": 440646
+  },
+  {
+   "name": "Berkeley",
+   "lat": 37.8703,
+   "lon": -122.2681,
+   "wikidata": "Q484678",
+   "population": 124321
+  },
+  {
+   "name": "Fremont",
+   "lat": 37.5486,
+   "lon": -121.9883,
+   "wikidata": "Q49220",
+   "population": 230504
+  },
+  {
+   "name": "Hayward",
+   "lat": 37.6689,
+   "lon": -122.0808,
+   "wikidata": "Q491114",
+   "population": 162954
+  },
+  {
+   "name": "Santa Clara",
+   "lat": 37.35,
+   "lon": -121.9667,
+   "wikidata": "Q159260",
+   "population": 127647
+  },
+  {
+   "name": "Sunnyvale",
+   "lat": 37.3689,
+   "lon": -122.0369,
+   "wikidata": "Q208459",
+   "population": 155805
+  },
+  {
+   "name": "Mountain View",
+   "lat": 37.3928,
+   "lon": -122.0419,
+   "wikidata": "Q486860",
+   "population": 82376
+  },
+  {
+   "name": "Palo Alto",
+   "lat": 37.4444,
+   "lon": -122.16,
+   "wikidata": "Q47265",
+   "population": 68572
+  },
+  {
+   "name": "Cupertino",
+   "lat": 37.3175,
+   "lon": -122.0419,
+   "wikidata": "Q189471",
+   "population": 60381
+  },
+  {
+   "name": "Redwood City",
+   "lat": 37.4828,
+   "lon": -122.2361,
+   "wikidata": "Q505549",
+   "population": 84292
+  },
+  {
+   "name": "San Mateo",
+   "lat": 37.5542,
+   "lon": -122.3131,
+   "wikidata": "Q169943",
+   "population": 105661
+  },
+  {
+   "name": "Daly City",
+   "lat": 37.6864,
+   "lon": -122.4683,
+   "wikidata": "Q370925",
+   "population": 104901
+  },
+  {
+   "name": "Alameda",
+   "lat": 37.7639,
+   "lon": -122.2569,
+   "wikidata": "Q490744",
+   "population": 78280
+  },
+  {
+   "name": "Richmond",
+   "lat": 37.9358,
+   "lon": -122.3478,
+   "wikidata": "Q495377",
+   "population": 116448
+  },
+  {
+   "name": "Walnut Creek",
+   "lat": 37.9063,
+   "lon": -122.065,
+   "wikidata": "Q493261",
+   "population": 70127
+  },
+  {
+   "name": "Concord",
+   "lat": 37.9781,
+   "lon": -122.0311,
+   "wikidata": "Q490441",
+   "population": 125410
+  },
+  {
+   "name": "San Rafael",
+   "lat": 37.9733,
+   "lon": -122.5308,
+   "wikidata": "Q631915",
+   "population": 61271
+  },
+  {
+   "name": "Santa Rosa",
+   "lat": 38.4486,
+   "lon": -122.7047,
+   "wikidata": "Q212991",
+   "population": 178127
+  },
+  {
+   "name": "Vallejo",
+   "lat": 38.1041,
+   "lon": -122.2566,
+   "wikidata": "Q208445",
+   "population": 126090
+  },
+  {
+   "name": "Napa",
+   "lat": 38.3,
+   "lon": -122.3,
+   "wikidata": "Q60537",
+   "population": 79246
+  }
+ ]
+}

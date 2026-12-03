@@ -128,7 +128,7 @@ GET /hoods/at ────┘                ├──► S3: hoods/<city>.json,
 How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
 
 - **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
-- **The big cities** come from a schedule (every 30 days): it queues every city on the list with no map, or a map older than `RebuildDays`.
+- **The big cities** come from a schedule (every 30 days): it queues every city on the list (`scripts/hoodmap/cities.json`, plus the hand-picked `cities-extra.json`: the Bay Area and Houston) with no map, or a map older than `RebuildDays`.
 - **Any other city:** `GET /hoods/at?lat=…&lon=…` queues a build the first time anyone asks about that 0.1° cell, then answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
 
 ### Turn it on

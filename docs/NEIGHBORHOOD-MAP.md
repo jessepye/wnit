@@ -83,7 +83,7 @@ On the 160 listed cities, these rules give:
 - 7 with no city limits on OpenStreetMap a 40 km box (Copenhagen, Riyadh, Lagos…);
 - 8 a box sized by their population (Santiago, Lima, Dhaka…).
 
-Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…), which still works, just as many small maps. That's why the biggest cities are on a list: `scripts/hoodmap/cities.json`, 160 cities from 98 countries, made by `make-city-list.py` from Wikidata (cities with at least 600,000 people, most famous first, at most 10 per country). Edit it freely.
+Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…), which still works, just as many small maps. That's why the biggest cities are on a list: `scripts/hoodmap/cities.json`, 160 cities from 98 countries, made by `make-city-list.py` from Wikidata (cities with at least 600,000 people, most famous first, at most 10 per country). Cities picked by hand go in `scripts/hoodmap/cities-extra.json`, which the script never overwrites: today the Bay Area (San Francisco, San Jose, Oakland, Berkeley, Palo Alto and 17 more) and Houston, which reaches 40 km instead of 30 so Kingwood and Clear Lake are in. A listed city's own boundary counts even if its point misses it by a little (Wikidata puts Daly City in Broadmoor, an unincorporated pocket inside it), and a listed city is never mapped as its county.
 
 Inside the city, two more rules keep the map honest:
 
@@ -138,6 +138,7 @@ These came out of the automatic rules, and I left them as they are so you can se
 - **West Lake Hills, Rollingwood and Sunset Valley are holes.** That's correct: they're separate cities surrounded by Austin.
 - **Berlin and Paris:** a few big "areas" are named after the official district ("1st Arrondissement") because nothing better-known sits inside them, and OpenStreetMap labels some very broad areas ("Rive Gauche") as neighborhoods.
 - **Tokyo's top level is grouped labels, not its 23 wards.** The wards are boundaries (admin level 7), not labels, so the build doesn't see them yet. Using a city's own districts as the top level, wherever it has them, would help Tokyo, Seoul and London alike.
+- **Unincorporated areas get their county's map.** Built on demand, a spot that isn't in any city (Broadmoor, near Daly City; much of Harris County around Houston) is mapped as part of its county, cropped to 30 km, minus the cities that already have maps.
 - **Cropped giants:** a big city's map covers 30 km around its center. Farther out (Hachiōji, Penrith), the on-demand builder maps that town separately, or the rest of the city as `<id>-part2`.
 - **The data is a snapshot.** Rerun `add-city.sh` to refresh a city.
 
