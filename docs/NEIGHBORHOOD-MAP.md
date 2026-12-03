@@ -1,9 +1,14 @@
 # The neighborhood map
 
-WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). This repo has **Austin, Houston, Seattle, the Bay Area (22 cities), Berlin and Paris**; with the AWS side deployed ([server/README.md](../server/README.md)), **160 big cities are built ahead of time and any other city the first time someone looks at it** ([Worldwide](#worldwide)). It's **on by default** wherever the map shows a covered city:
+WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). This repo has **Austin, Houston, Seattle, the Bay Area (16 cities), Berlin and Paris**; with the AWS side deployed ([server/README.md](../server/README.md)), **160 big cities are built ahead of time and any other city the first time someone looks at it** ([Worldwide](#worldwide)). It's **on by default** wherever the map shows a covered city:
 
 - On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000> (Austin), `#52.49860,13.40330` (Berlin), `#48.85900,2.36220` (Paris), `#47.66870,-122.38420` (Seattle), `#29.74749,-95.39020` (Houston), `#37.75990,-122.41480` (San Francisco)
 - Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
+
+<p>
+  <img src="screenshots/hoodmap-san-francisco.jpg" width="49%" alt="San Francisco, neighborhoods level: the Mission District outlined">
+  <img src="screenshots/hoodmap-houston.jpg" width="49%" alt="Houston, neighborhoods level: Third Ward, in Zillow's Southeast, outlined">
+</p>
 
 A small switcher in the corner (shown only while the map is near a covered city) picks one of the options below, or turns the layer off. It folds into a "Neighborhoods" pill (folded by default on phones). Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
@@ -85,9 +90,10 @@ On the 160 listed cities, these rules give:
 
 Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…), which still works, just as many small maps. That's why the biggest cities are on a list: `scripts/hoodmap/cities.json`, 160 cities from 98 countries, made by `make-city-list.py` from Wikidata (cities with at least 600,000 people, most famous first, at most 10 per country). Cities picked by hand go in `scripts/hoodmap/cities-extra.json`, which the script never overwrites: today the Bay Area (San Francisco, San Jose, Oakland, Berkeley, Palo Alto and 17 more) and Houston, which reaches 40 km instead of 30 so Kingwood and Clear Lake are in. A listed city's own boundary counts even if its point misses it by a little (Wikidata puts Daly City in Broadmoor, an unincorporated pocket inside it), and a listed city is never mapped as its county.
 
-Inside the city, two more rules keep the map honest:
+Inside the city, three more rules keep the map honest:
 
 - **Land more than 3 km from every label stays off the map** (and outside planning areas), so the farmland, forest and desert inside big city limits or a cropped province don't get made-up neighborhoods.
+- **Too few names, no map.** A city with fewer than 5 neighborhood names on OpenStreetMap (and no official areas) gets none: a few huge shapes would mislead more than they help. Santa Clara, Sunnyvale, Mountain View, Cupertino, Redwood City and Napa are like that today; adding a few neighborhood labels on OpenStreetMap fixes it.
 - **Towns and villages inside a city are districts of it.** London grew around Camden Town, Hampstead and Greenwich, which OpenStreetMap still labels as towns.
 - **Numbered blocks join their neighborhood.** Japan's map labels every chōme ("Eifuku 2-chome", "鳩ヶ谷本町四丁目"), so Tokyo's 5,800 labels become 1,583 neighborhood names. Numbers that *are* the name stay ("Sector 15", "District 1").
 

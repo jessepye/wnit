@@ -225,6 +225,17 @@ test('a map built while the page is open is added; covers() knows what is loaded
   assert.equal(h.covers(47.0, -122.384), false);
 });
 
+test('the city at a point is the one whose map covers it, not just the first box', async () => {
+  // Alameda's box (its island, Bay Farm and the water between) reaches over Lake Merritt in Oakland
+  const h = hoods();
+  await h.list();
+  const [lat, lon] = [37.81, -122.24];
+  const boxes = h.cities.filter((c) => lon >= c.bbox[0][0] && lon <= c.bbox[1][0] && lat >= c.bbox[0][1] && lat <= c.bbox[1][1]);
+  assert.deepEqual(boxes.map((c) => c.id).sort(), ['alameda-us', 'oakland-us']);
+  await h.loadIn(lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01);
+  assert.equal(h.cityAt(lat, lon).id, 'oakland-us');
+});
+
 test('a broken AWS index never hides the maps in this repo', async () => {
   const h = createHoodData({
     remoteBase: 'https://d1.cloudfront.net/hoods/',
