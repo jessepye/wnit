@@ -15,3 +15,15 @@ export function apiBase(doc = globalThis.document, loc = globalThis.location) {
   const meta = doc?.querySelector('meta[name="wnit-api"]')?.getAttribute('content')?.trim();
   return (override || meta || '').replace(/\/+$/, '');
 }
+
+// Neighborhood maps built on AWS (server/: S3 + CloudFront), on top of the few in
+// data/hoods/. After deploying, paste the stack's HoodsUrl output into index.html:
+//   <meta name="wnit-hoods" content="https://d123.cloudfront.net/hoods/">
+// Empty: only the maps in data/hoods/. On localhost, ?hoodsBase=... overrides it.
+export function hoodsBase(doc = globalThis.document, loc = globalThis.location) {
+  const local = /^(localhost|127\.0\.0\.1)$/.test(loc?.hostname || '');
+  const override = local ? new URLSearchParams(loc.search).get('hoodsBase') : null;
+  const meta = doc?.querySelector('meta[name="wnit-hoods"]')?.getAttribute('content')?.trim();
+  const base = override || meta || '';
+  return base && !base.endsWith('/') ? `${base}/` : base;
+}

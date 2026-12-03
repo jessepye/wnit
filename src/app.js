@@ -4,7 +4,7 @@
 // in the browser: OpenFreeMap tiles, OpenStreetMap (Nominatim / Photon), Esri,
 // and static files shipped with the site (Zillow boundaries, IHO sea areas).
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
-import { apiBase } from './config.js';
+import { apiBase, hoodsBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
 import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
@@ -63,7 +63,7 @@ const osm = createOsmSource(nominatim);
 const labels = createLabelSource(); // names printed on the map (same tiles the map draws)
 // WNIT's own neighborhood map (Austin so far): drawn on the map, Best guess's
 // first choice where it has the spot, and its own row in "?".
-const hoodData = createHoodData();
+const hoodData = createHoodData({ remoteBase: hoodsBase() });
 const hoodmap = createHoodMapSource(hoodData);
 const SOURCES = {
   auto: createAutoSource({ osm, zillow, labels, hoodmap }),
@@ -159,7 +159,15 @@ map.on('style.load', () => {
 systemDark.addEventListener('change', applyTheme);
 
 let switcher = null;
-const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => switcher?.sync() });
+// With the AWS side deployed (server/), a city with no map gets one the first time someone looks at it.
+const requestMap = API
+  ? async (lat, lon) => {
+      const res = await fetch(`${API}/hoods/at?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+  : null;
+const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => switcher?.sync(), requestMap });
 switcher = mountSwitcher(hoodLayers, {
   onChange: (mode) => rememberMode(mode, storage),
   storage,
@@ -183,14 +191,13 @@ function placeMarker(lon, lat) {
     marker.setLngLat([lon, lat]);
     return;
   }
-  marker = new maplibregl.Marker({ color: ACCENT, draggable: true }).setLngLat([lon, lat]).addTo(map);
+  // Not draggable: dragging that starts on the pin pans the map like anywhere
+  // else. Tap the map to move the pin.
+  marker = new maplibregl.Marker({ color: ACCENT }).setLngLat([lon, lat]).addTo(map);
   const el = marker.getElement();
-  el.setAttribute('aria-label', 'Your pin. Drag it to look up another spot.');
-  el.title = 'Drag me';
-  marker.on('dragend', () => {
-    const { lat: la, lng } = marker.getLngLat();
-    go({ lat: la, lon: lng }, { move: false });
-  });
+  el.setAttribute('aria-label', 'Your pin. Tap the map to move it.');
+  // A tap on the pin itself isn't a new spot (it would land a little above the tip).
+  el.addEventListener('click', (e) => e.stopPropagation());
 }
 
 map.on('click', (e) => {
@@ -360,7 +367,7 @@ function renderAnswer(s) {
     });
     return;
   }
-  const gps = s.accuracy > 150 ? `Your location is approximate (±${Math.round(s.accuracy)} m). Drag the pin if it's off.` : '';
+  const gps = s.accuracy > 150 ? `Your location is approximate (±${Math.round(s.accuracy)} m). Tap where you are if it's off.` : '';
   const outlineNote =
     !outline || outline.isPrimary
       ? ''
@@ -663,5 +670,7 @@ window.wnit = {
   get boundary() {
     return boundaryData;
   },
+  /** The pin's [lon, lat], or null. */
+  pin: () => (marker ? marker.getLngLat().toArray() : null),
   hoods: hoodLayers,
 };

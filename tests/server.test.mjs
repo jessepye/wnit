@@ -16,7 +16,7 @@ import {
   memoryStore,
   normalizeLanguage,
 } from '../server/src/core.mjs';
-import { apiBase } from '../src/config.js';
+import { apiBase, hoodsBase } from '../src/config.js';
 import { mockBody } from './helpers.mjs';
 
 function upstream(map = (url) => mockBody(url)) {
@@ -238,4 +238,12 @@ test('app config: meta tag, trailing slash trimmed, ?api= override only on local
   assert.equal(apiBase(doc(''), new URL('https://wnit.app/')), '');
   assert.equal(apiBase(doc(null), new URL('https://wnit.app/?api=https://evil.example')), '', 'no override on the real site');
   assert.equal(apiBase(doc(''), new URL('http://localhost:8000/?api=http://localhost:8787/')), 'http://localhost:8787');
+});
+
+test('the AWS maps address: from the page, or ?hoodsBase= on localhost only', () => {
+  const doc = (content) => ({ querySelector: (sel) => (sel.includes('wnit-hoods') && content !== null ? { getAttribute: () => content } : null) });
+  assert.equal(hoodsBase(doc('https://d1.cloudfront.net/hoods'), new URL('https://wnit.app/')), 'https://d1.cloudfront.net/hoods/');
+  assert.equal(hoodsBase(doc(''), new URL('https://wnit.app/')), '');
+  assert.equal(hoodsBase(doc(''), new URL('https://wnit.app/?hoodsBase=https://evil.example/')), '');
+  assert.equal(hoodsBase(doc(''), new URL('http://localhost:8000/?hoodsBase=/tests/x/')), '/tests/x/');
 });

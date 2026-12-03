@@ -175,3 +175,66 @@ test('the card names the shape you can see at this zoom', async () => {
   assert.deepEqual(answerFor(far).broader, []);
   assert.equal(atLevel(report, null), report, 'map off: unchanged (finest first)');
 });
+
+// ------------------------------------------------- maps built on AWS (server/)
+
+test('maps built on AWS join the ones in this repo; for the same city the newer one wins', async () => {
+  const remote = {
+    cities: [
+      { id: 'tokyo-jp', name: 'Tokyo', file: 'tokyo-jp.json', bbox: [[139.4, 35.5], [139.95, 35.9]], built: '2026-12-01' },
+      { ...INDEX.cities.find((c) => c.id === 'paris-fr'), file: 'paris-fr.json', built: '2099-01-01' },
+    ],
+  };
+  const urls = [];
+  const h = createHoodData({
+    remoteBase: 'https://d1.cloudfront.net/hoods/',
+    fetchImpl: async (url) => {
+      urls.push(url);
+      const json = url.startsWith('https://d1.') ? (url.endsWith('index.json') ? remote : file('paris-fr.json')) : file(url.split('/').pop());
+      return { ok: true, json: async () => json };
+    },
+  });
+  const list = await h.list();
+  assert.ok(list.some((c) => c.id === 'tokyo-jp'));
+  assert.ok(list.some((c) => c.id === 'austin-us'));
+  assert.equal(list.filter((c) => c.id === 'paris-fr').length, 1);
+  assert.equal(list.find((c) => c.id === 'paris-fr').url, 'https://d1.cloudfront.net/hoods/paris-fr.json', 'the newer copy');
+  assert.equal(list.find((c) => c.id === 'austin-us').url.endsWith('data/hoods/austin-us.json'), true);
+  await h.lookup(48.8566, 2.3522);
+  assert.ok(urls.includes('https://d1.cloudfront.net/hoods/paris-fr.json'));
+  await h.list();
+  await h.loadIn(2.2, 48.8, 2.5, 48.9);
+  assert.equal(urls.filter((u) => u.endsWith('index.json')).length, 2, 'each index is read once');
+});
+
+test('a map built while the page is open is added; covers() knows what is loaded', async () => {
+  const h = createHoodData({
+    remoteBase: 'https://d1.cloudfront.net/hoods/',
+    fetchImpl: async (url) => ({
+      ok: true,
+      json: async () => (url.startsWith('https://d1.') ? (url.endsWith('index.json') ? { cities: [] } : file('seattle-us.json')) : file(url.split('/').pop())),
+    }),
+  });
+  await h.list();
+  const seattle = INDEX.cities.find((c) => c.id === 'seattle-us');
+  h.add({ ...seattle, id: 'seattle-us', built: '2099-01-01' });
+  assert.equal(h.cityAt(47.668, -122.384).url, 'https://d1.cloudfront.net/hoods/seattle-us.json');
+  assert.equal(h.covers(47.668, -122.384), false, 'not loaded yet');
+  await h.lookup(47.668, -122.384);
+  assert.equal(h.covers(47.668, -122.384), true, 'Ballard');
+  assert.equal(h.covers(47.0, -122.384), false);
+});
+
+test('a broken AWS index never hides the maps in this repo', async () => {
+  const h = createHoodData({
+    remoteBase: 'https://d1.cloudfront.net/hoods/',
+    fetchImpl: async (url) => (url.startsWith('https://d1.') ? { ok: false, status: 403 } : { ok: true, json: async () => file(url.split('/').pop()) }),
+  });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal((await h.list()).length, INDEX.cities.length);
+  } finally {
+    console.warn = warn;
+  }
+});

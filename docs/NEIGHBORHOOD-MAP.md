@@ -1,6 +1,6 @@
 # The neighborhood map
 
-WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). So far it covers **Austin, Seattle, Berlin and Paris**, and it's **on by default** wherever the map shows one of them:
+WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). This repo has **Austin, Seattle, Berlin and Paris**; with the AWS side deployed ([server/README.md](../server/README.md)), **160 big cities are built ahead of time and any other city the first time someone looks at it** ([Worldwide](#worldwide)). It's **on by default** wherever the map shows a covered city:
 
 - On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000> (Austin), `#52.49860,13.40330` (Berlin), `#48.85900,2.36220` (Paris), `#47.66870,-122.38420` (Seattle)
 - Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
@@ -62,9 +62,38 @@ The same build runs on every city. What makes a good top level differs, so it pi
 
 Official district lines from the map tiles (admin levels 9–10: Berlin's Ortsteile, Paris's arrondissements and quartiers) also count as "big" cuts, so top-level edges follow them exactly.
 
+## What counts as a city
+
+A map covers one city, so the first question for any point is *which area is the city*. OpenStreetMap's answer at "city" zoom is right for Austin, Berlin and Paris, but not everywhere. `city_at()` in `scripts/hoodmap/fetch.py` decides, in this order:
+
+| Rule | Example |
+|---|---|
+| Start with OpenStreetMap's city at the point (Nominatim, zoom 10) | Austin, Paris, Los Angeles, São Paulo |
+| A district steps up to the city named in its address | Manhattan → **New York**, Myeong-dong → **Seoul** |
+| A "city" inside a bigger city steps up to it | City of Westminster → **Greater London** |
+| From the big-city list, the boundary tagged with the city's Wikidata item (or its name) wins | Shinjuku → **Tokyo** (a prefecture), Beyoğlu → **Istanbul**, → **Chongqing** (all whole provinces) |
+| Bigger than 1,500 km²: keep only the part within 30 km of the point | Tokyo, Istanbul, Chongqing, Sydney, Cairo, São Paulo |
+| No boundary at all: a box around the point | Mumbai (OpenStreetMap has no city limits there) |
+| A listed city whose boundary is far too small for its population: a box sized by the population | Santiago (its 23 km² center, for 6 million people, is one of 32 municipalities) |
+| Leave out what other cities' maps already cover | maps never overlap |
+
+On the 160 listed cities, these rules give:
+- 142 cities their own boundary (126 by Wikidata id, 16 by name);
+- 3 OpenStreetMap's city at the point;
+- 7 with no city limits on OpenStreetMap a 40 km box (Copenhagen, Riyadh, Lagos…);
+- 8 a box sized by their population (Santiago, Lima, Dhaka…).
+
+Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…), which still works, just as many small maps. That's why the biggest cities are on a list: `scripts/hoodmap/cities.json`, 160 cities from 98 countries, made by `make-city-list.py` from Wikidata (cities with at least 600,000 people, most famous first, at most 10 per country). Cities picked by hand go in `scripts/hoodmap/cities-extra.json`, which the script never overwrites: today the Bay Area (San Francisco, San Jose, Oakland, Berkeley, Palo Alto and 17 more) and Houston, which reaches 40 km instead of 30 so Kingwood and Clear Lake are in. A listed city's own boundary counts even if its point misses it by a little (Wikidata puts Daly City in Broadmoor, an unincorporated pocket inside it), and a listed city is never mapped as its county.
+
+Inside the city, two more rules keep the map honest:
+
+- **Land more than 3 km from every label stays off the map** (and outside planning areas), so the farmland, forest and desert inside big city limits or a cropped province don't get made-up neighborhoods.
+- **Towns and villages inside a city are districts of it.** London grew around Camden Town, Hampstead and Greenwich, which OpenStreetMap still labels as towns.
+- **Numbered blocks join their neighborhood.** Japan's map labels every chōme ("Eifuku 2-chome", "鳩ヶ谷本町四丁目"), so Tokyo's 5,800 labels become 1,583 neighborhood names. Numbers that *are* the name stay ("Sector 15", "District 1").
+
 ## How the shapes are made
 
-Two scripts do it: `scripts/hoodmap/fetch.mjs` downloads one city's inputs, and `scripts/hoodmap/build.py` (Python + [Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/<city>.json` and updates `data/hoods/index.json`, the list of cities the site knows. Austin takes about 7 seconds, Berlin about 11.
+Two Python scripts do it: `scripts/hoodmap/fetch.py` works out the city's area and downloads its inputs, and `scripts/hoodmap/build.py` ([Shapely](https://shapely.readthedocs.io/)) turns them into `data/hoods/<city>.json` and updates `data/hoods/index.json`, the list of cities the site knows. Once downloaded, Austin takes about 7 seconds, Berlin 11 and Tokyo 50 (the download: 25 seconds for Paris, 45 for Tokyo).
 
 **Inputs** (Austin's numbers)
 - **City limits** (one Nominatim lookup).
@@ -108,32 +137,59 @@ These came out of the automatic rules, and I left them as they are so you can se
 - **South River City, Travis Heights and SoCo overlap in real life.** All three are famous, so the map splits one area three ways, and Travis Heights comes out pinched in the middle.
 - **West Lake Hills, Rollingwood and Sunset Valley are holes.** That's correct: they're separate cities surrounded by Austin.
 - **Berlin and Paris:** a few big "areas" are named after the official district ("1st Arrondissement") because nothing better-known sits inside them, and OpenStreetMap labels some very broad areas ("Rive Gauche") as neighborhoods.
+- **Tokyo's top level is grouped labels, not its 23 wards.** The wards are boundaries (admin level 7), not labels, so the build doesn't see them yet. Using a city's own districts as the top level, wherever it has them, would help Tokyo, Seoul and London alike.
+- **Unincorporated areas get their county's map.** Built on demand, a spot that isn't in any city (Broadmoor, near Daly City; much of Harris County around Houston) is mapped as part of its county, cropped to 30 km, minus the cities that already have maps.
+- **Cropped giants:** a big city's map covers 30 km around its center. Farther out (Hachiōji, Penrith), the on-demand builder maps that town separately, or the rest of the city as `<id>-part2`.
 - **The data is a snapshot.** Rerun `add-city.sh` to refresh a city.
 
 Each of these is a one-line instruction away ("call Upper Boggy Creek Cherrywood", "let Tarrytown own everything south to Lake Austin Blvd"). The clean way to apply them is a small overrides file the build reads, so the rules stay automatic and your corrections stay visible.
 
-## Add or rebuild a city
+## Add or rebuild a city (on your computer)
 
 ```sh
 pip install -r scripts/hoodmap/requirements.txt           # once: shapely + numpy
 scripts/hoodmap/add-city.sh 52.5200,13.4050              # any point inside the city (this is Berlin)
-npm test                                                  # tests/hoodmap.test.mjs checks every city file
+scripts/hoodmap/add-city.sh 35.6897,139.6922 --name Tokyo --wikidata Q1490   # a big city, like the list does
+npm test && npm run test:py                               # checks every city file, and the pipeline
 ```
 
-`add-city.sh` downloads the inputs (100–900 map tiles, one Nominatim lookup, one Wikidata query; reruns resume) and builds `data/hoods/<city>.json`. If Nominatim picks the wrong boundary at that point (a county, or a single district), pass a zoom: `add-city.sh <lat,lon> 8`.
+`add-city.sh` downloads the inputs (only the map tiles over the city: 66 for Paris, 377 for Tokyo, 1,030 for London; four Nominatim lookups; a few Wikidata queries; reruns resume) and builds `data/hoods/<city>.json`. Other options go to `fetch.py` (`python3 scripts/hoodmap/fetch.py -h`), e.g. `--zoom 8` if OpenStreetMap's boundary at that point is the wrong one. Files in `data/hoods/` ship with the site, so keep that to a few cities; the rest belong on AWS.
 
-## Going worldwide
+## Worldwide
 
-The build now works on any city with a point inside it, and the site loads whichever cities are on screen. What's left is **how to cover the whole world**, which comes down to where the shapes get built and stored:
+This repo can't hold maps of every city (they're 0.3–6 MB each), so the rest are built and stored on AWS (all of it is in `server/template.yaml`; deploy guide in [server/README.md](../server/README.md)). Here are Tokyo and London, built by the same code:
 
-1. **A list of cities, built ahead of time** (what happens today, scaled up). A scheduled GitHub Action rebuilds, say, the 300 biggest cities every month, and GitHub Pages serves the files: roughly 300 MB, under Pages' 1 GB limit. It's free, but only those cities get maps, and rebuilding them all means about 150,000 tile downloads a month from OpenFreeMap.
-2. **On demand, for anywhere** (this is where the AWS account pays off). The first visitor to a city with no map triggers a build in AWS Lambda. That takes about a minute and is then cached in S3 behind CloudFront for everyone after. Until it's ready, the site shows what it does today (labels and OpenStreetMap). It costs pennies, only builds cities people actually visit, and is polite to the free services for the same reason.
-3. **Both (recommended):** pre-build the biggest cities so most visitors never wait, and build the rest on demand.
+<p>
+  <img src="screenshots/hoodmap-tokyo.jpg" width="49%" alt="Tokyo around Shibuya, neighborhoods level: 1,426 shapes in all">
+  <img src="screenshots/hoodmap-london.jpg" width="49%" alt="London around Camden Town, neighborhoods level: 716 shapes">
+</p>
 
-Other things that matter at world scale:
+| City | Download | Build | Shapes (areas / neighborhoods / labels) | File |
+|---|---|---|---|---|
+| Paris | 25 s | 3 s | 20 / 62 / 82 | 0.3 MB |
+| Tokyo (30 km around the center) | 45 s | 50 s | 93 / 216 / 1,426 | 3.3 MB |
+| London | about 4 min (Wikidata is the slow part) | 25 s | 493 / 716 / 855 | 5.7 MB |
 
-- **What a "city" is varies.** Nominatim's city-level boundary is right for Austin, Berlin and Paris. For Tokyo it's a single ward, for London a borough, and for some places a whole county. The fix is a short per-country rule for which boundary level counts as a city, plus the zoom option for odd cases.
-- **Label coverage varies by country.** OpenStreetMap is rich in Europe and North America and thinner elsewhere. Where a city has few labels, the map has few shapes (and the site falls back to what it does today).
+```
+big-city list (cities.json) ──schedule──┐
+                                         ▼
+visitor zooms in on a city   GET /hoods/at ──► SQS queue ──► builder Lambda (Python: fetch.py + build.py)
+with no map ──► API Lambda ──┘   one job per                     │  ~1–2 minutes, about 1 cent
+      ▲            │             0.1° cell                        ▼
+      │            └── DynamoDB: that cell's status ◄────── S3: hoods/<city>.json + hoods/index.json
+      │                (queued, building, ready…)                 │
+      └──────────── CloudFront (cached, compressed) ◄──────────────┘
+```
+
+1. **Ahead of time:** every 30 days a schedule sends the builder `{"seed": true}`. It queues each city on the big-city list that has no map yet, or one older than 90 days. The first run takes a few hours (two builds at a time).
+2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API queues one build for that 0.1° cell (about 11 km), and the switcher says *"Making a neighborhood map for this area"*. The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
+3. **The site** reads two lists of cities: `data/hoods/index.json` here, and `hoods/index.json` on CloudFront (`<meta name="wnit-hoods">` in `index.html`). Where both have a city, the newer map wins.
+
+Guard rails: at most 40 on-demand builds a day (`DailyBuilds`), two at a time, Nominatim at one request per second for the whole app (the same slot counter as the lookup cache), and maps never overlap. Each build downloads that city's map tiles once (40–400 MB for a big city), which is polite at this scale. If WNIT ever builds thousands of cities, it should switch to OpenStreetMap's full data instead (below).
+
+Things that still matter at world scale:
+
+- **Label coverage varies by country.** OpenStreetMap is rich in Europe, North America and Japan and thinner elsewhere. Where a city has few labels, the map has few shapes, and where it has none the builder says so ("nothing to map here") and the site falls back to what it does today.
 - **Packaging:** one JSON file per city is fine for hundreds of cities. Beyond that, vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
 - **Better inputs:** OpenStreetMap's full data (from Geofabrik extracts) has each label's own Wikidata link and any neighborhood outlines mappers drew. That beats matching by name, and it suits a batch build better than tiles.
 - **Licensing:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's boundaries are CC BY-SA. Mixing two share-alike licenses in one file is murky. Before going big in the US, use cities' own planning-area files from their open data portals (check each license) instead of Zillow's copy.

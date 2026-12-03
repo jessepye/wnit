@@ -214,7 +214,8 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |
-| `server/` | The AWS lookup cache (code + template + deploy guide) |
+| `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`) and `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`) |
+| `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
 | `docs/` | This walkthrough, research, roadmap, hosting options |
 
@@ -238,13 +239,13 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 - **git** records the project's history as a series of **commits** (snapshots with a message). **GitHub** hosts that history online.
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
 - **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `www.jessepye.com/wnit/` (your GitHub Pages custom domain).
-- The AWS cache is deployed separately from your own computer with `sam deploy` (see `server/README.md`).
+- The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) is deployed separately from your own computer with `sam build && sam deploy` (see `server/README.md`).
 
 ---
 
 ## Try it yourself
 
-1. **Watch the network.** Open the site, open your browser's developer tools (`F12`, or `Cmd+Option+I` on a Mac), and choose the **Network** tab. Drag the pin and watch the requests: tiles (`.pbf`), `nominatim…/reverse`, Zillow cells (`data/zillow/cells/…`).
+1. **Watch the network.** Open the site, open your browser's developer tools (`F12`, or `Cmd+Option+I` on a Mac), and choose the **Network** tab. Tap somewhere new and watch the requests: tiles (`.pbf`), `nominatim…/reverse`, Zillow cells (`data/zillow/cells/…`).
 2. **Poke the data.** In the **Console** tab, type `wnit.answer` or `wnit.report` to see what the app decided, as data.
 3. **Switch sources from the link:** add `?source=zillow`, `?source=labels` or `?source=esri` before the `#`.
 4. **Run it locally:** with Node.js installed, run `npm start`, then open `http://localhost:8000`.

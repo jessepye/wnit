@@ -12,6 +12,8 @@
 
 **v0.4, WNIT's own neighborhood map and familiar map colors:** Austin first, then Seattle, Berlin and Paris to prove the build works anywhere (any city: `scripts/hoodmap/add-city.sh <lat,lon>`). On by default wherever the map shows a covered city, with a switcher to pick the level or turn it off. Three nested levels (about 94 areas, 125 neighborhoods and 245 label shapes), with edges along streets and creeks, drawn faintly under the normal map. It's also a data source in the "?" panel. Built from OSM labels and streets, the City's planning areas and Wikipedia; see [NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md). This is the first piece of Phase 4. The basemap is also recolored with day and night palettes modeled on Google Maps (white streets, blue water, green parks, yellow highways by day; blue-gray land and light labels at night).
 
+**v0.5, neighborhood maps for any city:** the builder is all Python now and decides what counts as a city (Manhattan → New York, Westminster → Greater London, Tokyo as a whole), and it runs on AWS: 160 famous big cities are built ahead of time, and any other city gets its map the first time someone zooms in on it ("Making a neighborhood map for this area"). Maps live in S3 behind CloudFront; `server/README.md` has the deploy steps. Also: the pin can't be dragged by accident anymore (dragging always moves the map).
+
 ## Phase 1: put it online (an evening, about $10–15)
 
 1. Merge this branch into `main`.

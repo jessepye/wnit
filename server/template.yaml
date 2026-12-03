@@ -1,8 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  WNIT lookup cache: a polite caching proxy for OpenStreetMap's Nominatim and
-  Photon (Lambda function URL + DynamoDB). Deploy with `sam deploy --guided`.
+  WNIT backend: a polite caching proxy for OpenStreetMap's Nominatim and Photon
+  (Lambda function URL + DynamoDB), and neighborhood maps for any city, built on
+  demand and published through CloudFront (S3 + SQS + a Python Lambda).
+  Deploy with `sam build && sam deploy --guided` (server/README.md).
 
 Parameters:
   AllowedOrigins:
@@ -35,10 +37,36 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional. Creates a $5/month AWS Budget for the whole account that emails this address at 80%.
+  SiteUrl:
+    Type: String
+    Default: ''
+    Description: >-
+      Optional. Your published site, e.g. https://www.jessepye.com/wnit/ . The map
+      builder reads Zillow's US neighborhood boundaries from it (data/zillow/), which
+      US cities' maps use for their top level.
+  DailyBuilds:
+    Type: Number
+    Default: 40
+    MinValue: 0
+    Description: >-
+      At most this many neighborhood maps built on demand per day (visitors looking
+      at a city that has none yet). A cap on cost: a city costs about 1 cent.
+  RebuildDays:
+    Type: Number
+    Default: 90
+    MinValue: 7
+    Description: Rebuild a big-city map (scripts/hoodmap/cities.json) once it is this many days old.
+  SeedSchedule:
+    Type: String
+    Default: rate(30 days)
+    Description: >-
+      How often to check the big-city list for maps to build or rebuild (an
+      EventBridge schedule expression).
 
 Conditions:
   HasMaxConcurrency: !Not [!Equals [!Ref MaxConcurrency, 0]]
   HasBudget: !Not [!Equals [!Ref BudgetEmail, '']]
+  HasSiteUrl: !Not [!Equals [!Ref SiteUrl, '']]
 
 Resources:
   CacheTable:
@@ -71,6 +99,8 @@ Resources:
           TABLE_NAME: !Ref CacheTable
           CONTACT_EMAIL: !Ref ContactEmail
           CACHE_DAYS: !Ref CacheDays
+          BUILD_QUEUE_URL: !Ref BuildQueue
+          DAILY_BUILDS: !Ref DailyBuilds
       Policies:
         - Statement:
             - Effect: Allow
@@ -79,6 +109,8 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
               Resource: !GetAtt CacheTable.Arn
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt BuildQueue.QueueName
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
@@ -95,6 +127,139 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 14
+
+  # ------------------------------------------------------------ neighborhood maps
+  # The maps live in an S3 bucket (hoods/index.json + hoods/<city>.json) that only
+  # CloudFront can read; the site downloads them from CloudFront.
+
+  HoodsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  HoodsOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-hoods
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  HoodsCdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: WNIT neighborhood maps
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100   # North America + Europe edges: the cheapest
+        Origins:
+          - Id: hoods
+            DomainName: !GetAtt HoodsBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt HoodsOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: hoods
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true   # city files are JSON: about 4x smaller gzipped
+          # AWS-managed policies: cache by the files' own Cache-Control (index 60 s,
+          # cities 1 h), and let any website read them (CORS).
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c  # Managed-SimpleCORS
+
+  HoodsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref HoodsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OnlyCloudFrontReads
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${HoodsBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${HoodsCdn}
+
+  # One message per map to build. A job that fails twice moves to the dead-letter
+  # queue (look at it in the SQS console).
+  BuildQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 5400          # 6 x the builder's 15-minute timeout, as AWS recommends
+      MessageRetentionPeriod: 345600   # 4 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BuildDeadLetters.Arn
+        maxReceiveCount: 2
+
+  BuildDeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600  # 14 days
+
+  BuilderFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile   # scripts/hoodmap/Makefile: Linux wheels for shapely + numpy, no Docker
+    Properties:
+      Description: WNIT neighborhood map builder (one city per run)
+      CodeUri: ../scripts/hoodmap/
+      Handler: aws_builder.handler
+      Runtime: python3.13
+      Architectures: [arm64]
+      MemorySize: 3008   # Tokyo peaks at ~1.1 GB; more memory also means a faster CPU
+      Timeout: 900
+      EphemeralStorage:
+        Size: 1024
+      Environment:
+        Variables:
+          BUCKET: !Ref HoodsBucket
+          TABLE_NAME: !Ref CacheTable
+          QUEUE_URL: !Ref BuildQueue
+          REBUILD_DAYS: !Ref RebuildDays
+          WNIT_CONTACT: !Ref ContactEmail
+          SITE_URL: !If [HasSiteUrl, !Ref SiteUrl, !Ref AWS::NoValue]
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref HoodsBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CacheTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt BuildQueue.QueueName
+      Events:
+        Jobs:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BuildQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 2   # at most two builds at once: polite to OpenStreetMap's servers
+        Seed:
+          Type: Schedule
+          Properties:
+            Schedule: !Ref SeedSchedule
+            Input: '{"seed": true}'
+            Description: Queue big cities (cities.json) that have no map yet, or an old one
+
+  BuilderFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${BuilderFunction}
       RetentionInDays: 14
 
   MonthlyBudget:
@@ -122,6 +287,17 @@ Outputs:
   ApiUrl:
     Description: Put this in index.html's <meta name="wnit-api"> tag.
     Value: !GetAtt ApiFunctionUrl.FunctionUrl
+  HoodsUrl:
+    Description: Put this in index.html's <meta name="wnit-hoods"> tag.
+    Value: !Sub https://${HoodsCdn.DomainName}/hoods/
+  BuilderFunctionName:
+    Description: >-
+      The map builder. Start the big cities now instead of waiting for the schedule:
+      aws lambda invoke --function-name <this> --payload '{"seed": true}' --cli-binary-format raw-in-base64-out out.json
+    Value: !Ref BuilderFunction
+  BuildDeadLetterQueue:
+    Description: Map builds that failed twice end up here.
+    Value: !Ref BuildDeadLetters
   CacheTableName:
-    Description: DynamoDB table holding cached answers (browse it in the AWS console).
+    Description: DynamoDB table holding cached answers and map build status (browse it in the AWS console).
     Value: !Ref CacheTable

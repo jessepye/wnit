@@ -27,17 +27,20 @@ How a shape gets its edges (docs/NEIGHBORHOOD-MAP.md has the long version):
   4. Give pieces cut off from their label to the neighbor they touch most.
 
 Usage:  python3 scripts/hoodmap/build.py <input dir> data/hoods/<city id>.json
-        (fill the input dir first: node scripts/hoodmap/fetch.mjs <input dir> <lat>,<lon>)
+        (fill the input dir first: python3 scripts/hoodmap/fetch.py <input dir> <lat>,<lon>)
         Also rewrites data/hoods/index.json, the list of cities the site knows.
 Needs:  pip install shapely numpy     (shapely 2.1+)
 """
 import collections
 import json
 import math
+import os
 import re
 import sys
 import time
 import unicodedata
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -45,9 +48,11 @@ import shapely
 from shapely.geometry import MultiPoint, Point, Polygon, mapping, shape
 from shapely.ops import polygonize, polylabel, unary_union
 
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+T0 = time.time()
 
-# Filled in by configure() from <input dir>/city.json (written by fetch.mjs)
+# Filled in by configure() from <input dir>/city.json (written by fetch.py)
 # plus optional per-city overrides in scripts/hoodmap/cities/<id>.json.
 CITY = {}
 
@@ -58,21 +63,39 @@ def configure(indir):
     CITY.clear()
     CITY.update({
         'id': city['id'], 'name': city['name'], 'region': city.get('region'), 'country': city.get('country'),
-        'countryCode': city.get('countryCode', ''), 'osm': city.get('osm'),
+        'countryCode': city.get('countryCode', ''), 'osm': city.get('osm'), 'wikidata': city.get('wikidata'),
+        'why': city.get('why'),
         'bbox': [[box['w'], box['s']], [box['e'], box['n']]],
         'lon0': (box['w'] + box['e']) / 2, 'lat0': (box['s'] + box['n']) / 2,
         'official_spelling': {},
     })
-    overrides = ROOT / 'scripts/hoodmap/cities' / f"{city['id']}.json"
+    overrides = HERE / 'cities' / f"{city['id']}.json"
     if overrides.exists():
         CITY.update({k: v for k, v in read(overrides).items() if k != 'comment'})
 
 
+def zillow(rel):
+    """A file of data/zillow/: from this checkout, or (the AWS builder) from the published site
+    ($SITE_URL, e.g. https://www.jessepye.com/wnit/). None if there's neither."""
+    if (ROOT / 'data/zillow' / rel).exists():
+        return read(ROOT / 'data/zillow' / rel)
+    site = os.environ.get('SITE_URL')
+    if not site:
+        return None
+    try:
+        with urllib.request.urlopen(f"{site.rstrip('/')}/data/zillow/{rel}", timeout=60) as res:
+            return json.loads(res.read())
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
+
+
 def official_areas(P):
     """Zillow's neighborhood boundaries for this city (US only; for Austin they are the City's planning areas)."""
-    if CITY['countryCode'] != 'us':
+    index = zillow('index.json') if CITY['countryCode'] == 'us' else None
+    if not index:
         return []
-    index = read(ROOT / 'data/zillow/index.json')
     (w, s), (e, n) = CITY['bbox']
     out, seen = [], set()
     for lat in range(math.floor(s), math.floor(n) + 1):
@@ -80,13 +103,18 @@ def official_areas(P):
             key = f'{lat}_{lon}'
             if key not in index['cells']:
                 continue
-            for f in read(ROOT / f'data/zillow/cells/{key}.json')['features']:
+            for f in zillow(f'cells/{key}.json')['features']:
                 name = f['properties']['name']
                 if (f['properties'].get('city') or '').lower() == CITY['name'].lower() and name not in seen:
                     seen.add(name)   # a neighborhood on a cell edge is in both cells
                     out.append((name, P.fwd(shape(f['geometry'])).buffer(0)))
     return out
 
+
+# A town or village inside a city is one of its districts (London's Camden Town, Hampstead,
+# Greenwich); the city's own label isn't.
+TOWN_CLASS = {'town': 'suburb', 'village': 'suburb'}
+LABEL_CLASSES = {'neighbourhood', 'suburb', 'quarter', *TOWN_CLASS}
 
 # Tuning knobs.
 TAU = 0.6            # a big/medium block goes whole to a label that already has this share of it
@@ -98,6 +126,7 @@ SNAP = 300           # labels up to this far outside the city (m) still count
 SLIVER = 0.5e6       # uncovered pockets smaller than this join the planning area around them
 HOLE = 0.3e6         # fill holes (ponds, slivers) smaller than this
 SIMPLIFY = 5         # m; shared edges are simplified once, so neighbors still fit
+REACH = 3000         # m; land farther than this from every label (and outside planning areas) stays off the map
 
 # Wikidata classes that make an article count as "a place people know"...
 PLACE_CLASSES = re.compile(r'\b(neighbou?rhood|census-designated place|unincorporated community|planned community|'
@@ -117,6 +146,13 @@ BUILDINGS = re.compile(r'\b(building|palace|café|cafe|restaurant|museum|hotel|s
 # Labels that name an official district rather than a neighborhood ("11th Arrondissement").
 ADMIN_NAME = re.compile(r'\b(arrondissement|district|ward|bezirk|borough|municipio|delegaci[oó]n|sector|okrug|rayon)\b'
                         r'|\d', re.I)
+# Numbered blocks are parts of the neighborhood named before the number: Japan labels
+# every chōme ("Eifuku 2-chome", "鳩ヶ谷本町四丁目"), some cities every block ("Sekiguchi 2")...
+NUMBERED = re.compile(r'^(?P<base>.*?\D)\s*[-‐]?\s*(?:\d+|[〇一二三四五六七八九十]+)\s*[-‐]?\s*(?:ch[oō]me|丁目)?$', re.I)
+# ...but not where the number is the name ("Sector 15" in Noida, "Mikrorayon 5", "District 1").
+NUMBERED_NAMES = re.compile(r'^(sector|block|phase|zone|district|ward|section|area|stage|pocket|unit|extension|ext|'
+                            r'estate|colonia|barrio|mikrorayon|microdistrict|микрорайон|квартал|kvartal|quận|quan|'
+                            r'arrondissement|bezirk|kreis|gu|dong|ku)$', re.I)
 
 
 def is_place(classes):
@@ -153,6 +189,18 @@ def same_name(a, b):
 
 def clean(name):
     return SUFFIX.sub('', name).strip()
+
+
+def block_base(name):
+    """'Eifuku 2-chome' -> 'Eifuku', '鳩ヶ谷本町四丁目' -> '鳩ヶ谷本町', '49' -> '' (a bare number is no name),
+    'Sector 15' and 'Kreuzberg' unchanged."""
+    if re.fullmatch(r'[\d\s\-‐]+', name):
+        return ''
+    m = NUMBERED.match(name)
+    if not m:
+        return name
+    base = m.group('base').strip(' -‐')
+    return name if len(base) < 2 or NUMBERED_NAMES.match(base) else base
 
 
 # ------------------------------------------------------------------ projection
@@ -192,7 +240,6 @@ def load(indir):
     # ~40 m stay land (their center lines are in the linework instead).
     water = water.buffer(-20).buffer(20)
     land = limits.difference(water)
-    shapely.prepare(land)
     lines = collections.defaultdict(list)
     for f in read(f'{indir}/lines.json')['features']:
         lines[f['properties']['cls']].append(P.fwd(shape(f['geometry'])))
@@ -203,10 +250,30 @@ def load(indir):
     if Path(f'{indir}/boundaries.json').exists():   # official district lines (Berlin's Ortsteile...)
         for f in read(f'{indir}/boundaries.json')['features']:
             lines['admin'].append(P.fwd(shape(f['geometry'])))
-    labels = [(f['properties']['name'], f['properties']['cls'], P.pt(*f['geometry']['coordinates']))
-              for f in read(f'{indir}/labels.json')['features']]
+    labels = [(f['properties']['name'], TOWN_CLASS.get(f['properties']['cls'], f['properties']['cls']),
+               P.pt(*f['geometry']['coordinates']))
+              for f in read(f'{indir}/labels.json')['features']
+              if f['properties']['cls'] in LABEL_CLASSES
+              and not (f['properties']['cls'] in TOWN_CLASS and same_name(f['properties']['name'], CITY['name']))]
     wikidata = read(f'{indir}/wikidata.json')
-    return P, land, lines, labels, wikidata, official_areas(P)
+    official = official_areas(P)
+    land = within_reach(land, [pt for _, _, pt in labels] +
+                        [P.pt(w['lon'], w['lat']) for w in wikidata if SEED_CLASSES.search(' '.join(w['classes']))],
+                        [g for _, g in official])
+    shapely.prepare(land)
+    return P, land, lines, labels, wikidata, official
+
+
+def within_reach(land, points, areas):
+    """The land within REACH of a label or inside a planning area: farmland, forest and
+    desert inside big city limits (or a cropped province) get no made-up neighborhoods."""
+    if not points and not areas:
+        return land
+    circles = list(shapely.buffer(shapely.points([[p.x, p.y] for p in points]), REACH, quad_segs=4)) if points else []
+    reach = unary_union(circles + list(areas))
+    # Close gaps between labels' circles (a park ringed by neighborhoods stays on the map).
+    reach = reach.buffer(REACH / 2).buffer(-REACH / 2)
+    return land.intersection(reach)
 
 
 # ------------------------------------------------------------------ seeds (labels)
@@ -245,9 +312,7 @@ def make_seeds(labels, wikidata, land, P):
 
     seeds = []
     dropped = []
-    for name, cls, pt in labels:
-        if land.distance(pt) > SNAP:
-            continue
+    for name, cls, pt in numbered_blocks_joined(labels, land):
         if a_building(name, pt):
             dropped.append(name)
             continue
@@ -276,6 +341,42 @@ def make_seeds(labels, wikidata, land, P):
         f'{sum(1 for s in seeds if s.notable)} have an article'
         + (f'; dropped {len(dropped)} that are buildings ({", ".join(dropped[:4])}…)' if dropped else ''))
     return seeds
+
+
+def numbered_blocks_joined(labels, land):
+    """Labels near the city, with numbered blocks ("Eifuku 1-chome", "Eifuku 2-chome"...) replaced by
+    their neighborhood: its own label if it has one nearby, else one label in the middle of them."""
+    plain, blocks = [], collections.defaultdict(list)
+    for name, cls, pt in labels:
+        if land.distance(pt) > SNAP:
+            continue
+        base = block_base(name)
+        if not base:
+            continue
+        if base != name and cls != 'suburb':
+            blocks[norm(base)].append((base, pt))
+        else:
+            plain.append((name, cls, pt))
+    joined = 0
+    for key, items in blocks.items():
+        groups = []   # one place per cluster: "Honcho" blocks in two wards are two Honchos
+        for base, pt in items:
+            near = [g for g in groups if any(q.distance(pt) < 1500 for _, q in g)]
+            for g in near[1:]:
+                near[0] += g
+                groups.remove(g)
+            (near[0] if near else groups.append([]) or groups[-1]).append((base, pt))
+        for g in groups:
+            pts = [q for _, q in g]
+            if any(norm(n) == key and min(p.distance(q) for q in pts) < 3000 for n, _, p in plain):
+                continue   # the neighborhood has its own label
+            mx, my = sum(q.x for q in pts) / len(pts), sum(q.y for q in pts) / len(pts)
+            plain.append((g[0][0], 'quarter', min(pts, key=lambda q: (q.x - mx) ** 2 + (q.y - my) ** 2)))
+            joined += 1
+    if blocks:
+        log(f'numbered blocks: {sum(len(v) for v in blocks.values())} ("{next(iter(blocks.values()))[0][0]} 1"...) '
+            f'joined into their neighborhoods ({joined} with no label of their own)')
+    return plain
 
 
 # ------------------------------------------------------------------ blocks
@@ -546,6 +647,9 @@ def build(indir, out_path):
     log(f'city land {land.area / 1e6:.0f} km², {len(labels)} map labels nearby, '
         f'{len(official)} official planning areas')
     seeds = make_seeds(labels, wikidata, land, P)
+    if land.is_empty or not seeds and not official:
+        log('no neighborhood names here: nothing to map')
+        return None
     B = Blocks(land, lines, shapely.points([[s.xy.x, s.xy.y] for s in seeds]))
     for s in seeds:
         s.block = B.block_at(s.xy)
@@ -698,8 +802,7 @@ def build(indir, out_path):
                        out_seeds, level2=lambda x, t=t: id(x) in mid_ids or x is t)
         log(f'whole city: {len(cells[1])} areas, {len(cells[2])} neighborhoods, {len(cells[3])} labels '
             f'(levels from OpenStreetMap\'s label classes: {len(tops)} {"districts" if tops[0].admin else "suburbs"})')
-        write(B, cells, P, out_path, official)
-        return
+        return write(B, cells, P, out_path, official)
 
     # No hierarchy in the labels (Austin's suburbs): every label, then grouped by size.
     owner = partition(B, np.flatnonzero(off < 0), out_seeds)
@@ -726,7 +829,7 @@ def build(indir, out_path):
             for li in m['leaves']:
                 add(3, clean(leaf[li]['seeds'][0].name), leaf[li]['blocks'], b, 'its own map label')
     log(f'whole city: {len(cells[1])} areas, {len(cells[2])} neighborhoods, {len(cells[3])} labels')
-    write(B, cells, P, out_path, official)
+    return write(B, cells, P, out_path, official)
 
 
 # ------------------------------------------------------------------ output
@@ -750,6 +853,18 @@ def fill_small_holes(geoms):
             polys.append(Polygon(p.exterior, keep))
         out.append(unary_union(polys) if len(polys) > 1 else polys[0])
     return out
+
+
+def to_lon_lat(P, g):
+    """A shape in lon/lat, rounded to ~1 m, still valid and still only polygons."""
+    gll = P.inv(g if g.is_valid else shapely.make_valid(g))
+    try:
+        gll = shapely.set_precision(gll, 1e-5)
+    except shapely.errors.GEOSException:   # rare: rounding folds an edge over (Tokyo)
+        gll = shapely.make_valid(shapely.set_precision(gll, 1e-5, mode='pointwise'))
+    if gll.geom_type == 'GeometryCollection':
+        gll = unary_union([p for p in gll.geoms if p.geom_type in ('Polygon', 'MultiPolygon')])
+    return gll
 
 
 def colors(geoms):
@@ -794,7 +909,7 @@ def write(B, cells, P, out_path, official=()):
         cols = colors(gs)
         rank = {int(k): r for r, k in enumerate(np.argsort([-g.area for g in gs]))}
         for k, (c, g) in enumerate(zip(cells[lv], gs)):
-            gll = shapely.set_precision(P.inv(g), 1e-5)
+            gll = to_lon_lat(P, g)
             if gll.is_empty:
                 continue
             km2 = round(g.area / 1e6, 2)
@@ -811,7 +926,8 @@ def write(B, cells, P, out_path, official=()):
     sources = ['OpenStreetMap (ODbL)', 'Wikidata (CC0)'] + (['Zillow neighborhood boundaries (CC BY-SA 3.0)'] if official else [])
     out = {'type': 'FeatureCollection',
            'properties': {'id': CITY['id'], 'city': CITY['name'], 'region': CITY['region'], 'country': CITY['country'],
-                          'countryCode': CITY['countryCode'], 'bbox': CITY['bbox'],
+                          'countryCode': CITY['countryCode'], 'bbox': CITY['bbox'], 'osm': CITY['osm'],
+                          'wikidata': CITY['wikidata'], 'area': CITY['why'],
                           'levels': {'1': 'areas', '2': 'neighborhoods', '3': 'every label'},
                           'counts': counts, 'built': time.strftime('%Y-%m-%d'),
                           'attribution': 'Shapes by WNIT from ' + ', '.join(sources)},
@@ -820,7 +936,14 @@ def write(B, cells, P, out_path, official=()):
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(text)
     log(f'wrote {out_path}: {len(text) / 1e6:.2f} MB; shapes per level {counts}')
-    reindex(Path(out_path).parent)
+    return index_entry(out['properties'], Path(out_path).name)
+
+
+def index_entry(p, file):
+    """A city's line in index.json."""
+    return {'id': p['id'], 'name': p['city'], 'region': p['region'], 'country': p['country'],
+            'countryCode': p['countryCode'], 'bbox': p['bbox'], 'file': file, 'counts': p['counts'],
+            'osm': p.get('osm'), 'wikidata': p.get('wikidata'), 'built': p.get('built')}
 
 
 def reindex(folder):
@@ -829,15 +952,13 @@ def reindex(folder):
     for f in sorted(folder.glob('*.json')):
         if f.name == 'index.json':
             continue
-        p = json.loads(f.read_text())['properties']
-        cities.append({'id': p['id'], 'name': p['city'], 'region': p['region'], 'country': p['country'],
-                       'countryCode': p['countryCode'], 'bbox': p['bbox'], 'file': f.name, 'counts': p['counts']})
+        cities.append(index_entry(json.loads(f.read_text())['properties'], f.name))
     (folder / 'index.json').write_text(json.dumps({'cities': cities}, indent=1, ensure_ascii=False))
     log(f'index: {len(cities)} cities')
 
 
 if __name__ == '__main__':
-    T0 = time.time()
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    build(sys.argv[1], sys.argv[2])
+    if build(sys.argv[1], sys.argv[2]):
+        reindex(Path(sys.argv[2]).parent)

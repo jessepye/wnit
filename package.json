@@ -9,7 +9,8 @@
     "api": "node server/local.mjs",
     "test": "node --test tests/*.test.mjs",
     "e2e": "node tests/e2e.mjs",
-    "e2e:live": "node tests/e2e.mjs --live"
+    "e2e:live": "node tests/e2e.mjs --live",
+    "test:py": "python3 -m unittest discover -s tests -p 'test_*.py'"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

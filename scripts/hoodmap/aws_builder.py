@@ -1,0 +1,288 @@
+"""The neighborhood map builder on AWS Lambda (server/template.yaml: BuilderFunction).
+
+Jobs come from the build queue (SQS), one per message:
+
+  {"lat": 30.27, "lon": -97.74, "cell": "302_-978"}
+      a visitor's map has no neighborhood map there (GET /hoods/at queued it)
+  {"lat": 35.69, "lon": 139.69, "name": "Tokyo", "wikidata": "Q1490"}
+      a city from the big-city list (cities.json + cities-extra.json), matched to its map by Wikidata id
+
+and on a schedule {"seed": true}: queue every listed city that has no map yet, or an old one.
+
+One job: work out which city it is (fetch.city_at), download its data into /tmp, build it
+(build.py), upload hoods/<id>.json to S3 and add it to hoods/index.json, which CloudFront
+serves to the site. The job's map cell in DynamoDB ("build#<cell>") tells GET /hoods/at how
+it went: building, ready, none (nothing to map there) or failed.
+"""
+import datetime
+import json
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+
+from shapely.geometry import Point
+from shapely.ops import unary_union
+
+import build
+import fetch
+
+HERE = Path(__file__).resolve().parent
+WORK = Path(os.environ.get('WORK_DIR', '/tmp/hoodmap'))
+PREFIX = 'hoods/'
+HOUR, DAY = 3600, 86400
+REBUILD_DAYS = int(os.environ.get('REBUILD_DAYS') or 90)
+MIN_KM2 = 25   # what's left of a city after other cities' maps: less than this isn't worth a map
+PART = re.compile(r'-part\d+$')   # "sydney-au-part2": more of a big city, mapped around another point
+
+
+class Aws:
+    """The AWS clients, made on first use (tests swap in fakes)."""
+    s3 = sqs = table = None
+
+    @classmethod
+    def ready(cls):
+        if cls.s3 is None:
+            import boto3   # in the Lambda runtime; not needed to build maps on your computer
+            cls.s3 = boto3.client('s3')
+            cls.sqs = boto3.client('sqs')
+            cls.table = boto3.resource('dynamodb').Table(os.environ['TABLE_NAME'])
+        return cls
+
+
+def code(err):
+    """The AWS error code of an exception ('NoSuchKey', 'ConditionalCheckFailedException'...)."""
+    return getattr(err, 'response', {}).get('Error', {}).get('Code')
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+# ------------------------------------------------------------------ storage
+
+def bucket():
+    return os.environ['BUCKET']
+
+
+def get_json(key):
+    try:
+        return json.loads(Aws.ready().s3.get_object(Bucket=bucket(), Key=key)['Body'].read())
+    except Exception as err:
+        if code(err) in ('NoSuchKey', '404', 'NotFound'):
+            return None
+        raise
+
+
+def put_json(key, body, max_age):
+    Aws.ready().s3.put_object(Bucket=bucket(), Key=key, Body=body, ContentType='application/json; charset=utf-8',
+                              CacheControl=f'public, max-age={max_age}')
+
+
+def read_index():
+    return (get_json(PREFIX + 'index.json') or {'cities': []})['cities']
+
+
+def change_index(change):
+    """Reads, changes and writes hoods/index.json while holding a lock in DynamoDB (two builders
+    can finish at the same moment)."""
+    table, key = Aws.ready().table, {'pk': 'lock#index'}
+    for _ in range(120):
+        t = int(time.time())
+        try:
+            table.put_item(Item={**key, 'expiresAt': t + 120},
+                           ConditionExpression='attribute_not_exists(pk) OR expiresAt < :now',
+                           ExpressionAttributeValues={':now': t})
+            break
+        except Exception as err:
+            if code(err) != 'ConditionalCheckFailedException':
+                raise
+            time.sleep(1)
+    else:
+        raise RuntimeError('hoods/index.json stayed locked for two minutes')
+    try:
+        cities = change(read_index())
+        put_json(PREFIX + 'index.json', json.dumps({'cities': cities}, ensure_ascii=False, indent=1).encode(), 60)
+        return cities
+    finally:
+        table.delete_item(Key=key)
+
+
+def mark(cell, status, ttl, **extra):
+    """What GET /hoods/at answers for this map cell from now on."""
+    if cell:
+        Aws.ready().table.put_item(Item={'pk': f'build#{cell}', 'status': status, 'at': now_iso(),
+                                         'expiresAt': int(time.time() + ttl), **extra})
+
+
+_coverage = {}
+
+
+def coverage(entry):
+    """The area a built city's map covers (lon/lat)."""
+    key = (entry['id'], entry.get('built'))
+    if key not in _coverage:
+        data = get_json(PREFIX + entry['file'])
+        _coverage[key] = fetch.coverage_of(data) if data else Point(0, 0).buffer(0)
+    return _coverage[key]
+
+
+def shared_nominatim_turn():
+    """One Nominatim request per second for the whole app: the same slot counter in DynamoDB
+    that the lookup cache (server/src/core.mjs, dynamoLimiter) uses."""
+    table, key = Aws.ready().table, {'pk': 'ratelimit#nominatim'}
+    for _ in range(30):
+        item = table.get_item(Key=key, ConsistentRead=True).get('Item') or {}
+        prev = int(item.get('nextSlot', 0))
+        t = int(time.time() * 1000)
+        slot = max(t, prev)
+        try:
+            table.update_item(Key=key, UpdateExpression='SET nextSlot = :next, expiresAt = :exp',
+                              ConditionExpression='attribute_not_exists(nextSlot) OR nextSlot = :prev',
+                              ExpressionAttributeValues={':next': slot + 1100, ':prev': prev, ':exp': t // 1000 + DAY})
+        except Exception as err:
+            if code(err) != 'ConditionalCheckFailedException':
+                raise
+            continue
+        if slot > t:
+            time.sleep((slot - t) / 1000)
+        return
+    time.sleep(1.1)
+
+
+# ------------------------------------------------------------------ deciding
+
+def plan(job, city, limits, cities, coverage_of=coverage):
+    """What to map for a job, once fetch.city_at has found the city (city['id'] may change).
+
+    Returns (limits to map or None, notes): notes['ready'] is the existing map that already covers
+    the point; notes['replaces'] the ids of maps this one replaces.
+      * A listed city (the job has its Wikidata id) is rebuilt under the id its map already has.
+        A map built on demand for the same OpenStreetMap boundary before the list got to it
+        ("greater-london-gb" vs "london-gb") is replaced by it.
+      * On demand, a city that already has a map covering the point is done. A very big city
+        whose map was cropped around another point gets another map for the rest
+        ("<id>-part2"); two cities with one name ("Springfield") get the region in the id.
+      * Either way, other maps' areas are left out, so maps never overlap."""
+    here = Point(float(job['lon']), float(job['lat']))
+    osm = city.get('osm')
+    notes = {}
+    if job.get('wikidata'):
+        city['id'] = next((c['id'] for c in cities if c.get('wikidata') == job['wikidata']), city['id'])
+        notes['replaces'] = [c['id'] for c in cities if c['id'] != city['id'] and osm and c.get('osm') == osm
+                             and not PART.search(c['id'])]
+        skip = {city['id'], *notes['replaces']}
+    else:
+        same = [c for c in cities if osm and c.get('osm') == osm]
+        for c in same:
+            if coverage_of(c).intersects(here):
+                notes['ready'] = c
+                return None, notes
+        taken = {c['id'] for c in cities}
+        if same:
+            n = 2
+            while f'{city["id"]}-part{n}' in taken:
+                n += 1
+            city['id'] = f'{city["id"]}-part{n}'
+        elif city['id'] in taken:   # another city with the same name
+            region = fetch.slug(city.get('region') or '')
+            city['id'] = f'{fetch.slug(city["name"])}-{region}-{city.get("countryCode") or "x"}' if region else city['id']
+            if city['id'] in taken:
+                city['id'] = f'{city["id"]}-{(osm or {}).get("id", int(time.time()))}'
+        skip = {city['id']}
+    parts = [coverage_of(c) for c in fetch.overlapping(cities, limits, skip=skip)]
+    if parts:
+        whole = fetch.km2(limits)
+        limits = limits.difference(unary_union(parts))
+        if not job.get('wikidata') and fetch.km2(limits) < min(MIN_KM2, 0.2 * whole):
+            return None, notes   # other maps already cover (nearly) all of it
+    return limits, notes
+
+
+# ------------------------------------------------------------------ jobs
+
+def run(job):
+    """Builds the map for one job. Returns its index entry (or None: nothing to map)."""
+    cell = job.get('cell')
+    lat, lon = float(job['lat']), float(job['lon'])
+    mark(cell, 'building', 2 * HOUR)
+    shutil.rmtree(WORK, ignore_errors=True)
+    build.T0 = time.time()
+    cities = read_index()
+    notes = {}
+
+    def decide(city, limits):
+        out, n = plan(job, city, limits, cities)
+        notes.update(n)
+        return out
+
+    city = fetch.fetch(WORK / 'in', lat, lon, job.get('name'), job.get('wikidata'), decide=decide,
+                       population=job.get('population'), radius_km=float(job.get('radius_km') or fetch.RADIUS_KM))
+    if notes.get('ready'):
+        mark(cell, 'ready', 30 * DAY, city=json.dumps(notes['ready'], ensure_ascii=False))
+        return notes['ready']
+    if city is None:
+        mark(cell, 'none', 30 * DAY)
+        return None
+    out = WORK / f'{city["id"]}.json'
+    entry = build.build(str(WORK / 'in'), str(out))
+    if entry is None:
+        mark(cell, 'none', 30 * DAY, name=city['name'])
+        return None
+    put_json(PREFIX + entry['file'], out.read_bytes(), HOUR)
+    gone = set(notes.get('replaces', ()))
+    old = change_index(lambda cs: [c for c in cs if c['id'] != entry['id'] and c['id'] not in gone] + [entry])
+    for c in cities:
+        if c['id'] in gone and not any(o['id'] == c['id'] for o in old):
+            Aws.ready().s3.delete_object(Bucket=bucket(), Key=PREFIX + c['file'])
+    mark(cell, 'ready', 30 * DAY, city=json.dumps(entry, ensure_ascii=False))
+    print(json.dumps({'built': entry['id'], 'name': entry['name'], 'counts': entry['counts']}, ensure_ascii=False))
+    return entry
+
+
+def listed_cities():
+    """The cities built ahead of time: cities.json (made by make-city-list.py) plus the ones picked
+    by hand in cities-extra.json (the Bay Area, Houston). For a city in both, the hand-picked
+    entry's settings win (Houston reaches 40 km)."""
+    out = {}
+    for name in ('cities.json', 'cities-extra.json'):
+        path = HERE / name
+        if path.exists():
+            for c in json.loads(path.read_text())['cities']:
+                out[c['wikidata']] = {**out.get(c['wikidata'], {}), **c}
+    return list(out.values())
+
+
+def seed(today=None):
+    """Queues every city on the big-city list that has no map, or one older than REBUILD_DAYS."""
+    today = today or datetime.date.today()
+    have = {c['wikidata']: c for c in read_index() if c.get('wikidata')}
+
+    def due(c):
+        built = have.get(c['wikidata'], {}).get('built')
+        return not built or (today - datetime.date.fromisoformat(built)).days >= REBUILD_DAYS
+
+    jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
+             'population': c.get('population'), **({'radius_km': c['radius_km']} if c.get('radius_km') else {})}
+            for c in listed_cities() if due(c)]
+    for k in range(0, len(jobs), 10):
+        Aws.ready().sqs.send_message_batch(QueueUrl=os.environ['QUEUE_URL'], Entries=[
+            {'Id': str(i), 'MessageBody': json.dumps(j, ensure_ascii=False)} for i, j in enumerate(jobs[k:k + 10])])
+    print(json.dumps({'seed': len(jobs)}))
+    return {'queued': len(jobs)}
+
+
+def handler(event, context=None):
+    fetch.nominatim_turn = shared_nominatim_turn
+    if event.get('seed'):
+        return seed()
+    if 'lat' in event:   # invoked by hand: aws lambda invoke --payload '{"lat":..,"lon":..}'
+        return run(event)
+    for record in event.get('Records', []):
+        job = json.loads(record['body'])
+        try:
+            run(job)
+        except Exception:
+            mark(job.get('cell'), 'failed', DAY)
+            raise   # SQS tries once more, then moves the message to the dead-letter queue

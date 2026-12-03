@@ -12,12 +12,12 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🪜 **Always an answer:** neighborhood → the town you're in → the county (with the nearest town) → state → country → ocean/sea
 - ❓ The **?** button explains *why* that name, lists every level the spot belongs to, and **compares the sources** side by side. Pick one to switch.
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
-- ✋ Drag the pin or tap anywhere; search an address, or paste `lat, lon`. The × on the card (or Esc) clears it
+- ✋ Tap anywhere to move the pin (dragging always moves the map); search an address, or paste `lat, lon`. The × on the card (or Esc) clears it
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
 - 📱 Phone + desktop layouts, no ads, no tracking, no API keys
-- 🧩 **WNIT's own neighborhood map (Austin, Seattle, Berlin and Paris so far):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
+- 🧩 **WNIT's own neighborhood map (Austin, Seattle, Berlin and Paris here; any city once the AWS side is deployed):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
@@ -25,7 +25,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 
 <img src="docs/screenshots/hoodmap-areas-city.jpg" width="640" alt="Austin with WNIT's own neighborhood map at the 'areas' level">
 
-Every spot in a covered city (Austin, Seattle, Berlin and Paris so far) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
+Every spot in a covered city (Austin, Seattle, Berlin and Paris in this repo; with the AWS side in `server/` deployed, 160 big cities ahead of time and any other city the first time someone looks at it) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
 
 ## Data sources
 
@@ -52,14 +52,15 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 ## Lookup cache (optional, AWS)
 
-`server/` is a small AWS app (Lambda + DynamoDB, deployed with one `sam deploy`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks. Repeat lookups come back in milliseconds. To use it, deploy it ([server/README.md](server/README.md)) and paste its URL into `<meta name="wnit-api">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
+`server/` is a small AWS app (deployed with one `sam deploy`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
 
 ## Test it
 
 ```sh
-npm test           # 77 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
-npm run e2e        # 16 browser scenarios with recorded answers (needs Playwright, see below)
+npm test           # 89 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
+npm run e2e        # 17 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
+npm run test:py    # 25 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`
@@ -81,7 +82,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share.
 - **`src/mapstyle.js`**: the basemap style and its day and night palettes. **`src/theme.js`**: light/dark, following the system unless the top-bar button says otherwise.
-- **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.mjs` downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
+- **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.py` picks the city's area and downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
   ```sh
   npm pack hoods@1.2.0 oceans-seas.geojson@0.5.0 && mkdir -p /tmp/hoods /tmp/seas
