@@ -17,7 +17,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
 - 📱 Phone + desktop layouts, no ads, no tracking, no API keys
-- 🧩 **WNIT's own neighborhood map (Austin, Seattle, Berlin and Paris here; any city once the AWS side is deployed):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
+- 🧩 **WNIT's own neighborhood map (Austin, Houston, Seattle, the Bay Area, Berlin and Paris here; any city once the AWS side is deployed):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
@@ -25,7 +25,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 
 <img src="docs/screenshots/hoodmap-areas-city.jpg" width="640" alt="Austin with WNIT's own neighborhood map at the 'areas' level">
 
-Every spot in a covered city (Austin, Seattle, Berlin and Paris in this repo; with the AWS side in `server/` deployed, 160 big cities ahead of time and any other city the first time someone looks at it) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
+Every spot in a covered city (Austin, Houston, Seattle, 22 Bay Area cities, Berlin and Paris in this repo; with the AWS side in `server/` deployed, 160 big cities ahead of time and any other city the first time someone looks at it) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
 
 ## Data sources
 
@@ -38,7 +38,7 @@ Every spot in a covered city (Austin, Seattle, Berlin and Paris in this repo; wi
 | Zillow neighborhoods (2015) | 6,957 neighborhoods in 151 US cities | Yes | Static files in `data/zillow/`, no API |
 | Esri World Geocoder | Everywhere | No | Public endpoint without a key; experimental |
 | IHO Sea Areas (Marine Regions) | All oceans and seas | (not drawn) | Static file `data/seas.json`, only used when nothing on land fits |
-| WNIT neighborhood map | Austin, Seattle, Berlin, Paris | Yes | Our own shapes in `data/hoods/` (built by `scripts/hoodmap/`), also drawn on the map |
+| WNIT neighborhood map | Austin, Houston, Seattle, the Bay Area, Berlin, Paris (any city with the AWS side) | Yes | Our own shapes in `data/hoods/` (built by `scripts/hoodmap/`), also drawn on the map |
 
 ## Run it
 
