@@ -50,7 +50,7 @@ npm start          # serves http://localhost:8000 (location works on localhost)
 
 Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs/HOSTING.md)**.
 
-**On a phone, with no developer tools:** add `?debug` to the address (e.g. `https://whatneighborhoodisthis.com/?debug`). A panel at the bottom shows which city lists and maps loaded, the downloads, and any errors; **Copy** puts it on the clipboard. Nothing is sent anywhere.
+**On a phone, with no developer tools:** add `?debug` to the address (e.g. `https://whatneighborhoodisthis.com/?debug`). A panel at the bottom shows which city lists and maps loaded, the downloads, and any errors; **Copy** puts it on the clipboard. Nothing is sent anywhere. When the map is slow to fill in, its `tiles` line tells the network from the phone: slow tiles (seconds each) mean the connection; quick tiles but a late "map filled in … s after the last move" mean the phone is slow to draw.
 
 ## Lookup cache (optional, AWS)
 

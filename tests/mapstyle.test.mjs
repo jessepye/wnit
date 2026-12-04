@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/hoodmap.js';
-import { DAY, NIGHT, dayStyle, nightStyle } from '../src/mapstyle.js';
+import { DAY, NIGHT, dayStyle, nightStyle, withStateLines } from '../src/mapstyle.js';
 
 const positron = JSON.parse(readFileSync(new URL('./fixtures/style-positron.json', import.meta.url)));
 
@@ -75,10 +75,34 @@ test('leaves the style it is given alone', () => {
   const before = JSON.stringify(positron);
   for (const { make } of THEMES) {
     const out = make(positron);
-    assert.equal(out.layers.length, positron.layers.length);
+    assert.equal(out.layers.length, positron.layers.length + 1); // + state lines
+    for (const layer of positron.layers) assert.ok(out.layers.some((l) => l.id === layer.id), layer.id);
     assert.deepEqual(out.sources, positron.sources);
   }
   assert.equal(JSON.stringify(positron), before);
+});
+
+test('state and province lines from zoom 3, not just from 8', () => {
+  const style = withStateLines(positron);
+  const i = style.layers.findIndex((l) => l.id === 'boundary_state');
+  const states = style.layers[i];
+  assert.ok(states, 'a layer for states');
+  assert.ok(states.minzoom <= 4, `from zoom ${states.minzoom}`);
+  assert.equal(states['source-layer'], 'boundary');
+  assert.deepEqual(states.filter[1], ['==', ['get', 'admin_level'], 4]);
+  assert.equal(states.paint['line-dasharray'], undefined, 'solid, like Google Maps');
+  // right before Positron's own line for levels 3-6, which now leaves level 4 out
+  const rest = style.layers[i + 1];
+  assert.equal(rest.id, 'boundary_3');
+  assert.equal(rest.minzoom, 8);
+  assert.deepEqual(rest.filter.at(-1), ['!', ['==', ['get', 'admin_level'], 4]]);
+  // recolored like the other borders
+  for (const { make, palette } of THEMES) {
+    assert.equal(make(positron).layers.find((l) => l.id === 'boundary_state').paint['line-color'], palette.boundary);
+  }
+  // a style without Positron's layer is left as it is
+  const other = { ...positron, layers: positron.layers.filter((l) => l.id !== 'boundary_3') };
+  assert.equal(withStateLines(other), other);
 });
 
 for (const t of THEMES) {
