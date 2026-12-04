@@ -7,7 +7,8 @@ Jobs come from the build queue (SQS), one per message:
   {"lat": 35.69, "lon": 139.69, "name": "Tokyo", "wikidata": "Q1490"}
       a city from the big-city list (cities.json + cities-extra.json), matched to its map by Wikidata id
 
-and on a schedule {"seed": true}: queue every listed city that has no map yet, or an old one.
+and daily, on a schedule, {"seed": true}: queue a few listed cities that have no map yet, or a
+year-old one ({"seed": true, "batch": 500} by hand: all of them).
 
 One job: work out which city it is (fetch.city_at), download its data into /tmp, build it
 (build.py), upload hoods/<id>.json to S3 and add it to hoods/index.json, which CloudFront
@@ -32,7 +33,8 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get('WORK_DIR', '/tmp/hoodmap'))
 PREFIX = 'hoods/'
 HOUR, DAY = 3600, 86400
-REBUILD_DAYS = int(os.environ.get('REBUILD_DAYS') or 90)
+REBUILD_DAYS = int(os.environ.get('REBUILD_DAYS') or 365)
+SEED_BATCH = int(os.environ.get('SEED_BATCH') or 5)   # cities a scheduled seed queues: a trickle, not a flood
 MIN_KM2 = 25   # what's left of a city after other cities' maps: less than this isn't worth a map
 PART = re.compile(r'-part\d+$')   # "sydney-au-part2": more of a big city, mapped around another point
 
@@ -254,29 +256,35 @@ def listed_cities():
     return list(out.values())
 
 
-def seed(today=None):
-    """Queues every city on the big-city list that has no map, or one older than REBUILD_DAYS."""
+def seed(today=None, batch=None):
+    """Queues a few cities from the big-city list that have no map, or one older than
+    REBUILD_DAYS: missing ones first, then the oldest. The schedule runs this daily, so the
+    queue only ever holds a few minutes of work and a visitor's new city never waits behind
+    a backlog. batch=500 (by hand: {"seed": true, "batch": 500}) queues everything that's due."""
     today = today or datetime.date.today()
+    batch = int(batch or SEED_BATCH)
     have = {c['wikidata']: c for c in read_index() if c.get('wikidata')}
 
-    def due(c):
-        built = have.get(c['wikidata'], {}).get('built')
-        return not built or (today - datetime.date.fromisoformat(built)).days >= REBUILD_DAYS
+    def built(c):
+        return have.get(c['wikidata'], {}).get('built')
 
+    due = [c for c in listed_cities()
+           if not built(c) or (today - datetime.date.fromisoformat(built(c))).days >= REBUILD_DAYS]
+    due.sort(key=lambda c: built(c) or '')   # no map yet ('') first, then the oldest
     jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
              'population': c.get('population'), **({'radius_km': c['radius_km']} if c.get('radius_km') else {})}
-            for c in listed_cities() if due(c)]
+            for c in due[:batch]]
     for k in range(0, len(jobs), 10):
         Aws.ready().sqs.send_message_batch(QueueUrl=os.environ['QUEUE_URL'], Entries=[
             {'Id': str(i), 'MessageBody': json.dumps(j, ensure_ascii=False)} for i, j in enumerate(jobs[k:k + 10])])
-    print(json.dumps({'seed': len(jobs)}))
-    return {'queued': len(jobs)}
+    print(json.dumps({'seed': len(jobs), 'due': len(due)}))
+    return {'queued': len(jobs), 'due': len(due)}
 
 
 def handler(event, context=None):
     fetch.nominatim_turn = shared_nominatim_turn
     if event.get('seed'):
-        return seed()
+        return seed(batch=event.get('batch'))
     if 'lat' in event:   # invoked by hand: aws lambda invoke --payload '{"lat":..,"lon":..}'
         return run(event)
     for record in event.get('Records', []):

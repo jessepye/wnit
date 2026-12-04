@@ -44,7 +44,7 @@ The neighborhood maps add, roughly:
 
 | Piece | What it costs |
 |---|---|
-| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$1.60 for the first run of the 160-city list, then only cities that are due (every 90 days) or that visitors ask for (at most 40 a day) |
+| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$2 for the first run of the 181-city list, then about $2 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
@@ -80,8 +80,9 @@ Suggested answers to the prompts:
 | Parameter BudgetEmail | your email: creates the $5/month alert |
 | Parameter SiteUrl | your site, e.g. `https://whatneighborhoodisthis.com/` (US cities' maps read Zillow's boundaries from it) |
 | Parameter DailyBuilds | `40` (on-demand maps per day) |
-| Parameter RebuildDays | `90` |
-| Parameter SeedSchedule | `rate(30 days)` |
+| Parameter RebuildDays | `365` |
+| Parameter SeedSchedule | `rate(1 day)` |
+| Parameter SeedBatch | `5` |
 | Confirm changes before deploy | `y`: you'll see exactly what gets created |
 | Allow SAM CLI IAM role creation | `y` |
 | Disable rollback | `n` |
@@ -128,7 +129,7 @@ GET /hoods/at ────┘                ├──► S3: hoods/<city>.json,
 How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
 
 - **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
-- **The big cities** come from a schedule (every 30 days): it queues every city on the list (`scripts/hoodmap/cities.json`, plus the hand-picked `cities-extra.json`: the Bay Area and Houston) with no map, or a map older than `RebuildDays`.
+- **The big cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 5) cities on the list (`scripts/hoodmap/cities.json`, plus the hand-picked `cities-extra.json`: the Bay Area and Houston) that have no map, or a map older than `RebuildDays` (a year). Missing ones go first, then the oldest. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
 - **Any other city:** `GET /hoods/at?lat=…&lon=…` queues a build the first time anyone asks about that 0.1° cell, then answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
 
 ### Turn it on
@@ -136,10 +137,10 @@ How it fits together (the whole story, with pictures of the results: [docs/NEIGH
 1. Deploy (above), then **start the big cities now** instead of waiting for the schedule:
    ```sh
    aws lambda invoke --function-name <BuilderFunctionName from the outputs> \
-     --payload '{"seed": true}' --cli-binary-format raw-in-base64-out out.json && cat out.json
-   # {"queued": 160}
+     --payload '{"seed": true, "batch": 500}' --cli-binary-format raw-in-base64-out out.json && cat out.json
+   # {"queued": 181, "due": 181}
    ```
-   They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
+   (`"batch": 500` queues every city that is due at once; the daily schedule queues 5.) While this first backlog builds, a visitor's new city waits in line behind it. They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
 2. Point the website at both (in `index.html`), then commit and publish:
    ```html
    <meta name="wnit-api" content="https://abc123....lambda-url.us-east-2.on.aws/" />
