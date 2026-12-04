@@ -113,7 +113,7 @@ In `index.html`:
 
 Commit and publish the site. Lookups now go through your cache; Esri and the bundled Zillow and sea data are unaffected.
 
-Then **lock down who may call it**: run `sam deploy --guided` again and set `AllowedOrigins` to your site's exact origin(s), e.g. `https://whatneighborhoodisthis.com` (wnit.app only redirects there, so it doesn't need to be listed). Use scheme + host only, with no path or trailing slash.
+Then **lock down who may call it**: set `AllowedOrigins` to your site's exact origin(s), e.g. `https://whatneighborhoodisthis.com` (wnit.app only redirects there, so it doesn't need to be listed). Use scheme + host only, with no path or trailing slash. `server/deploy.sh` already sets it; with `sam deploy --guided`, answer the prompt.
 
 ## Neighborhood maps for any city
 
@@ -152,10 +152,33 @@ Build one city by hand: `aws lambda invoke --function-name <BuilderFunctionName>
 
 A job that fails twice moves to the **dead-letter queue** (`BuildDeadLetterQueue` in the outputs; SQS console → *Send and receive messages* shows them). The builder's CloudWatch log has the error. The cell answers `failed` for a day, then visitors' next look tries again. Common causes: Nominatim, Wikidata or OpenFreeMap was down for a moment (it retries on its own), or the city is too big for 15 minutes (make its entry in `cities.json` smaller with a nearby point, or lower `RADIUS_KM` in `fetch.py`).
 
+## Deploy from GitHub (works from a phone)
+
+Once this is set up, merging a pull request that changes `server/` or `scripts/hoodmap/` deploys it: `.github/workflows/deploy-aws.yml` runs the tests, then `server/deploy.sh`. It also runs by hand: **Actions → Deploy AWS → Run workflow**. Pushes to other branches and pull requests never deploy.
+
+No AWS keys are stored in GitHub. Each run gets a short-lived token from GitHub, and AWS trades it for one hour of access to one role (`server/github-deploy-role.yaml`). That role only trusts runs on `main`.
+
+The settings it deploys with are in `server/deploy.sh`. `ContactEmail`, `BudgetEmail`, `CacheDays` and `MaxConcurrency` keep whatever you last chose with `sam deploy --guided`, so the emails stay out of git.
+
+One-time setup, about 5 minutes. All of it works from a phone:
+
+1. **Create the role.** In the AWS console or the AWS Console app, switch to **us-east-1** and open **CloudShell** (the `>_` icon; in the app it's in the bottom bar). Paste:
+   ```sh
+   curl -sO https://raw.githubusercontent.com/jessepye/wnit/main/server/github-deploy-role.yaml && aws cloudformation deploy --template-file github-deploy-role.yaml --stack-name wnit-github-deploy --capabilities CAPABILITY_NAMED_IAM && aws cloudformation describe-stacks --stack-name wnit-github-deploy --query 'Stacks[0].Outputs[0].OutputValue' --output text
+   ```
+   - The last line it prints is the role's ARN: `arn:aws:iam::<account>:role/wnit-github-deploy`.
+   - If it fails because the GitHub identity provider already exists, run the same `aws cloudformation deploy` command again with `--parameter-overrides CreateGitHubProvider=false`.
+2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. It isn't a secret, so a plain variable is fine.
+3. **Deploy once by hand** to check: **Actions → Deploy AWS → Run workflow**. It takes about 5 minutes, and the run's summary lists the stack's outputs.
+
+**Who can deploy:** anyone who can push or merge to `main`. The stack creates its own IAM roles, so in practice that means they can change anything in the AWS account. Keep write access to the repository to yourself.
+
+**Without GitHub:** CloudShell also has the SAM CLI, so `git clone https://github.com/jessepye/wnit && ./wnit/server/deploy.sh` deploys from there too.
+
 ## Change it / remove it
 
 ```sh
-sam build && sam deploy     # after editing code or settings (reuses samconfig.toml)
+./deploy.sh                 # after editing code or settings: builds, then deploys with the settings in it
 sam delete                  # removes everything, including the cached answers
 ```
 
