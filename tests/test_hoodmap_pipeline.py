@@ -352,17 +352,40 @@ class Builder(unittest.TestCase):
             aws_builder.handler({'Records': [{'body': json.dumps({'lat': 1, 'lon': 1, 'cell': '10_10'})}]})
         self.assertEqual(aws_builder.Aws.table.items['build#10_10']['status'], 'failed')
 
-    def test_seed_queues_missing_and_old_cities(self):
+    def test_a_direct_build_that_fails_marks_its_cell(self):
+        def boom(*a, **kw):
+            raise RuntimeError('Wikidata is down')
+        real = fetch.fetch
+        fetch.fetch = boom
+        self.addCleanup(lambda: setattr(fetch, 'fetch', real))
+        with self.assertRaises(RuntimeError):
+            aws_builder.handler({'lat': 1, 'lon': 1, 'cell': '10_10'})
+        self.assertEqual(aws_builder.Aws.table.items['build#10_10']['status'], 'failed')
+
+    def test_seed_trickles_missing_then_oldest_cities(self):
         listed = [{'name': 'Fresh', 'lat': 1, 'lon': 1, 'wikidata': 'Q1'},
                   {'name': 'Old', 'lat': 2, 'lon': 2, 'wikidata': 'Q2'},
-                  {'name': 'Missing', 'lat': 3, 'lon': 3, 'wikidata': 'Q3'}]
+                  {'name': 'Missing', 'lat': 3, 'lon': 3, 'wikidata': 'Q3'},
+                  {'name': 'Older', 'lat': 4, 'lon': 4, 'wikidata': 'Q4'}]
         self.publish((entry('fresh-xx', [[0, 0], [1, 1]], wikidata='Q1', built='2026-11-20'), box(0, 0, 1, 1)),
-                     (entry('old-xx', [[2, 2], [3, 3]], wikidata='Q2', built='2026-06-01'), box(2, 2, 3, 3)))
+                     (entry('old-xx', [[2, 2], [3, 3]], wikidata='Q2', built='2025-11-01'), box(2, 2, 3, 3)),
+                     (entry('older-xx', [[4, 4], [5, 5]], wikidata='Q4', built='2025-06-01'), box(4, 4, 5, 5)))
         real = aws_builder.listed_cities
         aws_builder.listed_cities = lambda: listed
         self.addCleanup(lambda: setattr(aws_builder, 'listed_cities', real))
-        self.assertEqual(aws_builder.seed(today=datetime.date(2026, 12, 2)), {'queued': 2})
-        self.assertEqual([j['name'] for j in aws_builder.Aws.sqs.sent], ['Old', 'Missing'])
+        today = datetime.date(2026, 12, 2)
+        # a year old is due; a few days old isn't. Missing first, then the oldest, a few at a time.
+        self.assertEqual(aws_builder.seed(today=today, batch=2), {'queued': 2, 'due': 3})
+        self.assertEqual([j['name'] for j in aws_builder.Aws.sqs.sent], ['Missing', 'Older'])
+        aws_builder.Aws.sqs.sent.clear()
+        self.assertEqual(aws_builder.seed(today=today, batch=500), {'queued': 3, 'due': 3})
+
+    def test_a_scheduled_seed_is_a_trickle(self):
+        listed = [{'name': f'City {k}', 'lat': k, 'lon': k, 'wikidata': f'Q{k}'} for k in range(1, 40)]
+        real = aws_builder.listed_cities
+        aws_builder.listed_cities = lambda: listed
+        self.addCleanup(lambda: setattr(aws_builder, 'listed_cities', real))
+        self.assertEqual(aws_builder.handler({'seed': True})['queued'], aws_builder.SEED_BATCH)
 
     def test_the_big_city_list(self):
         cities = aws_builder.listed_cities()

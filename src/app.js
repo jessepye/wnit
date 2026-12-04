@@ -530,28 +530,63 @@ function chooseSource(id) {
 
 // ------------------------------------------------------------ location
 
+// Two asks at once. A quick fix from Wi-Fi and cell towers (well under a second, good to
+// ~20-100 m in a city: plenty to name a neighborhood) shows the answer right away; a GPS
+// fix (5-15 s on a phone, longer indoors) then moves the pin if it's noticeably different,
+// unless you've picked another spot by then.
+let locateRun = 0;
+
+/** Meters between two points (fine at these distances). */
+function metersBetween(a, b) {
+  const dy = (a.lat - b.lat) * 111320;
+  const dx = (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
 function locate({ initial = false } = {}) {
   if (!('geolocation' in navigator)) {
     welcome("This browser can't share your location. Search an address or tap the map.");
     return;
   }
+  const run = ++locateRun;
   els.locate.setAttribute('aria-busy', 'true');
   if (initial || !spot) {
     render({ state: 'locating', eyebrow: 'What neighborhood is this?', title: 'Finding you…', note: 'Allow location access, or search / tap the map.' });
   }
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      els.locate.removeAttribute('aria-busy');
-      go({ lat: pos.coords.latitude, lon: pos.coords.longitude }, { accuracy: pos.coords.accuracy });
-    },
-    (err) => {
-      els.locate.removeAttribute('aria-busy');
-      const why = err.code === err.PERMISSION_DENIED ? 'Location is turned off for this site.' : "Couldn't get your location.";
-      if (spot) toast(why);
-      else welcome(`${why} Search an address or tap the map to pick a spot.`);
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
-  );
+  let shown = null; // {at, accuracy, spot} of the fix on screen
+  let pending = 2;
+  let denied = false;
+  const settle = () => {
+    if (--pending > 0) return;
+    els.locate.removeAttribute('aria-busy');
+    if (shown || run !== locateRun) return;
+    const why = denied ? 'Location is turned off for this site.' : "Couldn't get your location.";
+    if (spot) toast(why);
+    else welcome(`${why} Search an address or tap the map to pick a spot.`);
+  };
+  const onFix = (pos) => {
+    if (run !== locateRun) return settle();
+    const at = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    const accuracy = pos.coords.accuracy;
+    if (!shown) {
+      go(at, { accuracy });
+      shown = { at, accuracy, spot };
+    } else if (spot === shown.spot && accuracy < shown.accuracy) {
+      // the better fix: move the pin if it's really somewhere else (and the camera only if far)
+      const moved = metersBetween(at, shown.at);
+      if (moved > Math.max(30, accuracy)) {
+        go(at, { accuracy, move: moved > 300 });
+        shown = { at, accuracy, spot };
+      }
+    }
+    settle();
+  };
+  const onError = (err) => {
+    if (err.code === err.PERMISSION_DENIED) denied = true;
+    settle();
+  };
+  navigator.geolocation.getCurrentPosition(onFix, onError, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  navigator.geolocation.getCurrentPosition(onFix, onError, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
 }
 
 els.locate.addEventListener('click', () => locate());

@@ -53,15 +53,23 @@ Parameters:
       at a city that has none yet). A cap on cost: a city costs about 1 cent.
   RebuildDays:
     Type: Number
-    Default: 90
+    Default: 365
     MinValue: 7
-    Description: Rebuild a big-city map (scripts/hoodmap/cities.json) once it is this many days old.
+    Description: Rebuild a big-city map (scripts/hoodmap/cities.json + cities-extra.json) once it is this many days old.
   SeedSchedule:
     Type: String
-    Default: rate(30 days)
+    Default: rate(1 day)
     Description: >-
-      How often to check the big-city list for maps to build or rebuild (an
-      EventBridge schedule expression).
+      How often to queue a few big cities that have no map yet, or an old one (an
+      EventBridge schedule expression). Daily small batches keep the build queue short,
+      so a visitor's new city never waits behind a backlog.
+  SeedBatch:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    Description: >-
+      At most this many big cities queued per scheduled run (missing ones first, then
+      the oldest). Queue all of them by hand with the payload {"seed": true, "batch": 500}.
 
 Conditions:
   HasMaxConcurrency: !Not [!Equals [!Ref MaxConcurrency, 0]]
@@ -99,7 +107,7 @@ Resources:
           TABLE_NAME: !Ref CacheTable
           CONTACT_EMAIL: !Ref ContactEmail
           CACHE_DAYS: !Ref CacheDays
-          BUILD_QUEUE_URL: !Ref BuildQueue
+          BUILDER_FUNCTION: !Ref BuilderFunction
           DAILY_BUILDS: !Ref DailyBuilds
       Policies:
         - Statement:
@@ -109,8 +117,8 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
               Resource: !GetAtt CacheTable.Arn
-        - SQSSendMessagePolicy:
-            QueueName: !GetAtt BuildQueue.QueueName
+        - LambdaInvokePolicy:   # GET /hoods/at starts the builder for a city someone is looking at
+            FunctionName: !Ref BuilderFunction
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
@@ -232,6 +240,7 @@ Resources:
           TABLE_NAME: !Ref CacheTable
           QUEUE_URL: !Ref BuildQueue
           REBUILD_DAYS: !Ref RebuildDays
+          SEED_BATCH: !Ref SeedBatch
           WNIT_CONTACT: !Ref ContactEmail
           SITE_URL: !If [HasSiteUrl, !Ref SiteUrl, !Ref AWS::NoValue]
       Policies:
@@ -254,7 +263,7 @@ Resources:
           Properties:
             Schedule: !Ref SeedSchedule
             Input: '{"seed": true}'
-            Description: Queue big cities (cities.json) that have no map yet, or an old one
+            Description: Queue a few big cities that have no map yet, or a year-old one
 
   BuilderFunctionLogs:
     Type: AWS::Logs::LogGroup

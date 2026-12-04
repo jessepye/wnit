@@ -1,7 +1,7 @@
 // AWS Lambda entry point (behind a Lambda function URL). The Node.js runtime
 // already includes the AWS SDK v3, so this deploys with no dependencies.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
 import { createCacheService, dynamoLimiter, dynamoStore, lambdaAdapter } from './core.mjs';
@@ -18,12 +18,15 @@ const client = {
 };
 const log = (...args) => console.error(...args);
 
-// Neighborhood maps on demand: GET /hoods/at queues a build (BUILD_QUEUE_URL is set by template.yaml).
-const sqs = new SQSClient({});
-const hoods = process.env.BUILD_QUEUE_URL
+// Neighborhood maps on demand: GET /hoods/at starts the map builder for that spot right away
+// (an asynchronous invoke, not the queue: the queue is for the big-city list, so a city
+// someone is looking at never waits behind it). BUILDER_FUNCTION is set by template.yaml.
+const lambda = new LambdaClient({});
+const hoods = process.env.BUILDER_FUNCTION
   ? createHoodsService({
       cells: dynamoCells({ client, tableName }),
-      enqueue: (job) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.BUILD_QUEUE_URL, MessageBody: JSON.stringify(job) })),
+      enqueue: (job) =>
+        lambda.send(new InvokeCommand({ FunctionName: process.env.BUILDER_FUNCTION, InvocationType: 'Event', Payload: JSON.stringify(job) })),
       dailyBuilds: Number(process.env.DAILY_BUILDS) || 40,
       log,
     })
