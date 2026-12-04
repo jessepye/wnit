@@ -18,7 +18,7 @@
 
 1. Merge this branch into `main`.
 2. In the GitHub repo, go to **Settings → Pages → Deploy from a branch → `main` / root**. It's then live at `https://jessepye.github.io/wnit/`.
-3. Buy the domain (my pick is `wnit.app`; see [RESEARCH.md](RESEARCH.md#4-domains)). Add a `CNAME` file containing the domain. At the registrar, create:
+3. ✅ Done: `wnit.app`, with the `CNAME` file in the repo. Buy the domain (my pick is `wnit.app`; see [RESEARCH.md](RESEARCH.md#4-domains)). Add a `CNAME` file containing the domain. At the registrar, create:
    - apex `A` records → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
    - `www` `CNAME` → `jessepye.github.io`
 

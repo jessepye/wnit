@@ -2,7 +2,7 @@
 
 WNIT draws its **own neighborhood map** on top of the normal map. Every spot in a covered city belongs to exactly one shape, the shapes follow real streets, creeks and rivers, and they nest (Clarksville sits inside Old West Austin). This repo has **Austin, Houston, Seattle, the Bay Area (16 cities), Berlin and Paris**; with the AWS side deployed ([server/README.md](../server/README.md)), **160 big cities are built ahead of time and any other city the first time someone looks at it** ([Worldwide](#worldwide)). It's **on by default** wherever the map shows a covered city:
 
-- On the live site: <https://www.jessepye.com/wnit/#30.28050,-97.76000> (Austin), `#52.49860,13.40330` (Berlin), `#48.85900,2.36220` (Paris), `#47.66870,-122.38420` (Seattle), `#29.74749,-95.39020` (Houston), `#37.75990,-122.41480` (San Francisco)
+- On the live site: <https://wnit.app/#30.28050,-97.76000> (Austin), `#52.49860,13.40330` (Berlin), `#48.85900,2.36220` (Paris), `#47.66870,-122.38420` (Seattle), `#29.74749,-95.39020` (Houston), `#37.75990,-122.41480` (San Francisco)
 - Locally: `npm start`, then open <http://localhost:8000/#30.28050,-97.76000>
 
 <p>

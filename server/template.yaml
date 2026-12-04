@@ -41,7 +41,7 @@ Parameters:
     Type: String
     Default: ''
     Description: >-
-      Optional. Your published site, e.g. https://www.jessepye.com/wnit/ . The map
+      Optional. Your published site, e.g. https://wnit.app/ . The map
       builder reads Zillow's US neighborhood boundaries from it (data/zillow/), which
       US cities' maps use for their top level.
   DailyBuilds:

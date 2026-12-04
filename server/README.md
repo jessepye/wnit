@@ -78,7 +78,7 @@ Suggested answers to the prompts:
 | Parameter CacheDays | `30` |
 | Parameter MaxConcurrency | `0` (or `10` to cap cost; new accounts sometimes can't) |
 | Parameter BudgetEmail | your email: creates the $5/month alert |
-| Parameter SiteUrl | your site, e.g. `https://www.jessepye.com/wnit/` (US cities' maps read Zillow's boundaries from it) |
+| Parameter SiteUrl | your site, e.g. `https://wnit.app/` (US cities' maps read Zillow's boundaries from it) |
 | Parameter DailyBuilds | `40` (on-demand maps per day) |
 | Parameter RebuildDays | `90` |
 | Parameter SeedSchedule | `rate(30 days)` |

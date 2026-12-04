@@ -51,7 +51,7 @@ The app calls the browser's **Geolocation API** (`navigator.geolocation`). Your 
 
 **Latitude/longitude** are the world's address system: degrees north/south of the equator and east/west of Greenwich. `30.30600, -97.72900` is a spot in Austin. Five decimal places is about one meter.
 
-The app writes the spot into the page's address: `…/wnit/#30.30600,-97.72900`. The part after `#` is a **hash**. The browser doesn't send it to any server, but the app reads it, so a copied link opens the same spot. That's the "Share this spot" button.
+The app writes the spot into the page's address: `wnit.app/#30.30600,-97.72900`. The part after `#` is a **hash**. The browser doesn't send it to any server, but the app reads it, so a copied link opens the same spot. That's the "Share this spot" button.
 
 ### Step 3: drawing the map
 
@@ -238,7 +238,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 
 - **git** records the project's history as a series of **commits** (snapshots with a message). **GitHub** hosts that history online.
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
-- **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `www.jessepye.com/wnit/` (your GitHub Pages custom domain).
+- **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `https://wnit.app/` (the `CNAME` file in the repo tells GitHub Pages which domain to answer for; the old `www.jessepye.com/wnit/` address redirects there).
 - The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) is deployed separately from your own computer with `sam build && sam deploy` (see `server/README.md`).
 
 ---
