@@ -76,7 +76,7 @@ def configure(indir):
 
 def zillow(rel):
     """A file of data/zillow/: from this checkout, or (the AWS builder) from the published site
-    ($SITE_URL, e.g. https://wnit.app/). None if there's neither."""
+    ($SITE_URL, e.g. https://whatneighborhoodisthis.com/). None if there's neither."""
     if (ROOT / 'data/zillow' / rel).exists():
         return read(ROOT / 'data/zillow' / rel)
     site = os.environ.get('SITE_URL')
