@@ -19,14 +19,21 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export function startServer(port = 8000, host = '127.0.0.1') {
+/**
+ * `blankConfig`: serve index.html with the wnit-api / wnit-hoods meta tags emptied, so the
+ * page doesn't call the deployed AWS side (tests/e2e.mjs passes its own with ?api=, ?hoodsBase=).
+ */
+export function startServer(port = 8000, host = '127.0.0.1', { blankConfig = false } = {}) {
   const server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       let file = normalize(join(ROOT, path));
       if (file !== ROOT && !file.startsWith(ROOT + sep)) throw Object.assign(new Error('forbidden'), { code: 'EACCES' });
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (blankConfig && extname(file) === '.html') {
+        body = body.toString('utf8').replace(/(<meta name="wnit-(?:api|hoods)" content=")[^"]*"/g, '$1"');
+      }
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(body);
     } catch (err) {
