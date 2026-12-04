@@ -3,6 +3,7 @@
 // Map + pin + "you're in ___", with a choice of data sources. Everything runs
 // in the browser: OpenFreeMap tiles, OpenStreetMap (Nominatim / Photon), Esri,
 // and static files shipped with the site (Zillow boundaries, IHO sea areas).
+import { startDebug } from './debug.js'; // first: with ?debug it starts listening before anything loads
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase, hoodsBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
@@ -178,6 +179,10 @@ hoodLayers
   .setMode(initialMode(storage))
   .then(switcher.sync)
   .catch((err) => console.warn('[hoods]', err.message));
+// Back to a tab left open: read the AWS list again if it's old (maps built since) or failed.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') hoodData.refresh();
+});
 
 function setBoundary(b) {
   boundaryData = b ? { type: 'Feature', properties: { name: b.name, from: b.from || 'osm' }, geometry: b.geometry } : EMPTY;
@@ -708,3 +713,6 @@ window.wnit = {
   pin: () => (marker ? marker.getLngLat().toArray() : null),
   hoods: hoodLayers,
 };
+
+// ?debug: what the neighborhood map loaded, on the page (src/debug.js).
+startDebug({ map, hoodData, hoodLayers, api: API, hoodsBase: hoodsBase() });

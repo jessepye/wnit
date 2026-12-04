@@ -99,6 +99,9 @@ export function rememberMode(mode, storage) {
 // ------------------------------------------------------------------ data
 
 export const INDEX_URL = 'data/hoods/index.json';
+const INDEX_TIMEOUT_MS = 20_000; // a city list that hasn't come by then counts as failed
+const REMOTE_RETRY_MS = 20_000; // after the AWS list failed, read it again this soon (on the next move)
+const REMOTE_FRESH_MS = 10 * 60_000; // and when it's this old, for the cities built since
 
 const inBox = ([[w, s], [e, n]], lon, lat) => lon >= w && lon <= e && lat >= s && lat <= n;
 const boxesOverlap = ([[w, s], [e, n]], west, south, east, north) => east >= w && west <= e && north >= s && south <= n;
@@ -124,7 +127,12 @@ export function mergeCities(...lists) {
  * bytes each); a city's own file downloads only when the map shows it, or a
  * lookup lands in it.
  */
-export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
+export function createHoodData({
+  indexUrl = INDEX_URL,
+  remoteBase = '',
+  fetchImpl = (...a) => globalThis.fetch(...a),
+  now = () => Date.now(),
+} = {}) {
   const page = globalThis.location?.href || 'http://localhost/';
   const base = new URL(indexUrl, page);
   const remote = remoteBase ? new URL(remoteBase, page) : null;
@@ -133,31 +141,67 @@ export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImp
     if (!res.ok) throw new Error(`Neighborhood map HTTP ${res.status}`);
     return res.json();
   };
+  // An index that never answers would stall every lookup: give up after a while (and try again later).
+  const timeout = () => (globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(INDEX_TIMEOUT_MS) } : undefined);
   const withUrls = (list, from) => (list || []).map((c) => ({ ...c, url: new URL(c.file, from).toString() }));
-  let indexPromise = null;
-  let cities = null; // the list, once loaded
+  let mine = null; // promise of this repo's list (data/hoods/)
+  let ownCount = null; // how many cities it has
+  let cities = null; // the merged list, once loaded
   const added = []; // maps that were built while this page was open
   const loaded = new Map(); // city id -> {meta, data, shapes}
   const pending = new Map(); // city id -> promise
+  const listeners = new Set();
   let merged = null;
   let coverage = null;
+  // The AWS list: read with the page, read again when it failed (after a short wait) or got
+  // old (new cities are built all the time, and a phone keeps a tab open for days).
+  const aws = { list: [], at: null, ok: false, error: null, promise: null, tries: 0 };
 
-  function list() {
-    indexPromise ||= Promise.all([
-      getJson(base).then((j) => withUrls(j.cities, base)),
-      remote
-        ? getJson(new URL('index.json', remote)).then((j) => withUrls(j.cities, remote)).catch((err) => {
-            console.warn('[hoods] maps on AWS:', err.message); // the site still has its own
-            return [];
-          })
-        : [],
-    ])
-      .then(([mine, built]) => (cities = mergeCities(mine, built, added)))
+  function fetchRemote() {
+    aws.tries += 1;
+    aws.promise = getJson(new URL('index.json', remote), timeout())
+      .then((j) => {
+        aws.list = withUrls(j.cities, remote);
+        aws.ok = true;
+        aws.error = null;
+      })
       .catch((err) => {
-        indexPromise = null;
+        aws.error = err.name === 'TimeoutError' ? `no answer in ${INDEX_TIMEOUT_MS / 1000} s` : err.message;
+        console.warn('[hoods] maps on AWS:', aws.error); // the site still has its own
+      })
+      .finally(() => {
+        aws.at = now();
+        aws.promise = null;
+        if (cities) {
+          const before = cities;
+          cities = mergeCities(cities, aws.list);
+          if (cities.length !== before.length || cities.some((c, i) => c !== before[i])) for (const fn of listeners) fn();
+        }
+      });
+    return aws.promise;
+  }
+
+  function remoteDue() {
+    if (!remote || aws.promise) return false;
+    if (aws.at === null) return true;
+    return now() - aws.at >= (aws.ok ? REMOTE_FRESH_MS : REMOTE_RETRY_MS);
+  }
+
+  async function list() {
+    mine ||= getJson(base, timeout())
+      .then((j) => withUrls(j.cities, base))
+      .catch((err) => {
+        mine = null;
         throw err;
       });
-    return indexPromise;
+    const first = remote && aws.at === null;
+    if (remoteDue()) fetchRemote();
+    // The first time, wait for both, so the first draw has every city. Later reads of the AWS
+    // list happen in the background, and listeners hear when they bring something new.
+    const [own] = await Promise.all([mine, first ? aws.promise : null]);
+    ownCount = own.length;
+    cities = mergeCities(own, aws.list, added, cities || []);
+    return cities;
   }
 
   function rebuild() {
@@ -232,6 +276,26 @@ export function createHoodData({ indexUrl = INDEX_URL, remoteBase = '', fetchImp
     covers(lat, lon) {
       for (const c of loaded.values()) if (inBox(c.meta.bbox, lon, lat) && findIn(c, lat, lon)) return true;
       return false;
+    },
+    /** Read the AWS list again if it failed or got old (a tab coming back after a while). */
+    refresh() {
+      if (cities && remoteDue()) fetchRemote();
+      return aws.promise || Promise.resolve();
+    },
+    /** Call fn when the list gains cities after the first read. Returns a function that stops it. */
+    onChange(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    /** What has loaded so far, for ?debug. */
+    status() {
+      return {
+        local: ownCount,
+        remote: remote ? { base: remote.href, cities: aws.list.length, ok: aws.ok, error: aws.error, at: aws.at, tries: aws.tries, loading: Boolean(aws.promise) } : null,
+        cities: cities?.length ?? null,
+        loaded: [...loaded.keys()],
+        loading: [...pending.keys()].filter((id) => !loaded.has(id)),
+      };
     },
     /** A map that was just built (its line in the AWS index, from GET /hoods/at). */
     add(entry) {
@@ -475,6 +539,8 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     onUpdate();
   }
   map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
+  // Cities that arrived later (the AWS list read again): draw them if they're in view.
+  hoods.onChange?.(() => ensure().catch((err) => console.warn('[hoods]', err.message)));
 
   /** Neighborhood names the basemap is showing right now (outside our maps). */
   function basemapNames() {

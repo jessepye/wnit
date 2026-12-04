@@ -249,3 +249,68 @@ test('a broken AWS index never hides the maps in this repo', async () => {
     console.warn = warn;
   }
 });
+
+test('a failed AWS list is read again on a later move, and its cities are drawn then', async () => {
+  let clock = 0;
+  let awsUp = false;
+  const tokyo = { id: 'tokyo-jp', name: 'Tokyo', bbox: [[139.5, 35.5], [139.9, 35.8]], file: 'tokyo-jp.json', built: '2099-01-01' };
+  const urls = [];
+  const h = createHoodData({
+    remoteBase: 'https://d1.cloudfront.net/hoods/',
+    now: () => clock,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (!url.startsWith('https://d1.')) return { ok: true, json: async () => file(url.split('/').pop()) };
+      if (!awsUp) throw new TypeError('Failed to fetch');
+      return { ok: true, json: async () => ({ cities: [tokyo] }) };
+    },
+  });
+  const changes = [];
+  h.onChange(() => changes.push(h.cities.length));
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal((await h.list()).length, INDEX.cities.length, "this site's maps still show");
+    assert.equal(h.status().remote.ok, false);
+    assert.equal(h.status().remote.error, 'Failed to fetch');
+
+    awsUp = true;
+    clock = 5_000;
+    await h.list();
+    assert.equal(urls.filter((u) => u.startsWith('https://d1.')).length, 1, 'not again right away');
+
+    clock = 25_000; // the next move after 20 s
+    await h.list();
+    await h.refresh(); // (wait for the background read)
+    assert.ok(h.cities.some((c) => c.id === 'tokyo-jp'));
+    assert.deepEqual(changes, [INDEX.cities.length + 1], 'the layers heard about it once');
+    assert.equal(h.status().remote.cities, 1);
+    assert.equal(h.status().remote.tries, 2);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('the AWS list is read again when a tab comes back after 10 minutes, not before', async () => {
+  let clock = 0;
+  const built = [];
+  let reads = 0;
+  const h = createHoodData({
+    remoteBase: 'https://d1.cloudfront.net/hoods/',
+    now: () => clock,
+    fetchImpl: async (url) =>
+      url.startsWith('https://d1.')
+        ? (reads++, { ok: true, json: async () => ({ cities: [...built] }) })
+        : { ok: true, json: async () => file(url.split('/').pop()) },
+  });
+  await h.list();
+  built.push({ id: 'lima-pe', name: 'Lima', bbox: [[-77.2, -12.3], [-76.8, -11.8]], file: 'lima-pe.json', built: '2099-01-01' });
+  clock = 9 * 60_000;
+  await h.refresh();
+  assert.equal(reads, 1);
+  assert.ok(!h.cities.some((c) => c.id === 'lima-pe'));
+  clock = 11 * 60_000;
+  await h.refresh();
+  assert.equal(reads, 2);
+  assert.ok(h.cities.some((c) => c.id === 'lima-pe'), 'built while the tab was away');
+});
