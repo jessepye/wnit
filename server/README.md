@@ -162,7 +162,7 @@ The settings it deploys with are in `server/deploy.sh`. `ContactEmail`, `BudgetE
 
 One-time setup, about 5 minutes. All of it works from a phone:
 
-1. **Create the role.** In the AWS console or the AWS Console app, switch to **us-east-1** and open **CloudShell** (the `>_` icon; in the app it's in the bottom bar). Paste:
+1. **Create the role.** Sign in to the AWS console or the AWS Console app with an **administrator** role. PowerUserAccess can't create IAM roles, and the stack fails. With IAM Identity Center, pick `AdministratorAccess` on your access portal. Switch to **us-east-1** and open **CloudShell** (the `>_` icon; in the app it's in the bottom bar). Paste:
    ```sh
    curl -sO https://raw.githubusercontent.com/jessepye/wnit/main/server/github-deploy-role.yaml && aws cloudformation deploy --template-file github-deploy-role.yaml --stack-name wnit-github-deploy --capabilities CAPABILITY_NAMED_IAM && aws cloudformation describe-stacks --stack-name wnit-github-deploy --query 'Stacks[0].Outputs[0].OutputValue' --output text
    ```
