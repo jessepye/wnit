@@ -199,6 +199,7 @@ The map builder runs locally too, without AWS: `scripts/hoodmap/add-city.sh <lat
 - **`503 Busy`.** More than about 9 brand-new lookups were queued at the same moment (1 per second, 10 s max wait). The app says "couldn't look that up" and the next try usually works.
 - **The deploy fails on `ReservedConcurrentExecutions`.** Your account's concurrency quota is still low (common on new accounts). Use `MaxConcurrency=0`.
 - **The deploy fails on the CloudFront distribution** ("Your account must be verified…"). Brand-new AWS accounts sometimes need a support case before they can create CloudFront distributions. Open one (Support → Create case → Account and billing), then deploy again.
+- **The site shows only the cities in `data/hoods/`.** Open it with `?debug`. If the "lists" line says `AWS: FAILED (NetworkError…)` or `Failed to fetch`, the browser refused CloudFront's answer for lack of an `Access-Control-Allow-Origin` header (Firefox's Network tab: "CORS Missing Allow Origin"). CloudFront left that header off over HTTP/3 (December 2026), which is why the template sets `HttpVersion: http2`. A browser can remember HTTP/3 for up to a day; restarting it clears that.
 - **`sam build` fails in the builder.** It needs `make` and `python3 -m pip` (Python 3.9+). If pip can't find wheels, upgrade it: `python3 -m pip install -U pip`.
 - **The site never asks for maps.** Both meta tags must be set, and it only asks at zoom 11+ where the basemap shows a few neighborhood names. The browser console logs `[hoods]` warnings if CloudFront or the API can't be reached.
 

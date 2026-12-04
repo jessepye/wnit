@@ -168,7 +168,11 @@ Resources:
       DistributionConfig:
         Enabled: true
         Comment: WNIT neighborhood maps
-        HttpVersion: http2and3
+        # Not http2and3: over HTTP/3, CloudFront answered browsers' requests for hoods/index.json
+        # without Access-Control-Allow-Origin (Firefox: "CORS Missing Allow Origin", Chrome on
+        # Android the same), so the site couldn't read the list and showed none of these maps.
+        # The same request over HTTP/2 gets the header. Seen December 2026.
+        HttpVersion: http2
         PriceClass: PriceClass_100   # North America + Europe edges: the cheapest
         Origins:
           - Id: hoods
