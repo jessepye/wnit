@@ -171,7 +171,6 @@ const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => swi
 switcher = mountSwitcher(hoodLayers, {
   onChange: (mode) => rememberMode(mode, storage),
   storage,
-  narrow: matchMedia('(max-width: 719px)').matches,
 });
 map.on('moveend', switcher.sync);
 map.on('zoomend', () => relevel());

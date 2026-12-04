@@ -179,8 +179,10 @@ if (!LIVE) {
     });
     await page.goto(`${BASE}?api=${encodeURIComponent(API)}&hoodsBase=/tests/fixtures/hoods-remote/#41.90880,-87.67960`);
     await hood(page, 'Wicker Park');
-    await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map for this area' }).waitFor({ timeout: 10000 });
-    assert.equal(await page.locator('.hoodbar').isVisible(), true, 'the switcher says so, even with no map nearby yet');
+    // the switcher shows up folded, and its pill says so, even with no map nearby yet
+    await page.locator('.hoodbar-pill', { hasText: 'Making a map' }).waitFor({ timeout: 10000 });
+    await page.locator('.hoodbar-pill').click();
+    await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map for this area' }).waitFor({ timeout: 5000 });
     await page.waitForFunction(() => window.wnit.hoods.cityInView()?.id === 'wicker-test-us', null, { timeout: 15000 });
     await page.locator('.hoodbar-title', { hasText: 'Wicker (test)' }).waitFor({ timeout: 5000 });
     // once its file is in, the spot is covered: nothing more to ask
@@ -312,6 +314,7 @@ if (!LIVE) {
   await scenario('neighborhood map: on by default in Austin, switcher remembered, its own answer in "?"', GPS, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
+    await page.locator('.hoodbar-pill', { hasText: 'Neighborhoods' }).click(); // folded at first
     await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
     await page.locator('.hoodbar [data-mode="labels"]').click();
     await page.waitForFunction(() => window.wnit.hoods.mode === 'labels');
@@ -347,12 +350,15 @@ if (!LIVE) {
     await page.keyboard.press('Escape');
     await page.locator('#card').waitFor({ state: 'hidden' });
 
-    await page.locator('.hoodbar-fold').click();
+    // the switcher starts folded; opening and folding it is remembered
     await page.locator('.hoodbar-pill').waitFor();
-    assert.equal(await page.locator('.hoodbar-modes').isVisible(), false);
-    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoodbar')), 'folded');
+    assert.equal(await page.locator('.hoodbar-modes').isVisible(), false, 'folded by default');
     await page.locator('.hoodbar-pill').click();
     await page.locator('.hoodbar-modes').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.switcher')), 'open');
+    await page.locator('.hoodbar-fold').click();
+    await page.locator('.hoodbar-pill').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.switcher')), 'folded');
   });
 
   await scenario('light/dark button: flips the page, survives a reload, flips back to following the system', GPS, async (page) => {

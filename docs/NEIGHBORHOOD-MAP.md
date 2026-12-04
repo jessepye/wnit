@@ -10,7 +10,7 @@ WNIT draws its **own neighborhood map** on top of the normal map. Every spot in 
   <img src="screenshots/hoodmap-houston.jpg" width="49%" alt="Houston, neighborhoods level: Third Ward, in Zillow's Southeast, outlined">
 </p>
 
-A small switcher in the corner (shown only while the map is near a covered city) picks one of the options below, or turns the layer off. It folds into a "Neighborhoods" pill (folded by default on phones). Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
+A small switcher in the corner (shown only while the map is near a covered city) picks one of the options below, or turns the layer off. It starts folded into a small "Neighborhoods" pill, so the map comes first; tap it for the options. (While a new city's map is being made, the pill says "Making a map…".) Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
 <p>
   <img src="screenshots/hoodmap-areas.jpg" width="32%" alt="Central Austin, areas level: about 90 shapes">

@@ -560,10 +560,11 @@ const ICON = {
 
 /**
  * The small "Neighborhood map" control. It shows only while the map is near
- * the covered city, and folds into a "Neighborhoods" pill (remembered on the
- * device; folded by default on phones).
+ * a city with a map, folded into a "Neighborhoods" pill until you open it
+ * (open or folded is remembered on the device). While a new city's map is
+ * being made, the pill says so.
  */
-export function mountSwitcher(layers, { onChange = () => {}, storage = null, narrow = false } = {}) {
+export function mountSwitcher(layers, { onChange = () => {}, storage = null } = {}) {
   const box = document.createElement('div');
   box.className = 'hoodbar';
   box.setAttribute('role', 'group');
@@ -573,7 +574,10 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
   const pill = document.createElement('button');
   pill.type = 'button';
   pill.className = 'hoodbar-pill';
-  pill.innerHTML = `${ICON.layers}<span>Neighborhoods</span>`;
+  pill.innerHTML = ICON.layers;
+  const pillText = document.createElement('span');
+  pillText.textContent = 'Neighborhoods';
+  pill.append(pillText);
   pill.setAttribute('aria-controls', 'hoodbar-panel');
   pill.setAttribute('aria-expanded', 'false');
   pill.title = 'Show the neighborhood map options';
@@ -597,12 +601,14 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
 
   let folded = (() => {
     try {
-      const saved = storage?.getItem('wnit.hoodbar');
+      // (a new name: browsers that remembered "open" under the old one, from when the box
+      // started open on computers, start folded once too)
+      const saved = storage?.getItem('wnit.switcher');
       if (saved) return saved === 'folded';
     } catch {
       /* storage blocked */
     }
-    return narrow;
+    return true; // the normal map comes first: options only when asked for
   })();
   const setFolded = (value, remember = true) => {
     folded = value;
@@ -610,7 +616,7 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
     pill.setAttribute('aria-expanded', String(!folded));
     if (remember) {
       try {
-        storage?.setItem('wnit.hoodbar', folded ? 'folded' : 'open');
+        storage?.setItem('wnit.switcher', folded ? 'folded' : 'open');
       } catch {
         /* storage blocked: fine */
       }
@@ -672,6 +678,8 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, nar
     box.toggleAttribute('data-asking', Boolean(asking));
     const city = layers.cityInView();
     where.textContent = city ? `· ${city.name}` : asking ? '· new' : '';
+    const making = asking && !city && layers.request?.status !== 'busy' && !/error|failed/.test(layers.request?.status);
+    pillText.textContent = making ? 'Making a map…' : 'Neighborhoods';
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === layers.mode));
     const l = layers.level;
     if (asking && !layers.cityInView()) status.textContent = asking;
