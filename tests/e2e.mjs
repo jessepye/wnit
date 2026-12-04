@@ -189,6 +189,34 @@ if (!LIVE) {
     assert.equal(builtJobs[0].cell, '419_-877');
   });
 
+  // A phone answers in two steps: Wi-Fi/cell at once, GPS a few seconds later.
+  const twoStepGeolocation = (gpsDelay) => (delay) => {
+    const quick = { latitude: 30.2672, longitude: -97.7431, accuracy: 900 }; // rough: downtown Austin
+    const gps = { latitude: 30.306, longitude: -97.729, accuracy: 12 }; // Hyde Park, 4.5 km north
+    navigator.geolocation.getCurrentPosition = (ok, _err, opts = {}) => {
+      const c = opts.enableHighAccuracy ? gps : quick;
+      setTimeout(() => ok({ coords: c, timestamp: Date.now() }), opts.enableHighAccuracy ? delay : 50);
+    };
+  };
+
+  await scenario('location: a quick answer first, then the GPS fix moves the pin', {}, async (page) => {
+    await page.addInitScript(twoStepGeolocation(), 1500);
+    await page.goto(BASE);
+    await page.waitForFunction(() => window.wnit.pin()?.[1] < 30.28, null, { timeout: 5000 }); // the quick fix, at once
+    await page.waitForFunction(() => window.wnit.pin()?.[1] > 30.3, null, { timeout: 8000 }); // then GPS
+    await hood(page, 'Hyde Park');
+  });
+
+  await scenario("location: a late GPS fix doesn't undo a spot you picked", {}, async (page) => {
+    await page.addInitScript(twoStepGeolocation(), 2500);
+    await page.goto(BASE);
+    await page.waitForFunction(() => window.wnit.pin()?.[1] < 30.28, null, { timeout: 5000 });
+    await page.evaluate(() => window.wnit.go({ lat: 30.2805, lon: -97.76 })); // Clarksville
+    await page.waitForTimeout(3500);
+    const [lon, lat] = await page.evaluate(() => window.wnit.pin());
+    assert.ok(Math.abs(lat - 30.2805) < 1e-6 && Math.abs(lon + 97.76) < 1e-6, 'the pin stays where you put it');
+  });
+
   await scenario('shared link opens that spot (NYC)', {}, async (page) => {
     await page.goto(`${BASE}#40.78700,-73.97540`);
     await hood(page, /^Upper West Side$/);
