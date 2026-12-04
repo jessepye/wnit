@@ -2,10 +2,13 @@
 # so a merge from the GitHub app is a deploy. Also runs by hand: Actions -> Deploy AWS ->
 # Run workflow.
 #
-# Off until the repository variable AWS_DEPLOY_ROLE_ARN is set (Settings -> Secrets and
-# variables -> Actions -> Variables). That role (server/github-deploy-role.yaml) only
+# Off until the repository secret AWS_DEPLOY_ROLE_ARN is set (Settings -> Secrets and
+# variables -> Actions -> Secrets). That role (server/github-deploy-role.yaml) only
 # trusts runs on main, so a push to any other branch or a pull request can't deploy.
 # No AWS keys are stored in GitHub. Setup: server/README.md, "Deploy from GitHub".
+#
+# The repository is public, and so are these logs. The role ARN is a secret (not a
+# variable) and the account ID is masked, so the AWS account ID never shows in them.
 name: Deploy AWS
 
 on:
@@ -26,14 +29,25 @@ concurrency:
   cancel-in-progress: false   # never stop a deploy halfway; the next one waits
 
 jobs:
-  off:
-    if: vars.AWS_DEPLOY_ROLE_ARN == ''
+  # A job's `if` can't read secrets, so this job checks whether the role is set.
+  setup:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
     steps:
-      - run: echo "::notice::Not deployed. Deploys from GitHub are off until the AWS_DEPLOY_ROLE_ARN repository variable is set (server/README.md, 'Deploy from GitHub')."
+      - id: check
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -n "$ROLE" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed. Deploys from GitHub are off until the AWS_DEPLOY_ROLE_ARN repository secret is set (server/README.md, 'Deploy from GitHub')."
+          fi
 
   deploy:
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    needs: setup
+    if: needs.setup.outputs.ready == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -58,13 +72,16 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
+          mask-aws-account-id: true   # e.g. in the dead-letter queue's address in sam's output
 
       - name: Deploy
         run: ./server/deploy.sh
 
       - name: Addresses
+        # Only the site's two addresses: other outputs (the queue's) contain the account ID.
         run: |
           aws cloudformation describe-stacks --stack-name wnit --region us-east-1 \
-            --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output text >> "$GITHUB_STEP_SUMMARY"
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl' || OutputKey=='HoodsUrl'].[OutputKey,OutputValue]" \
+            --output text >> "$GITHUB_STEP_SUMMARY"

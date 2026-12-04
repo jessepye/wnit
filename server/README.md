@@ -168,7 +168,7 @@ One-time setup, about 5 minutes. All of it works from a phone:
    ```
    - The last line it prints is the role's ARN: `arn:aws:iam::<account>:role/wnit-github-deploy`.
    - If it fails because the GitHub identity provider already exists, run the same `aws cloudformation deploy` command again with `--parameter-overrides CreateGitHubProvider=false`.
-2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. It isn't a secret, so a plain variable is fine.
+2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Secrets → New repository secret** (straight there: `https://github.com/<you>/wnit/settings/secrets/actions/new`). Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. Make it a secret, not a variable: the repository is public, and so are its Actions logs, which would show a variable's value and with it your AWS account ID.
 3. **Deploy once by hand** to check: **Actions → Deploy AWS → Run workflow**. It takes about 5 minutes, and the run's summary lists the stack's outputs.
 
 **Who can deploy:** anyone who can push or merge to `main`. The stack creates its own IAM roles, so in practice that means they can change anything in the AWS account. Keep write access to the repository to yourself.
