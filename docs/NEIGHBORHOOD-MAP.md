@@ -177,10 +177,10 @@ This repo can't hold maps of every city (they're 0.3–6 MB each), so the rest a
 | London | about 4 min (Wikidata is the slow part) | 25 s | 493 / 716 / 855 | 5.7 MB |
 
 ```
-big-city list (cities.json) ──schedule──┐
-                                         ▼
-visitor zooms in on a city   GET /hoods/at ──► SQS queue ──► builder Lambda (Python: fetch.py + build.py)
-with no map ──► API Lambda ──┘   one job per                     │  ~1–2 minutes, about 1 cent
+big-city list (cities.json) ──daily, 5 at a time──► SQS queue ──┐
+                                                                  ▼
+visitor zooms in on a city   GET /hoods/at ──── starts it right away ──► builder Lambda (Python: fetch.py + build.py)
+with no map ──► API Lambda ──┘   one build per                   │  ~1–2 minutes, about 1 cent
       ▲            │             0.1° cell                        ▼
       │            └── DynamoDB: that cell's status ◄────── S3: hoods/<city>.json + hoods/index.json
       │                (queued, building, ready…)                 │
@@ -188,7 +188,7 @@ with no map ──► API Lambda ──┘   one job per                     │
 ```
 
 1. **Ahead of time:** every day a schedule sends the builder `{"seed": true}`. It queues a few (5) cities on the big-city list that have no map yet, or a map more than a year old: missing ones first, then the oldest. Small daily batches keep the queue short, so a visitor's new city never waits behind a backlog. (To build the whole list at once, the first time, invoke it by hand with `{"seed": true, "batch": 500}`: a few hours, two builds at a time.)
-2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API queues one build for that 0.1° cell (about 11 km), and the switcher says *"Making a neighborhood map for this area"*. The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
+2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and the switcher says *"Making a neighborhood map for this area"*. The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
 3. **The site** reads two lists of cities: `data/hoods/index.json` here, and `hoods/index.json` on CloudFront (`<meta name="wnit-hoods">` in `index.html`). Where both have a city, the newer map wins.
 
 Guard rails: at most 40 on-demand builds a day (`DailyBuilds`), two at a time, Nominatim at one request per second for the whole app (the same slot counter as the lookup cache), and maps never overlap. Each build downloads that city's map tiles once (40–400 MB for a big city), which is polite at this scale. If WNIT ever builds thousands of cities, it should switch to OpenStreetMap's full data instead (below).

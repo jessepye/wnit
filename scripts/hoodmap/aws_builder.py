@@ -3,7 +3,8 @@
 Jobs come from the build queue (SQS), one per message:
 
   {"lat": 30.27, "lon": -97.74, "cell": "302_-978"}
-      a visitor's map has no neighborhood map there (GET /hoods/at queued it)
+      a visitor's map has no neighborhood map there: GET /hoods/at invokes the builder with this
+      directly (not through the queue), so it starts at once
   {"lat": 35.69, "lon": 139.69, "name": "Tokyo", "wikidata": "Q1490"}
       a city from the big-city list (cities.json + cities-extra.json), matched to its map by Wikidata id
 
@@ -285,8 +286,12 @@ def handler(event, context=None):
     fetch.nominatim_turn = shared_nominatim_turn
     if event.get('seed'):
         return seed(batch=event.get('batch'))
-    if 'lat' in event:   # invoked by hand: aws lambda invoke --payload '{"lat":..,"lon":..}'
-        return run(event)
+    if 'lat' in event:   # a city someone is looking at (GET /hoods/at), or by hand: aws lambda invoke
+        try:
+            return run(event)
+        except Exception:
+            mark(event.get('cell'), 'failed', DAY)
+            raise   # Lambda tries an asynchronous invoke twice more
     for record in event.get('Records', []):
         job = json.loads(record['body'])
         try:

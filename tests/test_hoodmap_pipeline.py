@@ -352,6 +352,16 @@ class Builder(unittest.TestCase):
             aws_builder.handler({'Records': [{'body': json.dumps({'lat': 1, 'lon': 1, 'cell': '10_10'})}]})
         self.assertEqual(aws_builder.Aws.table.items['build#10_10']['status'], 'failed')
 
+    def test_a_direct_build_that_fails_marks_its_cell(self):
+        def boom(*a, **kw):
+            raise RuntimeError('Wikidata is down')
+        real = fetch.fetch
+        fetch.fetch = boom
+        self.addCleanup(lambda: setattr(fetch, 'fetch', real))
+        with self.assertRaises(RuntimeError):
+            aws_builder.handler({'lat': 1, 'lon': 1, 'cell': '10_10'})
+        self.assertEqual(aws_builder.Aws.table.items['build#10_10']['status'], 'failed')
+
     def test_seed_trickles_missing_then_oldest_cities(self):
         listed = [{'name': 'Fresh', 'lat': 1, 'lon': 1, 'wikidata': 'Q1'},
                   {'name': 'Old', 'lat': 2, 'lon': 2, 'wikidata': 'Q2'},

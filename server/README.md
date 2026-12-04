@@ -118,19 +118,17 @@ Then **lock down who may call it**: run `sam deploy --guided` again and set `All
 ## Neighborhood maps for any city
 
 ```
-big-city list ──schedule──┐
-(scripts/hoodmap/          ▼
- cities.json)     SQS queue ──► builder Lambda (Python): fetch.py + build.py, one city per job
-                  ▲                │
-GET /hoods/at ────┘                ├──► S3: hoods/<city>.json, hoods/index.json ──► CloudFront ──► the site
-(the API, once per 0.1° cell)      └──► DynamoDB: the cell's status (what GET /hoods/at answers)
+big-city list ──daily──► SQS queue ──► builder Lambda (Python): fetch.py + build.py, one city per job
+(cities.json, 5 a day)                   ▲    │
+GET /hoods/at ─── starts it directly ────┘    ├──► S3: hoods/<city>.json, hoods/index.json ──► CloudFront ──► the site
+(the API, once per 0.1° cell)                 └──► DynamoDB: the cell's status (what GET /hoods/at answers)
 ```
 
 How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
 
 - **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
 - **The big cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 5) cities on the list (`scripts/hoodmap/cities.json`, plus the hand-picked `cities-extra.json`: the Bay Area and Houston) that have no map, or a map older than `RebuildDays` (a year). Missing ones go first, then the oldest. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
-- **Any other city:** `GET /hoods/at?lat=…&lon=…` queues a build the first time anyone asks about that 0.1° cell, then answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
+- **Any other city:** `GET /hoods/at?lat=…&lon=…` starts a build the first time anyone asks about that 0.1° cell. It invokes the builder directly instead of going through the queue, so a city someone is looking at never waits behind the big-city list. Then it answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
 
 ### Turn it on
 
