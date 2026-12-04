@@ -36,7 +36,8 @@ const MOCKED = ['https://nominatim.openstreetmap.org/**', 'https://photon.komoot
 
 // -------------------------------------------------------------- harness
 
-const server = await startServer(0);
+// index.html as committed points at the deployed AWS side; tests use their own (?api=, ?hoodsBase=) or none.
+const server = await startServer(0, '127.0.0.1', { blankConfig: true });
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 // The lookup cache (server/), run locally; offline it answers from the same recorded fixtures.
 // Its stand-in map builder "builds" tests/fixtures/hoods-remote/wicker-test-us.json a second
