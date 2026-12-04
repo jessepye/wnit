@@ -50,6 +50,8 @@ npm start          # serves http://localhost:8000 (location works on localhost)
 
 Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs/HOSTING.md)**.
 
+**On a phone, with no developer tools:** add `?debug` to the address (e.g. `https://whatneighborhoodisthis.com/?debug`). A panel at the bottom shows which city lists and maps loaded, the downloads, and any errors; **Copy** puts it on the clipboard. Nothing is sent anywhere.
+
 ## Lookup cache (optional, AWS)
 
 `server/` is a small AWS app (deployed with one `sam deploy`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.

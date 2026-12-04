@@ -337,6 +337,22 @@ if (!LIVE) {
     assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
   });
 
+  await scenario('?debug shows what the neighborhood map loaded, for phones without developer tools', GPS, async (page) => {
+    await page.goto(`${BASE}?debug`);
+    await hood(page, /^Hyde Park$/);
+    const panel = page.locator('.debug pre');
+    await page.waitForFunction(() => /loaded: austin-us/.test(document.querySelector('.debug pre')?.textContent || ''));
+    const text = await panel.textContent();
+    assert.match(text, /lists +this site: \d+, AWS: off/);
+    assert.match(text, /city in view: austin-us/);
+    assert.match(text, /← 200 \/data\/hoods\/austin-us\.json/, 'the downloads it watched');
+    await page.locator('.debug button', { hasText: 'Hide' }).click();
+    assert.equal(await panel.isVisible(), false);
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    assert.equal(await page.locator('.debug').count(), 0, 'only with ?debug');
+  });
+
   await scenario('clear the spot with × or Esc; fold the neighborhood switcher', GPS, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);

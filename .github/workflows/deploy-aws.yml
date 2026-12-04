@@ -1,0 +1,70 @@
+# Deploys the AWS side (server/template.yaml) after every merge to main that changes it,
+# so a merge from the GitHub app is a deploy. Also runs by hand: Actions -> Deploy AWS ->
+# Run workflow.
+#
+# Off until the repository variable AWS_DEPLOY_ROLE_ARN is set (Settings -> Secrets and
+# variables -> Actions -> Variables). That role (server/github-deploy-role.yaml) only
+# trusts runs on main, so a push to any other branch or a pull request can't deploy.
+# No AWS keys are stored in GitHub. Setup: server/README.md, "Deploy from GitHub".
+name: Deploy AWS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'scripts/hoodmap/**'
+      - '.github/workflows/deploy-aws.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the run ask GitHub for the token AWS trades for access
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false   # never stop a deploy halfway; the next one waits
+
+jobs:
+  off:
+    if: vars.AWS_DEPLOY_ROLE_ARN == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::Not deployed. Deploys from GitHub are off until the AWS_DEPLOY_ROLE_ARN repository variable is set (server/README.md, 'Deploy from GitHub')."
+
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tests
+        run: |
+          python -m pip install --quiet -r scripts/hoodmap/requirements.txt
+          npm test
+          npm run test:py
+
+      - name: Install the SAM CLI
+        run: python -m pip install --quiet aws-sam-cli
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Deploy
+        run: ./server/deploy.sh
+
+      - name: Addresses
+        run: |
+          aws cloudformation describe-stacks --stack-name wnit --region us-east-1 \
+            --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output text >> "$GITHUB_STEP_SUMMARY"

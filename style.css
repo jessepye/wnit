@@ -840,3 +840,47 @@ body {
     transition: none !important;
   }
 }
+
+/* ?debug (src/debug.js): what the neighborhood map loaded, for phones without developer tools */
+.debug {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 50;
+  max-width: 720px;
+  max-height: 45vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(16, 20, 28, 0.9);
+  color: #e9edf3;
+  border-radius: 10px;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.debug-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+}
+.debug-bar strong {
+  flex: 1;
+}
+.debug-bar button {
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.15);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.debug pre {
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.debug[data-folded] pre {
+  display: none;
+}
