@@ -355,10 +355,10 @@ if (!LIVE) {
     assert.equal(await page.locator('.hoodbar-modes').isVisible(), false, 'folded by default');
     await page.locator('.hoodbar-pill').click();
     await page.locator('.hoodbar-modes').waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoodbar')), 'open');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.switcher')), 'open');
     await page.locator('.hoodbar-fold').click();
     await page.locator('.hoodbar-pill').waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoodbar')), 'folded');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.switcher')), 'folded');
   });
 
   await scenario('light/dark button: flips the page, survives a reload, flips back to following the system', GPS, async (page) => {

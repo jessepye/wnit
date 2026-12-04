@@ -601,7 +601,9 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null } = 
 
   let folded = (() => {
     try {
-      const saved = storage?.getItem('wnit.hoodbar');
+      // (a new name: browsers that remembered "open" under the old one, from when the box
+      // started open on computers, start folded once too)
+      const saved = storage?.getItem('wnit.switcher');
       if (saved) return saved === 'folded';
     } catch {
       /* storage blocked */
@@ -614,7 +616,7 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null } = 
     pill.setAttribute('aria-expanded', String(!folded));
     if (remember) {
       try {
-        storage?.setItem('wnit.hoodbar', folded ? 'folded' : 'open');
+        storage?.setItem('wnit.switcher', folded ? 'folded' : 'open');
       } catch {
         /* storage blocked: fine */
       }
