@@ -168,11 +168,7 @@ Resources:
       DistributionConfig:
         Enabled: true
         Comment: WNIT neighborhood maps
-        # Not http2and3: over HTTP/3, CloudFront answered browsers' requests for hoods/index.json
-        # without Access-Control-Allow-Origin (Firefox: "CORS Missing Allow Origin", Chrome on
-        # Android the same), so the site couldn't read the list and showed none of these maps.
-        # The same request over HTTP/2 gets the header. Seen December 2026.
-        HttpVersion: http2
+        HttpVersion: http2and3
         PriceClass: PriceClass_100   # North America + Europe edges: the cheapest
         Origins:
           - Id: hoods
@@ -186,10 +182,31 @@ Resources:
           AllowedMethods: [GET, HEAD, OPTIONS]
           CachedMethods: [GET, HEAD]
           Compress: true   # city files are JSON: about 4x smaller gzipped
-          # AWS-managed policies: cache by the files' own Cache-Control (index 60 s,
-          # cities 1 h), and let any website read them (CORS).
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c  # Managed-SimpleCORS
+          # Cache by the files' own Cache-Control (index 60 s, cities 1 h): an AWS-managed policy.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref HoodsCors
+
+  # Let any website read the maps (CORS). Not the AWS-managed SimpleCORS policy: it adds
+  # Access-Control-Allow-Origin only when every request header is one a page may send without
+  # a preflight, and browsers add `Priority` to every request over HTTP/2 and HTTP/3 (and
+  # `Cache-Control` when the cache is off). So real browsers never got the header, and the site
+  # showed none of these maps, while curl and test browsers did (December 2026). Allowing all
+  # headers makes CloudFront add it to every request with an Origin. Check:
+  #   curl -sI -H 'Origin: https://example.com' -H 'Priority: u=4' https://<cdn>/hoods/index.json
+  # must print access-control-allow-origin: *
+  HoodsCors:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub ${AWS::StackName}-hoods-cors
+        Comment: Any website may read the WNIT neighborhood maps
+        CorsConfig:
+          AccessControlAllowOrigins: { Items: ['*'] }
+          AccessControlAllowMethods: { Items: [GET, HEAD, OPTIONS] }
+          AccessControlAllowHeaders: { Items: ['*'] }
+          AccessControlAllowCredentials: false
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: true
 
   HoodsBucketPolicy:
     Type: AWS::S3::BucketPolicy
