@@ -18,7 +18,7 @@
 
 1. Merge this branch into `main`.
 2. In the GitHub repo, go to **Settings → Pages → Deploy from a branch → `main` / root**. It's then live at `https://jessepye.github.io/wnit/`.
-3. Buy the domain (my pick is `wnit.app`; see [RESEARCH.md](RESEARCH.md#4-domains)). Add a `CNAME` file containing the domain. At the registrar, create:
+3. ✅ Done: `whatneighborhoodisthis.com` is the site (the `CNAME` file in the repo), and `wnit.app` redirects to it (`scripts/redirect-site/`). Buy the domain (see [RESEARCH.md](RESEARCH.md#4-domains)). Add a `CNAME` file containing the domain. At the registrar, create:
    - apex `A` records → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
    - `www` `CNAME` → `jessepye.github.io`
 
@@ -97,7 +97,7 @@ Cheapest first:
 | Item | Cost |
 |---|---|
 | GitHub Pages hosting | $0 |
-| Domain (`wnit.app`) | ~$9 first year, then ~$15/yr |
+| Domains (`whatneighborhoodisthis.com` + `wnit.app`) | ~$20 first year, then ~$34/yr |
 | Map tiles (OpenFreeMap) + geocoding (Nominatim) | $0 (with attribution, polite usage) |
 | Cloudflare Worker + R2 (Phases 3–4) | $0 within free tiers |
 | Google Play (Android + Wear OS) | $25 once |

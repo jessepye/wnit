@@ -78,7 +78,7 @@ Suggested answers to the prompts:
 | Parameter CacheDays | `30` |
 | Parameter MaxConcurrency | `0` (or `10` to cap cost; new accounts sometimes can't) |
 | Parameter BudgetEmail | your email: creates the $5/month alert |
-| Parameter SiteUrl | your site, e.g. `https://www.jessepye.com/wnit/` (US cities' maps read Zillow's boundaries from it) |
+| Parameter SiteUrl | your site, e.g. `https://whatneighborhoodisthis.com/` (US cities' maps read Zillow's boundaries from it) |
 | Parameter DailyBuilds | `40` (on-demand maps per day) |
 | Parameter RebuildDays | `90` |
 | Parameter SeedSchedule | `rate(30 days)` |
@@ -112,7 +112,7 @@ In `index.html`:
 
 Commit and publish the site. Lookups now go through your cache; Esri and the bundled Zillow and sea data are unaffected.
 
-Then **lock down who may call it**: run `sam deploy --guided` again and set `AllowedOrigins` to your site's exact origin(s), e.g. `https://wnit.app,https://jessepye.github.io`. Use scheme + host only, with no path or trailing slash.
+Then **lock down who may call it**: run `sam deploy --guided` again and set `AllowedOrigins` to your site's exact origin(s), e.g. `https://whatneighborhoodisthis.com` (wnit.app only redirects there, so it doesn't need to be listed). Use scheme + host only, with no path or trailing slash.
 
 ## Neighborhood maps for any city
 
