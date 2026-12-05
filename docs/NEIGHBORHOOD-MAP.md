@@ -210,14 +210,17 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 | 3 to 4 | countries fading into states and provinces |
 | 4 to 6 | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
 | 6 to 7 | states fading into counties and districts |
-| 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…) |
-| 8 to 9, near a city with a map | the county's tint fades out and the city's neighborhoods take over |
+| 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…), with their names |
+| 8 to 9, near a city with a map | the county's tint and name fade out and the city's neighborhoods take over |
+
+**Names.** From zoom 7, each county's name is written on it in small gray capitals ("WILLIAMSON COUNTY"), quieter than the towns. The basemap already names countries and states, so those aren't repeated. A town always wins a tight spot: the county's name is drawn under the basemap's town names, and when a town sits on the county's name point, the name moves just above or below it, or beside it. Where there's still no room, it waits for the next zoom.
 
 The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
 
-**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 80 MB) with four layers:
+**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 80 MB) with five layers:
 
 - `countries`, `regions` and `districts` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country and counties inside their state, with no gaps or overlaps along shared borders. 218 countries, 3,223 states and provinces, 49,617 counties and districts.
+- `district-labels`: one point per county, where its name goes. It's the point inside the county farthest from its edges (its biggest part's, for a county in pieces), so a long, thin or C-shaped county still gets its name inside it. One point rather than the shape, so a county cut across several tiles is still named once. About 6 MB of the file.
 - `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in. 101 seas.
 
 Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. Each carries its country's name and code; a county, its state's name (the state it overlaps most); states and counties, their bounding box, for outlines. US county names get their "County" ("Parish" in Louisiana) the way people say them; geoBoundaries has just "Oldham". Alaska's boroughs, the territories, and the independent cities (Richmond, Baltimore, St. Louis) keep their bare names.

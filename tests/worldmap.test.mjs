@@ -37,6 +37,9 @@ test('opacities: countries far out, then states, counties closer in, handed over
   assert.equal(o['world-seas'], undefined, 'water stays plain');
   const dimmed = opacities(t, { dimmed: true });
   assert.deepEqual(stops(dimmed['world-districts']), [6, 0, 7, t.land, 8, t.land, 9, 0]);
+  // county names come in with the county tints, and leave with them where a city map takes over
+  assert.deepEqual(stops(o['world-district-labels']), [7, 0, 7.75, 1]);
+  assert.deepEqual(stops(dimmed['world-district-labels']), [7, 0, 7.75, 1, 8, 1, 9, 0]);
   // a city map takes over only from zoom 8 (when its data loads), so nothing jumps at 8
   assert.ok(WORLD_FILL.dark.land < THEME.dark.fill && WORLD_FILL.light.land < THEME.light.fill, 'fainter than the city maps');
 });
@@ -67,9 +70,9 @@ function fakeMap(layerIds) {
   const handlers = {};
   const styleLayers = (ids) => ids.map((id) => ({
     id,
-    type: id === 'waterway' ? 'line' : 'fill',
+    type: id === 'waterway' ? 'line' : id === 'place' || id.startsWith('hoods-label') ? 'symbol' : 'fill',
     source: 'openmaptiles',
-    'source-layer': id === 'hoods-fill-1' ? undefined : id,
+    'source-layer': id.startsWith('hoods-') ? undefined : id,
     paint: id === 'water' ? { 'fill-color': '#9ecdf3' } : {},
   }));
   let layers = styleLayers(layerIds);
@@ -132,9 +135,9 @@ function fakePmtiles({ missing = false } = {}) {
   return added;
 }
 
-test('createWorldLayers: under the city maps, water drawn again over the land tints', async () => {
+test('createWorldLayers: under the city maps, water drawn again over the land tints, county names under the town names', async () => {
   fakePmtiles();
-  const map = fakeMap(['background', 'park', 'water', 'landuse_residential', 'waterway', 'hoods-fill-1', 'building']);
+  const map = fakeMap(['background', 'park', 'water', 'landuse_residential', 'waterway', 'hoods-fill-1', 'building', 'hoods-label-1', 'place']);
   let ready = 0;
   const world = createWorldLayers(map, { url: 'https://cdn.test/world/world.pmtiles', lib: { addProtocol() {} }, onReady: () => ready++ });
   map.fire('style.load');
@@ -145,21 +148,27 @@ test('createWorldLayers: under the city maps, water drawn again over the land ti
   assert.deepEqual(map.ids(), [
     'background', 'park', 'water', 'landuse_residential', 'waterway',
     'world-countries', 'world-regions', 'world-districts', 'world-water', 'hoods-fill-1', 'building',
+    'world-district-labels', 'hoods-label-1', 'place',
   ]);
+  const names = map.getLayer('world-district-labels');
+  assert.equal(names['source-layer'], 'district-labels');
+  assert.deepEqual(names.layout['text-field'], ['get', 'name']);
+  assert.equal(map.paint['world-district-labels']['text-opacity'].at(-1), 1);
   assert.equal(map.getLayer('world-water')['source-layer'], 'water');
   assert.deepEqual(map.getLayer('world-water').paint, { 'fill-color': '#9ecdf3' });
   assert.equal(map.layout['world-regions'].visibility, 'visible');
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-water']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-water', 'world-district-labels']) assert.equal(map.layout[id].visibility, 'none');
   world.setVisible(true);
   world.setDimmed(true);
   assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0, 'faded out up close');
+  assert.equal(map.paint['world-district-labels']['text-opacity'].at(-1), 0, 'names too');
 
   // a new style (light/dark switch): drawn again, as it was (dimmed, here)
   map.paint = {};
-  map.newStyle(['background', 'water', 'waterway', 'building']);
-  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-districts', 'world-water', 'waterway', 'building']);
+  map.newStyle(['background', 'water', 'waterway', 'building', 'place']);
+  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-districts', 'world-water', 'waterway', 'building', 'world-district-labels', 'place']);
   assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0);
 });
 

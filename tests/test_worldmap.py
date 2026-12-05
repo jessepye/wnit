@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import shapely
 from shapely.geometry import box, mapping, shape
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,6 +142,21 @@ class Land(unittest.TestCase):
         self.assertEqual(districts['Mostly North']['region'], 'North', 'the state it overlaps most')
         self.assertEqual((districts['Borderland']['region'], districts['Borderland']['country']), ('East', 'Eastland'), 'in its own country')
         self.assertEqual(districts['Isle']['region'], 'East', 'the nearest state')
+        # a point for each county's name, inside it
+        labels = {f['properties']['name']: f['geometry']['coordinates'] for f in layers['district-labels']}
+        self.assertEqual(set(labels), set(districts))
+        self.assertEqual(set(layers['district-labels'][0]['properties']), {'name'})
+        self.assertEqual(labels['Upper'], [0.5, 1.5], 'the middle of a square')
+        self.assertTrue(box(4.1, 0.5, 4.2, 0.6).contains(shapely.Point(labels['Isle'])))
+
+    def test_label_point_is_inside_odd_shapes(self):
+        # a C shape: its middle is outside it
+        c = box(0, 0, 3, 3).difference(box(1, 1, 3, 2))
+        self.assertFalse(c.contains(c.centroid))
+        self.assertTrue(c.contains(shapely.Point(world.label_point(c))))
+        # several parts: in the biggest
+        two = shapely.MultiPolygon([box(0, 0, 1, 1), box(5, 5, 9, 9)])
+        self.assertTrue(box(5, 5, 9, 9).contains(shapely.Point(world.label_point(two))))
 
     def test_bbox_keeps_only_shapes_touching_it(self):
         layers = world.land_layers(self.src, bbox=(-1, -1, 3, 3))
@@ -235,6 +251,9 @@ class WholeBuild(unittest.TestCase):
             self.assertEqual(names(5, 7, 13), {'regions': ['Big State'], 'seas': ['Gulf']}, 'no countries past zoom 3, no counties before 6')
             self.assertEqual(names(6, 14, 26), {'regions': ['Big State'], 'districts': ['Big County']})
             self.assertEqual(names(8, 56, 105), {'regions': ['Big State'], 'districts': ['Big County']}, 'every layer down to zoom 8')
+            # the county's name point (-100, 31): from zoom 7, in the tile it's in
+            self.assertEqual(names(7, 28, 52), {'regions': ['Big State'], 'districts': ['Big County'], 'district-labels': ['Big County']})
+            self.assertEqual(names(8, 56, 104), {'regions': ['Big State'], 'districts': ['Big County'], 'district-labels': ['Big County']})
 
 
 if __name__ == '__main__':
