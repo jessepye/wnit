@@ -44,7 +44,7 @@ The neighborhood maps add, roughly:
 
 | Piece | What it costs |
 |---|---|
-| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$2 for the first run of the 181-city list, then about $2 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
+| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$5 for the first run of the 517 listed cities, then about $5 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
@@ -71,7 +71,7 @@ Suggested answers to the prompts:
 
 | Prompt | Answer |
 |---|---|
-| Stack Name | `wnit-cache` |
+| Stack Name | `wnit` (what `deploy.sh` uses) |
 | AWS Region | your region, e.g. `us-east-2` |
 | Parameter AllowedOrigins | `*` for now (lock it down below) |
 | Parameter ContactEmail | optional: an address OSM's operators can reach you at |
@@ -100,8 +100,8 @@ curl -s -D - -o /dev/null "$URL/nominatim/reverse?lat=30.306&lon=-97.729&zoom=18
 ```
 
 Then look around the console:
-- **DynamoDB → Tables → (wnit-cache-CacheTable-…) → Explore table items** shows each cached answer, plus `ratelimit#nominatim`, the shared slot clock.
-- **Lambda → wnit-cache-ApiFunction-… → Monitor** shows request counts, errors, duration and the logs.
+- **DynamoDB → Tables → (wnit-CacheTable-…) → Explore table items** shows each cached answer, plus `ratelimit#nominatim`, the shared slot clock.
+- **Lambda → wnit-ApiFunction-… → Monitor** shows request counts, errors, duration and the logs.
 
 ## Point the website at it
 
@@ -138,7 +138,10 @@ How it fits together (the whole story, with pictures of the results: [docs/NEIGH
      --payload '{"seed": true, "batch": 1000}' --cli-binary-format raw-in-base64-out out.json && cat out.json
    # {"queued": 517, "due": 517}
    ```
-   (`"batch": 1000` queues every city that is due at once; the daily schedule queues 10.) While this first backlog builds, a visitor's new city waits in line behind it. They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
+   (`"batch": 1000` queues every city that is due at once; the daily schedule queues 10.) They take a few hours in all, two at a time. A visitor's new city doesn't wait behind them: it's built right away, alongside. Watch them arrive: the `AWS: N cities` line on the site with `?debug`, **S3 → (wnit-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-BuilderFunction-…**. To follow along in CloudShell (one line per city: `{"built": "tokyo-jp", …}`, `… no map`, or an error; once a day the seed's `{"seed": 10, "due": …}`):
+   ```sh
+   F=$(aws cloudformation describe-stacks --stack-name wnit --query "Stacks[0].Outputs[?OutputKey=='BuilderFunctionName'].OutputValue" --output text); aws logs tail "/aws/lambda/$F" --since 1d --follow --format short --filter-pattern '?"built" ?"seed" ?"no map" ?ERROR'
+   ```
 2. Point the website at both (in `index.html`), then commit and publish:
    ```html
    <meta name="wnit-api" content="https://abc123....lambda-url.us-east-2.on.aws/" />
@@ -177,6 +180,11 @@ One-time setup, about 5 minutes. All of it works from a phone:
      ```
 2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Secrets → New repository secret** (straight there: `https://github.com/<you>/wnit/settings/secrets/actions/new`). Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. Make it a secret, not a variable: the repository is public, and so are its Actions logs, which would show a variable's value and with it your AWS account ID.
 3. **Deploy once by hand** to check: **Actions → Deploy AWS → Run workflow**. It takes about 5 minutes, and the run's summary lists the stack's outputs.
+   - If it stops at `configure-aws-credentials` with "Not authorized to perform sts:AssumeRoleWithWebIdentity", either the secret isn't the role's ARN, or GitHub names the repository differently from what the role expects. AWS logs each refused attempt with the name GitHub sent (after a few minutes). In CloudShell:
+     ```sh
+     aws cloudtrail lookup-events --region us-east-1 --max-results 5 --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRoleWithWebIdentity --query 'Events[].CloudTrailEvent' --output json | python3 -c 'import json,sys; [print(e["eventTime"], e.get("errorCode","ok"), e["userIdentity"].get("principalId")) for e in map(json.loads, json.load(sys.stdin))]'
+     ```
+     The end of each line is what GitHub sent, e.g. `repo:jessepye@6635570/wnit@1463329943:ref:refs/heads/main`: the owner's and the repository's GitHub numbers, which the role's `OwnerId` and `RepositoryId` must match. For a token that says `repo:jessepye/wnit:ref:refs/heads/main` instead, set both to empty. Then update the role (step 1's `deploy` command, with `--parameter-overrides OwnerId=… RepositoryId=…`) and re-run the failed run.
 
 **Who can deploy:** anyone who can push or merge to `main`. The stack creates its own IAM roles, so in practice that means they can change anything in the AWS account. Keep write access to the repository to yourself.
 

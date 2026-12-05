@@ -11,6 +11,19 @@ Parameters:
     Type: String
     Default: jessepye/wnit
     Description: The GitHub repository (owner/name) allowed to deploy.
+  OwnerId:
+    Type: String
+    Default: '6635570'
+    Description: >-
+      GitHub's number for the repository's owner. GitHub names a repository by its owner's
+      and its own numbers in the token ("repo:jessepye@6635570/wnit@1463329943:ref:..."),
+      so a repository deleted and made again under the same name can't deploy. Both numbers
+      are public: https://api.github.com/repos/<owner>/<name> ("id", and the owner's "id").
+      Leave both empty for tokens that name it the old way ("repo:jessepye/wnit:ref:...").
+  RepositoryId:
+    Type: String
+    Default: '1463329943'
+    Description: GitHub's number for the repository (see OwnerId).
   Branch:
     Type: String
     Default: main
@@ -25,6 +38,7 @@ Parameters:
 
 Conditions:
   MakeProvider: !Equals [!Ref CreateGitHubProvider, 'true']
+  ByNumber: !Not [!Equals [!Ref RepositoryId, '']]
 
 Resources:
   GitHubProvider:
@@ -58,8 +72,15 @@ Resources:
               StringEquals:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
                 # Pushes to other branches, pull requests and forks get a different
-                # "sub" and are refused.
-                'token.actions.githubusercontent.com:sub': !Sub 'repo:${Repository}:ref:refs/heads/${Branch}'
+                # "sub" and are refused. AWS's log of a refused attempt shows the "sub"
+                # GitHub sent (server/README.md, "Deploy from GitHub").
+                'token.actions.githubusercontent.com:sub': !If
+                  - ByNumber
+                  - !Sub
+                    - 'repo:${Owner}@${OwnerId}/${Name}@${RepositoryId}:ref:refs/heads/${Branch}'
+                    - Owner: !Select [0, !Split ['/', !Ref Repository]]
+                      Name: !Select [1, !Split ['/', !Ref Repository]]
+                  - !Sub 'repo:${Repository}:ref:refs/heads/${Branch}'
       # The stack creates its own IAM roles, which makes any narrower policy equal to
       # this one in practice. The real limit is the condition above: only code merged
       # into main can use it.

@@ -239,7 +239,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 - **git** records the project's history as a series of **commits** (snapshots with a message). **GitHub** hosts that history online.
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
 - **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `https://whatneighborhoodisthis.com/` (the `CNAME` file in the repo tells GitHub Pages which domain to answer for; the old `www.jessepye.com/wnit/` address redirects there). The short `wnit.app` is a separate tiny site that forwards to it (`scripts/redirect-site/`).
-- The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) is deployed separately from your own computer with `sam build && sam deploy` (see `server/README.md`).
+- The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) deploys separately: GitHub Actions runs `server/deploy.sh` after every merge to `main` that changes `server/` or `scripts/hoodmap/` (`.github/workflows/deploy-aws.yml`). No AWS keys are stored in GitHub; each run borrows an AWS role for an hour. It also runs by hand, from GitHub or from a computer signed in to AWS (see `server/README.md`).
 
 ---
 
