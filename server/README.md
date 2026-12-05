@@ -177,6 +177,11 @@ One-time setup, about 5 minutes. All of it works from a phone:
      ```
 2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Secrets → New repository secret** (straight there: `https://github.com/<you>/wnit/settings/secrets/actions/new`). Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. Make it a secret, not a variable: the repository is public, and so are its Actions logs, which would show a variable's value and with it your AWS account ID.
 3. **Deploy once by hand** to check: **Actions → Deploy AWS → Run workflow**. It takes about 5 minutes, and the run's summary lists the stack's outputs.
+   - If it stops at `configure-aws-credentials` with "Not authorized to perform sts:AssumeRoleWithWebIdentity", either the secret isn't the role's ARN, or GitHub names the repository differently from what the role expects. AWS logs each refused attempt with the name GitHub sent (after a few minutes). In CloudShell:
+     ```sh
+     aws cloudtrail lookup-events --region us-east-1 --max-results 5 --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRoleWithWebIdentity --query 'Events[].CloudTrailEvent' --output json | python3 -c 'import json,sys; [print(e["eventTime"], e.get("errorCode","ok"), e["userIdentity"].get("principalId")) for e in map(json.loads, json.load(sys.stdin))]'
+     ```
+     The end of each line is what GitHub sent, e.g. `repo:jessepye@6635570/wnit@1463329943:ref:refs/heads/main`: the owner's and the repository's GitHub numbers, which the role's `OwnerId` and `RepositoryId` must match. For a token that says `repo:jessepye/wnit:ref:refs/heads/main` instead, set both to empty. Then update the role (step 1's `deploy` command, with `--parameter-overrides OwnerId=… RepositoryId=…`) and re-run the failed run.
 
 **Who can deploy:** anyone who can push or merge to `main`. The stack creates its own IAM roles, so in practice that means they can change anything in the AWS account. Keep write access to the repository to yourself.
 
