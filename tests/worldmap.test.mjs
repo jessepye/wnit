@@ -38,8 +38,14 @@ test('opacities: countries far out, then states, counties closer in, handed over
   const dimmed = opacities(t, { dimmed: true });
   assert.deepEqual(stops(dimmed['world-districts']), [6, 0, 7, t.land, 8, t.land, 9, 0]);
   // county names come in with the county tints, and leave with them where a city map takes over
-  assert.deepEqual(stops(o['world-district-labels']), [7, 0, 7.75, 1]);
-  assert.deepEqual(stops(dimmed['world-district-labels']), [7, 0, 7.75, 1, 8, 1, 9, 0]);
+  assert.deepEqual(stops(o['world-district-labels']), [7.8, 0, 8.1, 1]);
+  assert.deepEqual(stops(dimmed['world-district-labels']), [7.8, 0, 8.1, 1, 9, 0], 'gone by 9, with the county tints');
+  // every fade's zooms go up (MapLibre rejects them otherwise)
+  for (const expr of [...Object.values(o), ...Object.values(dimmed)]) {
+    const z = stops(expr).filter((_, i) => i % 2 === 0);
+    assert.deepEqual(z, [...z].sort((a, b) => a - b), JSON.stringify(expr));
+    assert.equal(new Set(z).size, z.length);
+  }
   // a city map takes over only from zoom 8 (when its data loads), so nothing jumps at 8
   assert.ok(WORLD_FILL.dark.land < THEME.dark.fill && WORLD_FILL.light.land < THEME.light.fill, 'fainter than the city maps');
 });

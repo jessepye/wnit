@@ -210,10 +210,10 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 | 3 to 4 | countries fading into states and provinces |
 | 4 to 6 | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
 | 6 to 7 | states fading into counties and districts |
-| 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…), with their names |
+| 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…), named from 8 |
 | 8 to 9, near a city with a map | the county's tint and name fade out and the city's neighborhoods take over |
 
-**Names.** From zoom 7, each county's name is written on it in small gray capitals ("WILLIAMSON COUNTY"), quieter than the towns. The basemap already names countries and states, so those aren't repeated. A town always wins a tight spot: the county's name is drawn under the basemap's town names, and when a town sits on the county's name point, the name moves just above or below it, or beside it. Where there's still no room, it waits for the next zoom.
+**Names.** From zoom 8, each county's name is written on it in small, pale, thin capitals ("WILLIAMSON COUNTY"): the quietest text on the map, so the towns and cities always read first. Each name keeps some room around it, so the map doesn't fill up with them. The basemap already names countries and states, so those aren't repeated. A town always wins a tight spot: the county's name is drawn under the basemap's town names, and when a town sits on the county's name point, the name moves just above or below it, or beside it. Where there's still no room, it waits for the next zoom.
 
 The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
 

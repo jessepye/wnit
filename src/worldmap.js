@@ -13,8 +13,9 @@
 //   seas        not drawn: the named seas, to name the water a pin lands in
 //
 // Counties get their names written on the map too (one point each, from the
-// 'district-labels' layer), from zoom 7 on, under the basemap's town names so
-// a town always wins a tight spot. The basemap already names countries and states.
+// 'district-labels' layer), from zoom 8 on: small, pale and thin, and under the
+// basemap's town names, so towns always read first and win a tight spot. The
+// basemap already names countries and states.
 //
 // The same file answers "where is this?" without asking anyone (createWorldLookup):
 // the shapes under the pin name its county, state and country, or its sea, and
@@ -53,14 +54,15 @@ const SWAP = [3, 4];
 const DOWN = [6, 7];
 /** Where a city's neighborhood map is in view, the county tint fades out over these zooms. */
 const HAND_OVER = [8, 9];
-/** County names fade in over these zooms (the tiles carry them from 7). */
-const NAMES = [7, 7.75];
-/** County names: quieter than the city maps' neighborhood names (src/hoodmap.js THEME). */
+/** County names fade in over these zooms (the tiles carry them from 7), once the counties are big enough to name. */
+const NAMES = [7.8, 8.1];
+/** County names: the quietest text on the map, so town and city names (src/mapstyle.js placeText:
+ * near-black by day, warm orange at night) always read first. Thin, pale, small, spaced out. */
 export const WORLD_TEXT = {
-  light: { color: 'rgba(72, 60, 54, 0.8)', halo: 'rgba(246, 247, 248, 0.9)' },
-  dark: { color: 'rgba(225, 231, 240, 0.78)', halo: 'rgba(27, 35, 48, 0.9)' },
+  light: { color: 'rgba(95, 99, 104, 0.62)', halo: 'rgba(255, 255, 255, 0.85)' },
+  dark: { color: 'rgba(170, 179, 193, 0.55)', halo: 'rgba(27, 35, 48, 0.85)' },
 };
-const NAME_SIZE = ['interpolate', ['linear'], ['zoom'], 7, 9.5, 10, 11.5, 13, 13];
+const NAME_SIZE = ['interpolate', ['linear'], ['zoom'], 7.5, 9, 10, 10.5, 13, 12];
 /** The zooms each layer's tiles carry (scripts/worldmap/build.py). */
 const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], seas: [0, 8] };
 
@@ -87,7 +89,7 @@ export function opacities(t, { dimmed = false } = {}) {
   const zoom = ['interpolate', ['linear'], ['zoom']];
   return {
     'world-district-labels': dimmed
-      ? [...zoom, NAMES[0], 0, NAMES[1], 1, HAND_OVER[0], 1, HAND_OVER[1], 0]
+      ? [...zoom, NAMES[0], 0, NAMES[1], 1, HAND_OVER[1], 0]
       : [...zoom, NAMES[0], 0, NAMES[1], 1],
     'world-countries': [...zoom, SWAP[0], t.land, SWAP[1], 0],
     'world-regions': [...zoom, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
@@ -211,17 +213,17 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
         minzoom: NAMES[0],
         layout: {
           'text-field': ['get', 'name'],
-          'text-font': ['Noto Sans Bold'],
+          'text-font': ['Noto Sans Regular'],
           'text-size': NAME_SIZE,
           'text-transform': 'uppercase',
-          'text-letter-spacing': 0.1,
+          'text-letter-spacing': 0.14,
           'text-max-width': 7,
-          'text-padding': 6,
+          'text-padding': 14, // room around each name: fewer of them, an uncluttered map
           // a town's name on the county's point: try just above or below it, then beside it
           'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
           'text-radial-offset': 1.4,
         },
-        paint: { 'text-color': text.color, 'text-halo-color': text.halo, 'text-halo-width': 1.3, 'text-halo-blur': 0.5 },
+        paint: { 'text-color': text.color, 'text-halo-color': text.halo, 'text-halo-width': 1, 'text-halo-blur': 0.5 },
       },
       names,
     );

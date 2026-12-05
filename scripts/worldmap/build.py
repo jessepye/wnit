@@ -42,7 +42,7 @@ LAND = {
     'districts': {'file': 'adm2.geojson', 'minzoom': 6, 'maxzoom': 8, 'simplify': 0.005},
 }
 SEAS = {'minzoom': 0, 'maxzoom': 8}
-# One point per county, where the map writes its name (from zoom 7, as the county tints come in).
+# One point per county, where the map writes its name (src/worldmap.js shows them from zoom 8).
 LABELS = {'minzoom': 7, 'maxzoom': 8}
 COLORS = 5   # slots 0-4: the city maps' first five tints; 5 (gray) only if a shape has no slot left
 ATTRIBUTION = ('<a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> (CC BY), '
