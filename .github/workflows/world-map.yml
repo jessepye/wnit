@@ -1,0 +1,94 @@
+# Builds the world map (scripts/worldmap/: every country and state or province, plus the
+# named seas for naming water, as one PMTiles file of about 35 MB) and puts it next to the
+# city maps on CloudFront, at world/world.pmtiles, where the site looks for it
+# (src/worldmap.js). Until it's there the site simply shows no world map.
+#
+# Runs after a merge to main that changes the build, and by hand: Actions -> World map ->
+# Run workflow. About 10 minutes.
+#
+# Uses the same AWS role as "Deploy AWS" (server/README.md, "Deploy from GitHub"), so it's
+# off until the AWS_DEPLOY_ROLE_ARN repository secret is set, and only runs on main. The
+# logs are public: the account ID is masked and the bucket's name isn't printed.
+name: World map
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/worldmap/**'
+      - 'data/seas.json'
+      - '.github/workflows/world-map.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the run ask GitHub for the token AWS trades for access
+
+concurrency:
+  group: world-map
+  cancel-in-progress: true   # a newer build replaces this one anyway
+
+jobs:
+  # A job's `if` can't read secrets, so this job checks whether the role is set.
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -n "$ROLE" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not built. Uploads from GitHub are off until the AWS_DEPLOY_ROLE_ARN repository secret is set (server/README.md, 'Deploy from GitHub')."
+          fi
+
+  build:
+    needs: setup
+    if: needs.setup.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tippecanoe
+          python -m pip install --quiet -r scripts/hoodmap/requirements.txt
+
+      - name: Download the shapes (about 800 MB, each checked against its SHA-256)
+        run: scripts/worldmap/fetch.sh
+
+      - name: Tests
+        run: python -m unittest tests.test_worldmap
+
+      - name: Build
+        run: python scripts/worldmap/build.py
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Upload
+        run: |
+          resource() {
+            aws cloudformation describe-stack-resource --stack-name wnit --logical-resource-id "$1" \
+              --query StackResourceDetail.PhysicalResourceId --output text
+          }
+          bucket=$(resource HoodsBucket)
+          echo "::add-mask::$bucket"
+          # Browsers keep it a day; a new build replaces it in place (map tiles read by byte
+          # range notice the change), and CloudFront is told to drop its copy.
+          aws s3 cp scripts/worldmap/out/world.pmtiles "s3://$bucket/world/world.pmtiles" \
+            --content-type application/vnd.pmtiles --cache-control 'public, max-age=86400' --only-show-errors
+          aws cloudfront create-invalidation --distribution-id "$(resource HoodsCdn)" --paths '/world/*' > /dev/null
+          echo "World map uploaded ($(du -h scripts/worldmap/out/world.pmtiles | cut -f1)): world/world.pmtiles, next to the city maps" >> "$GITHUB_STEP_SUMMARY"

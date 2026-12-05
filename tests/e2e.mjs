@@ -408,6 +408,55 @@ if (!LIVE) {
     assert.match(await text(page, '#about-why'), /WNIT's own neighborhood map/);
   });
 
+  // The world map (src/worldmap.js) from a small file of Texas, northern Mexico and the Gulf
+  // (scripts/worldmap/build.py --bbox), on a one-layer stand-in for the basemap so it draws.
+  const WORLD = `${BASE}?world=tests/fixtures/world/world-test.pmtiles`;
+  const blankStyle = (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'background', type: 'background' }] }) });
+  await scenario('world map: faint colors outside the cities, "Map colors" On/Off, the city map up close', STILL, async (page) => {
+    await page.route('https://tiles.openfreemap.org/styles/**', blankStyle);
+    await page.goto(WORLD);
+    await page.waitForFunction(() => window.wnit.world.available && window.wnit.map.getLayer('world-regions'), null, { timeout: 15000 });
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-100, 31], zoom: 6 })); // West Texas
+    await page.locator('.hoodbar[data-world] .hoodbar-pill', { hasText: 'Map colors' }).click();
+    await page.locator('.hoodbar-title', { hasText: 'Map colors · Texas' }).waitFor({ timeout: 10000 });
+    assert.deepEqual(await page.locator('.hoodbar-modes button:visible').allTextContents(), ['OnOn', 'OffOff'], 'just On and Off');
+    await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
+    const visibility = () => page.evaluate(() => window.wnit.map.getLayoutProperty('world-regions', 'visibility'));
+    assert.equal(await visibility(), 'visible');
+
+    await page.locator('.hoodbar [data-mode="off"]').click();
+    await page.waitForFunction(() => window.wnit.hoods.mode === 'off' && !window.wnit.world.visible);
+    assert.equal(await visibility(), 'none');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.hoods')), 'off', 'one setting for both maps');
+    await page.locator('.hoodbar [data-mode="auto"]').click();
+    await page.waitForFunction(() => window.wnit.hoods.mode === 'auto' && window.wnit.world.visible);
+
+    // the Gulf: water stays plain, so no color and no name
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-94, 26], zoom: 6 }));
+    await page.waitForFunction(() => document.querySelector('.hoodbar-title').textContent.trim() === 'Map colors', null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.wnit.map.getLayer('world-seas')), undefined);
+
+    // Austin up close: the city's own map and all its levels; the state's tint fades out
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-97.74, 30.3], zoom: 11 }));
+    await page.locator('.hoodbar-title', { hasText: 'Neighborhood map · Austin' }).waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('.hoodbar[data-world]').count(), 0);
+    assert.equal(await page.locator('.hoodbar-modes button:visible').count(), 5);
+    assert.equal(await page.locator('.hoodbar [data-mode="auto"] .long').textContent(), 'Auto');
+    assert.equal(await page.evaluate(() => window.wnit.map.getPaintProperty('world-regions', 'fill-opacity').at(-1)), 0);
+  });
+
+  await scenario('world map: no file yet -> the site as before (no switcher out in the country)', STILL, async (page) => {
+    await page.route('https://tiles.openfreemap.org/styles/**', blankStyle);
+    await page.goto(`${BASE}?world=tests/fixtures/world/missing.pmtiles`);
+    await page.waitForFunction(() => window.wnit.map.getLayer('hood-fill'), null, { timeout: 15000 });
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-100, 31], zoom: 6 }));
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => window.wnit.world.available), false);
+    assert.equal(await page.locator('.hoodbar').isHidden(), true);
+    assert.equal(await page.evaluate(() => window.wnit.map.getLayer('world-regions')), undefined);
+  });
+
   await scenario('?debug shows what the neighborhood map loaded, for phones without developer tools', GPS, async (page) => {
     await page.goto(`${BASE}?debug`);
     await hood(page, /^Hyde Park$/);

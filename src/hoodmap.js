@@ -619,18 +619,23 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
 // --------------------------------------------------------------- switcher
 
+const WORLD_BLURB = 'A faint color for each country, and each state or province. Cities with a neighborhood map show theirs up close';
+
 const ICON = {
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',
   collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',
 };
 
 /**
- * The small "Neighborhood map" control. It shows only while the map is near
- * a city with a map, folded into a "Neighborhoods" pill until you open it
- * (open or folded is remembered on the device). While a new city's map is
- * being made, the pill says so.
+ * The small "Neighborhood map" control. It shows while the map is near a city
+ * with a map, folded into a "Neighborhoods" pill until you open it (open or
+ * folded is remembered on the device). While a new city's map is being made,
+ * the pill says so.
+ *
+ * With the world map (`world`, src/worldmap.js) it shows everywhere else too, as
+ * "Map colors" with just On and Off (the same setting: Off turns off both).
  */
-export function mountSwitcher(layers, { onChange = () => {}, storage = null } = {}) {
+export function mountSwitcher(layers, { onChange = () => {}, storage = null, world = null } = {}) {
   const box = document.createElement('div');
   box.className = 'hoodbar';
   box.setAttribute('role', 'group');
@@ -656,7 +661,8 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null } = 
   const title = document.createElement('p');
   title.className = 'hoodbar-title';
   const where = document.createElement('span');
-  title.append('Neighborhood map ', where);
+  const titleText = document.createTextNode('Neighborhood map ');
+  title.append(titleText, where);
   const fold = document.createElement('button');
   fold.type = 'button';
   fold.className = 'hoodbar-fold';
@@ -713,6 +719,8 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null } = 
     b.title = MODE_INFO[m].blurb;
     b.dataset.mode = m;
     b.addEventListener('click', async () => {
+      // "On" for the world map: already on at any level
+      if (box.hasAttribute('data-world') && m === 'auto' && layers.mode !== 'off') return sync();
       try {
         await layers.setMode(m);
         onChange(m);
@@ -740,13 +748,33 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null } = 
   };
   function sync() {
     const asking = ASKING[layers.request?.status] || '';
-    box.hidden = !layers.nearby() && !asking;
+    const hoodsHere = layers.nearby() || Boolean(asking);
+    const worldOnly = !hoodsHere && Boolean(world?.available);
+    box.hidden = !hoodsHere && !worldOnly;
     box.toggleAttribute('data-asking', Boolean(asking));
+    box.toggleAttribute('data-world', worldOnly);
+    box.setAttribute('aria-label', worldOnly ? 'Map colors' : 'Neighborhood map');
+    titleText.textContent = worldOnly ? 'Map colors ' : 'Neighborhood map ';
+    for (const b of buttons) {
+      const m = b.dataset.mode;
+      b.hidden = worldOnly && m !== 'auto' && m !== 'off';
+      const on = worldOnly && m === 'auto';
+      b.querySelector('.long').textContent = on ? 'On' : MODE_INFO[m].label;
+      b.querySelector('.short').textContent = on ? 'On' : MODE_INFO[m].short;
+      b.title = on ? WORLD_BLURB : MODE_INFO[m].blurb;
+      b.setAttribute('aria-pressed', String(worldOnly && m === 'auto' ? layers.mode !== 'off' : m === layers.mode));
+    }
+    if (worldOnly) {
+      const place = world.nameInView?.();
+      where.textContent = place ? `· ${place.name}` : '';
+      pillText.textContent = 'Map colors';
+      status.textContent = layers.mode === 'off' ? MODE_INFO.off.blurb : `${WORLD_BLURB}.`;
+      return;
+    }
     const city = layers.cityInView();
     where.textContent = city ? `· ${city.name}` : asking ? '· new' : '';
     const making = asking && !city && layers.request?.status !== 'busy' && !/error|failed/.test(layers.request?.status);
     pillText.textContent = making ? 'Making a map…' : 'Neighborhoods';
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === layers.mode));
     const l = layers.level;
     if (asking && !layers.cityInView()) status.textContent = asking;
     else if (!l) status.textContent = MODE_INFO.off.blurb;

@@ -17,6 +17,7 @@ const TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.pmtiles': 'application/vnd.pmtiles',
 };
 
 /**
@@ -34,7 +35,22 @@ export function startServer(port = 8000, host = '127.0.0.1', { blankConfig = fal
       if (blankConfig && extname(file) === '.html') {
         body = body.toString('utf8').replace(/(<meta name="wnit-(?:api|hoods|ads)" content=")[^"]*"/g, '$1"');
       }
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      const type = TYPES[extname(file)] || 'application/octet-stream';
+      // Byte ranges, like GitHub Pages and CloudFront: map tiles in one file (.pmtiles) are read a piece at a time.
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(range[2] ? Number(range[2]) : Infinity, body.length - 1);
+        if (start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${body.length}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${body.length}`, 'Cache-Control': 'no-cache' });
+        res.end(body.subarray(start, end + 1));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
       res.end(body);
     } catch (err) {
       res.writeHead(err.code === 'EACCES' ? 403 : 404, { 'Content-Type': 'text/plain' });

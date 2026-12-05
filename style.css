@@ -918,6 +918,10 @@ body[data-ads-off] .ads-corner {
   cursor: pointer;
 }
 
+.hoodbar-modes button[hidden] {
+  display: none;
+}
+
 .hoodbar-modes button[aria-pressed='true'] {
   background: var(--fg);
   border-color: var(--fg);

@@ -199,3 +199,46 @@ Things that still matter at world scale:
 - **Packaging:** one JSON file per city is fine for hundreds of cities. Beyond that, vector tiles ([PMTiles](https://docs.protomaps.com/pmtiles/)) let MapLibre load only what's on screen. This is Phase 4 in the [roadmap](ROADMAP.md).
 - **Better inputs:** OpenStreetMap's full data (from Geofabrik extracts) has each label's own Wikidata link and any neighborhood outlines mappers drew. That beats matching by name, and it suits a batch build better than tiles.
 - **Licensing:** shapes derived from OpenStreetMap must be shared under the ODbL, and Zillow's boundaries are CC BY-SA. Mixing two share-alike licenses in one file is murky. Before going big in the US, use cities' own planning-area files from their open data portals (check each license) instead of Zillow's copy.
+
+## The rest of the world
+
+Outside the cities with a neighborhood map, the map still gets color: every country and every state or province has a faint tint of its own. Water stays the basemap's plain blue. It's the same idea one level up: nested shapes, each with a color none of its neighbors has, drawn under the streets, with the city maps on top.
+
+| Zoom | Shows |
+|---|---|
+| below 3 | countries |
+| 3 to 4 | countries fading into states and provinces |
+| 4 and closer | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
+| 8 to 9, near a city with a map | the state's tint fades out and the city's neighborhoods take over |
+
+The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
+
+**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 35 MB) with three layers:
+
+- `countries` and `regions` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country with no gaps or overlaps along shared borders. 218 countries and 3,223 states and provinces.
+- `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in without a lookup (next step, below). 101 seas.
+
+Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. A state's properties carry its country's name, for answers (next step, below).
+
+```sh
+scripts/worldmap/fetch.sh                  # the inputs, once: about 800 MB, each checked by its SHA-256
+python3 scripts/worldmap/build.py          # about 2 minutes -> scripts/worldmap/out/world.pmtiles
+python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles   # a small one for tests
+```
+
+Cutting the shapes into tiles is [tippecanoe](https://github.com/felt/tippecanoe)'s job (`apt install tippecanoe` or `brew install tippecanoe`).
+
+**Where it lives.** GitHub Actions builds it after every merge to `main` that changes `scripts/worldmap/` (`.github/workflows/world-map.yml`, or run it by hand from the Actions tab) and uploads it to the city maps' S3 bucket as `world/world.pmtiles`. The site looks for it next to the city maps: `<meta name="wnit-hoods">` ends in `/hoods/`, the world map is at `/world/world.pmtiles`. Until it's there, the site just shows no world map. On localhost, `?world=<file>` points the site at another one (`?world=scripts/worldmap/out/world.pmtiles` after a local build; `npm start` serves byte ranges, which PMTiles needs).
+
+**Known issues:**
+
+- **Up close, one tint fills the screen** where a state is big and there's no city map (West Texas at zoom 10 is all violet). Counties, next, break that up.
+- **The borders are geoBoundaries', not OpenStreetMap's**, so up close a tint's edge can sit a little off the basemap's border line.
+- tippecanoe 2.49 dropped some big shapes (Texas, the US, most of Europe) when the features of one run carried their own zoom ranges, so each layer is tiled on its own and the three are joined with `tile-join`.
+- About 30 state names in geoBoundaries are garbled the classic way ("RegiÃ³n de Atacama": UTF-8 read as Latin-1 somewhere upstream). The build puts them back.
+
+**Next** ([roadmap](ROADMAP.md), Phase 4):
+
+1. **Counties and districts** (geoBoundaries' ADM2, about 50,000 shapes) from zoom 6 or so.
+2. **Answers from the shapes:** the card names the county, state, country or sea at the pin straight from these tiles, so a spot in the desert or at sea answers at once, with no Nominatim lookup.
+3. **Towns, later:** no free set of town boundaries covers the world evenly yet (OpenStreetMap's are patchy outside Europe and North America; the US Census has every US place).
