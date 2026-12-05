@@ -414,6 +414,19 @@ class Builder(unittest.TestCase):
         aws_builder.Aws.sqs.sent.clear()
         self.assertEqual(aws_builder.seed(today=today, batch=500), {'queued': 3, 'due': 3})
 
+    def test_seed_refreshes_maps_built_on_demand_too(self):
+        # a city a visitor looked at, half a year ago: rebuilt like a listed one (plan finds its
+        # map by Wikidata id). Not a big city's second map, nor one with no Wikidata id.
+        self.publish((entry('lubbock-us', [[-102, 33.4], [-101.7, 33.7]], wikidata='Q49218', built='2026-05-01'), box(-102, 33.4, -101.7, 33.7)),
+                     (entry('lubbock-us-part2', [[-101.7, 33.4], [-101.5, 33.7]], wikidata='Q49218', built='2026-05-01'), box(-101.7, 33.4, -101.5, 33.7)),
+                     (entry('nowhere-xx', [[5, 5], [6, 6]], built='2026-01-01'), box(5, 5, 6, 6)),
+                     (entry('fresh-xx', [[0, 0], [1, 1]], wikidata='Q1', built='2026-11-20'), box(0, 0, 1, 1)))
+        real = aws_builder.listed_cities
+        aws_builder.listed_cities = lambda: [{'name': 'Fresh', 'lat': 0.5, 'lon': 0.5, 'wikidata': 'Q1'}]
+        self.addCleanup(lambda: setattr(aws_builder, 'listed_cities', real))
+        self.assertEqual(aws_builder.seed(today=datetime.date(2026, 12, 2), batch=10), {'queued': 1, 'due': 1})
+        self.assertEqual(aws_builder.Aws.sqs.sent, [{'lat': 33.55, 'lon': -101.85, 'name': 'Lubbock', 'wikidata': 'Q49218', 'population': None}])
+
     def test_seed_passes_over_cities_that_came_out_with_no_map(self):
         # Plano has too few neighborhood names on OpenStreetMap for a map: without a note of
         # that, it would be first in line again every day, and a few such cities would block the list

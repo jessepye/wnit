@@ -127,7 +127,7 @@ export function createCacheService({
   fetchImpl = (...a) => globalThis.fetch(...a),
   userAgent = 'wnit-cache/0.3 (+https://github.com/jessepye/wnit)',
   contactEmail = '',
-  cacheDays = 30,
+  cacheDays = 90,
   maxWaitMs = 10000,
   intervals = {},
   now = () => Date.now(),

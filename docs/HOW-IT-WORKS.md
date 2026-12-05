@@ -21,9 +21,11 @@ flowchart LR
   photon["Photon (komoot)"]
   esri["Esri geocoder"]
   cache["Optional: WNIT cache on AWS<br/>(Lambda + DynamoDB)"]
+  cdn["WNIT's maps on AWS<br/>(S3 + CloudFront): neighborhood maps,<br/>world map of countries, states, counties, seas"]
   you -->|"1 download the app"| pages
   you -->|"2 draw the map, read labels"| tiles
-  you -->|"3 look up names"| nom
+  you -->|"2 colors + names from our own maps"| cdn
+  you -->|"3 look up what our maps can't tell"| nom
   you -.->|"only when comparing"| photon
   you -.->|"only when comparing"| esri
   you -.->|"if configured, instead of 3"| cache
@@ -63,7 +65,7 @@ These are **vector tiles**: instead of a picture, each tile holds *data* (shapes
 
 How the data looks (colors, line widths, fonts) comes from a separate **style** file. We use OpenFreeMap's "Positron" style, and `src/mapstyle.js` recolors it as it loads with a day or a night palette modeled on Google Maps. In both, streets are *lighter* than the land, highways are warm, water is blue and parks are green, because those are the cues people find their way by. The tests check that every label passes the standard readability bar (WCAG contrast 4.5:1).
 
-On top of the basemap, WNIT draws faint colors of its own, under the streets: each city's neighborhood map ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) and, everywhere else, the **world map**, a color for every country and every state or province (water stays plain). The world map is a single **PMTiles** file: all its tiles packed into one 35 MB file on CloudFront. The browser never downloads the whole file; it asks for just the bytes of the tiles on screen ("bytes 1,204,000 to 1,260,000, please"), a standard web feature called a *range request*.
+On top of the basemap, WNIT draws faint colors of its own, under the streets: each city's neighborhood map ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) and, everywhere else, the **world map**, a color for every country far out, every state or province closer in, and every county or district closer still (water stays plain). The world map is a single **PMTiles** file: all its tiles packed into one 80 MB file on CloudFront. The browser never downloads the whole file; it asks for just the bytes of the tiles on screen ("bytes 1,204,000 to 1,260,000, please"), a standard web feature called a *range request*.
 
 ### Step 4: what is this place called?
 
@@ -71,7 +73,8 @@ This is the heart of WNIT. It asks several **sources**, each turning a coordinat
 
 | Source | What it is | Where it lives |
 |---|---|---|
-| **Map labels** | The neighborhood names printed on the map, from OpenStreetMap | Inside the map tiles from step 3 |
+| **WNIT's world map** | Every country, state and county (geoBoundaries), and the named seas | The world map file from step 3, on CloudFront |
+| **Map labels** | The neighborhood and town names printed on the map, from OpenStreetMap | Inside the map tiles from step 3 |
 | **Nominatim** | OpenStreetMap's official geocoder | Free public API, max **1 request per second** |
 | **Zillow** | 6,957 neighborhood *boundaries* in 151 US cities (2015) | Files shipped with this site in `data/zillow/` |
 | **Photon** | A different geocoder built on the same OpenStreetMap data | Free public API (komoot) |
@@ -90,7 +93,8 @@ That one fact explains a lot of WNIT's behavior. Points give us *names*, areas g
 - **Map labels** (`src/labels.js`): the app takes the tile(s) under your pin and reads the `place` layer, a list of labels with positions and a class (`neighbourhood`, `quarter`, `suburb`). Then it picks the **nearest** one. Bigger areas count as a little closer: a *suburb* label 140 m away beats a small *neighbourhood* label 570 m away, which is how Houston's "Third Ward" wins. It reads the tile format itself (protobuf, a compact binary format) with about 100 lines of code, checked against Mapbox's official decoder.
 - **Nominatim** (`src/nominatim.js`, `src/sources.js`): the app asks for the address at the coordinate and gets back levels like `neighbourhood`, `suburb`, `city`, `county`, `state`, `country`. In `src/hood.js` it throws out things that are boundaries but not names people use: "Manhattan Community Board 7", "RW 05" (an Indonesian admin unit), "Kitazawa 2" (a Tokyo block number).
 - **Zillow** (`data/zillow/`): the US is cut into a grid of 1°×1° squares, one file per square that has data. The app downloads only the square your pin is in (from under 1 KB to about 250 KB), then checks which neighborhood shape contains the pin. That check is called **point-in-polygon**, and the trick is cute: draw a line from the point straight to the right and count how many times it crosses the shape's edge. Odd means inside, even means outside.
-- **Seas**: only when nothing on land fits, the app does the same point-in-polygon test against 101 ocean and sea shapes.
+- **World map** (`src/worldmap.js`, `createWorldLookup`): the same test against the shapes in the world map's tile under the pin: one tile of the file, about the size of a photo thumbnail, names the county, state and country, or the sea (and the nearest coast: "off Texas"). The tiles are read with the same code as the map labels; their shapes are drawn as a list of moves ("move to here, line to there…"), which `ringsOf` in `src/labels.js` turns back into polygons.
+- **Seas**: without the world map, and only when nothing on land fits, the app does the point-in-polygon test against 101 ocean and sea shapes in `data/seas.json`.
 
 ### Step 5: the answer ladder
 
@@ -99,17 +103,18 @@ Neighborhoods are fuzzy, and plenty of places have none: a ranch, a highway, the
 1. **Neighborhood**: "You're in · neighborhood: Third Ward"
 2. **The town you're actually in**: "You're in · city: Plano"
 3. **Named water**: "You're in · ocean: North Pacific Ocean"
-4. **County**: "You're in · county: Oldham County, near Tascosa"
+4. **County**: "You're in · county: Oldham County, near Vega"
 5. **State**, then **country**
 
-Rung 2 has a subtle trap. Out in the country, sources happily say "town: Tascosa" because it's the *nearest* town, even if it's miles away. So the app makes one extra check: it asks Nominatim for that town's boundary and tests whether the pin is inside it. If not, the app says "near Tascosa" and drops to the county. As a bonus, the same check hands back the county's outline.
+Rung 2 has a subtle trap. Out in the country, sources happily say "town: Tascosa" because it's the *nearest* town, even if it's miles away. So the app checks. First with the towns printed on the map (`settle` in `src/labels.js`): within a couple of km of where the map marks a town (5 km for a city), you're in it; well away from every town, you're near the nearest one ("near Vega") and the answer drops to the county. Only in between, at the edge of a town, where only its real limits can tell, does it ask Nominatim for that town's boundary and test whether the pin is inside it.
 
 The **Best guess** source (the default) combines the others:
 
 - where **WNIT's own neighborhood map** has the spot (Austin, Houston, Seattle, the Bay Area, Berlin and Paris so far), it answers, with no outside lookup at all. The card names the shape you can see at the current zoom, so a tap on the area labeled "Chestnut" says "Chestnut";
 - otherwise the **nearest map label** names the spot, because those are the names people use, printed right on the map;
 - the **outline** comes from an OSM or Zillow boundary *with the same name*, or else from a differently named boundary around the pin, clearly labeled ("Zillow's boundary, which it calls “Rmma”");
-- if there's no label nearby, Nominatim's answer is used, with Zillow breaking ties in US cities.
+- **out of town and at sea, WNIT's own data answers alone**: the world map names the county, state and country (or the sea), and the towns on the map say whether you're in one. No Nominatim lookup at all, and the outline comes from the world map too;
+- otherwise (a town's edge, a lake, or the city a neighborhood label belongs to, which a point can't tell), Nominatim's answer is used, with Zillow breaking ties in US cities, and the world map filling in anything it lacks.
 
 ### Step 6: the outline
 
@@ -117,7 +122,8 @@ The **Best guess** source (the default) combines the others:
 
 1. A shape the source already has (Zillow's polygons are in the file we downloaded).
 2. Zillow's shape, if the name matches (for US answers from other sources).
-3. Ask Nominatim for the area at the right zoom: 15 and 14 for neighborhoods, 10–14 for towns, 8 for counties, 5 for states. It then checks that the returned shape really contains the pin, since Nominatim sometimes returns a neighbor.
+3. For a county or state, the world map's shape. A county can span a few tiles, so the app reads the tiles it covers (each shape carries its bounding box, so the app knows which ones, at a zoom where that's at most six), cuts each piece to its tile's square, and draws them together. The line around it leaves out the tiles' own edges, so no seams show.
+4. Ask Nominatim for the area at the right zoom: 15 and 14 for neighborhoods, 10–14 for towns, 8 for counties, 5 for states. It then checks that the returned shape really contains the pin, since Nominatim sometimes returns a neighbor.
 
 If it finds one, the map draws it in orange and zooms to fit.
 
@@ -187,7 +193,7 @@ The cloud pieces, all on **Amazon Web Services (AWS)**:
 
 - **Lambda**: a function that runs only when a request arrives. There's no computer to rent or maintain, and you pay per request; the first million a month are free. Ours is `server/src/handler.mjs`, with the logic in `server/src/core.mjs`.
 - **Function URL**: the public web address that triggers the function.
-- **DynamoDB**: a database that stores items by key. The key is the normalized question, the value is the zipped answer, and each answer expires after 30 days so map fixes show up.
+- **DynamoDB**: a database that stores items by key. The key is the normalized question, the value is the zipped answer, and each answer expires after 90 days so map fixes show up.
 - **SAM template** (`server/template.yaml`): a text file that *describes* all of the above. One command, `sam deploy`, creates everything, and `sam delete` removes it. This idea is called **infrastructure as code**.
 
 Two neat details:
@@ -196,6 +202,19 @@ Two neat details:
 - **One global queue, even with many copies running.** Lambda may run several copies of the function at once, and they must still take turns with Nominatim. Each copy reads the "next free second" from DynamoDB and tries to move it 1.1 s later, *but only if nobody else moved it in the meantime* (a **conditional write**). If someone did, it reads again and retries. It's like taking a ticket at a deli counter. Computer scientists call this **optimistic locking**.
 
 The site uses the cache only if you put its URL in `index.html` (`<meta name="wnit-api">`). Otherwise it talks to the free services directly.
+
+### How fresh is it?
+
+WNIT leans on its own stored copies (the maps on S3, the answers in DynamoDB) and checks the sources now and then:
+
+| What | Kept for | Then |
+|---|---|---|
+| Nominatim answers in the cache | 90 days (`CacheDays` in `server/deploy.sh`) | asked again the next time someone looks there |
+| A city's neighborhood map | half a year (`RebuildDays`) | rebuilt from OpenStreetMap by the daily schedule, a few cities a day; the ones visitors asked for too |
+| The world map | until its data changes | geoBoundaries updates every year or two. Once a month a GitHub Action (`.github/workflows/data-freshness.yml`) checks for a newer version and opens an issue if there is one |
+| Map tiles and labels | OpenFreeMap's own schedule (weekly) | nothing to do |
+
+Neighborhoods and borders change slowly, so these are generous; shorter means more lookups and builds for little gain.
 
 ---
 
@@ -206,7 +225,7 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `index.html`, `style.css` | The page and its looks; `privacy.html`, what goes where, in plain language |
 | `src/app.js` | The conductor: map, pin, search, card, "?" panel |
 | `src/sources.js` | One adapter per data source; Best guess; outline finder |
-| `src/labels.js` | Reads labels out of map tiles; nearest-label rules |
+| `src/labels.js` | Reads labels and shapes out of map tiles; nearest-label rules; in a town or near one |
 | `src/answer.js` | The answer ladder and the plain-English explanations |
 | `src/hood.js` | OSM address parsing, admin-code filter, geometry (point-in-polygon) |
 | `src/nominatim.js` | Polite networking (queue, spacing, cache) |
@@ -215,12 +234,12 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/ads.js` | The banner below the map, and its free off switch ("Hide ads", the "?" panel, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
-| `src/worldmap.js` | The world map: a faint color for every country and state, from one PMTiles file on CloudFront |
+| `src/worldmap.js` | The world map: a faint color for every country, state and county, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
 | `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`) and `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`) |
 | `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
-| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 800 MB), `build.py` (colors, sea names for answers, then tiles) |
+| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 1.3 GB), `build.py` (colors, which state each county is in, sea names for answers, then tiles) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
 | `docs/` | This walkthrough, research, roadmap, hosting options |
 
@@ -232,8 +251,8 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 104 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
-- **End-to-end tests** (`npm run e2e`, 26 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Tascosa"; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
+- **Unit tests** (`npm test`, 129 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **End-to-end tests** (`npm run e2e`, 30 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.
 
@@ -245,7 +264,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
 - **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `https://whatneighborhoodisthis.com/` (the `CNAME` file in the repo tells GitHub Pages which domain to answer for; the old `www.jessepye.com/wnit/` address redirects there). The short `wnit.app` is a separate tiny site that forwards to it (`scripts/redirect-site/`).
 - The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) deploys separately: GitHub Actions runs `server/deploy.sh` after every merge to `main` that changes `server/` or `scripts/hoodmap/` (`.github/workflows/deploy-aws.yml`). No AWS keys are stored in GitHub; each run borrows an AWS role for an hour. It also runs by hand, from GitHub or from a computer signed in to AWS (see `server/README.md`).
-- The world map is built by another GitHub Action (`.github/workflows/world-map.yml`) after a merge that changes `scripts/worldmap/`, and uploaded next to the city maps. It takes about ten minutes.
+- The world map is built by another GitHub Action (`.github/workflows/world-map.yml`) after a merge that changes `scripts/worldmap/`, and uploaded next to the city maps. It takes about fifteen minutes. Until it's there, the site asks Nominatim as before.
 
 ---
 

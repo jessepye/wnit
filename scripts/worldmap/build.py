@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Builds the world map: one PMTiles file with the whole earth's countries, states and
-provinces, for the site to tint faintly wherever WNIT has no neighborhood map
-(src/worldmap.js), and the named seas, to name the water a pin lands in (not drawn).
+provinces, and counties or districts, for the site to tint faintly wherever WNIT has no
+neighborhood map and to name the spot a pin lands on without asking anyone (src/worldmap.js),
+and the named seas, to name the water (not drawn).
 
-  scripts/worldmap/fetch.sh                      # the inputs, once (about 800 MB)
+  scripts/worldmap/fetch.sh                      # the inputs, once (about 1.3 GB)
   python3 scripts/worldmap/build.py              # -> scripts/worldmap/out/world.pmtiles
   python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
 
-Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps,
-and a state knows its country. Seas are trimmed to the coast, so a pin on land is never
+Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps;
+a state knows its country, and a county its state and country. Seas are trimmed to the coast, so a pin on land is never
 "in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
@@ -16,6 +17,7 @@ data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public doma
 """
 import argparse
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -29,10 +31,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 # layer -> input file and the zooms its tiles carry: the zooms src/worldmap.js shows it at
-# (countries below 4, states from 3). The map stretches the last zoom's tiles beyond it.
+# (countries below 4, states from 3, counties from 6). The map stretches the last zoom's
+# tiles beyond it, and the site reads the zoom 8 tile under a pin to name the spot.
+# (`simplify`, in degrees, only for working out colors and which state a county is in.)
 LAND = {
     'countries': {'file': 'adm0.geojson', 'minzoom': 0, 'maxzoom': 3, 'simplify': 0.02},
     'regions': {'file': 'adm1.geojson', 'minzoom': 3, 'maxzoom': 8, 'simplify': 0.01},
+    'districts': {'file': 'adm2.geojson', 'minzoom': 6, 'maxzoom': 8, 'simplify': 0.005},
 }
 SEAS = {'minzoom': 0, 'maxzoom': 8}
 COLORS = 5   # slots 0-4: the city maps' first five tints; 5 (gray) only if a shape has no slot left
@@ -71,7 +76,8 @@ def read_features(path):
 
 def color_slots(geoms, colors=COLORS, near=0.002):
     """A color slot for each shape that no neighbor (touching, or within `near` degrees) has.
-    Busiest shapes first (Welsh-Powell), so five slots almost always do; ties by position."""
+    Busiest shapes first (Welsh-Powell), then a repair for the few left over, so five slots
+    almost always do (a shape with none left gets slot 5, gray); ties by position."""
     tree = shapely.STRtree(geoms)
     a, b = tree.query(geoms, predicate='dwithin', distance=near)
     neighbors = [set() for _ in geoms]
@@ -83,7 +89,45 @@ def color_slots(geoms, colors=COLORS, near=0.002):
     for i in sorted(range(len(geoms)), key=lambda i: (-len(neighbors[i]), i)):
         used = {slot[j] for j in neighbors[i]}
         slot[i] = next((c for c in range(colors) if c not in used), colors)
+    # A shape left without a slot (US counties meet eight at a corner): take a slot only one
+    # neighbor has, and move that neighbor to one none of its own neighbors has.
+    for i in (i for i in range(len(geoms)) if slot[i] == colors):
+        for c in range(colors):
+            have = [j for j in neighbors[i] if slot[j] == c]
+            if len(have) != 1:
+                continue
+            j = have[0]
+            free = [d for d in range(colors) if d != c and all(slot[k] != d for k in neighbors[j] if k != i)]
+            if free:
+                slot[j], slot[i] = free[0], c
+                break
+        else:
+            kempe_swap(i, slot, neighbors, colors)
     return slot
+
+
+def kempe_swap(i, slot, neighbors, colors):
+    """Frees a slot for shape i by swapping two slots (a and b) across the patch of a- and
+    b-colored shapes around its a-colored neighbors: they all become b, so i can be a. Works
+    unless that patch also reaches one of i's b-colored neighbors."""
+    for a in range(colors):
+        for b in range(colors):
+            if a == b:
+                continue
+            patch = {j for j in neighbors[i] if slot[j] == a}
+            todo = list(patch)
+            while todo:
+                for v in neighbors[todo.pop()]:
+                    if v != i and v not in patch and slot[v] in (a, b):
+                        patch.add(v)
+                        todo.append(v)
+            if any(slot[j] == b for j in neighbors[i] if j in patch):
+                continue
+            for u in patch:
+                slot[u] = b if slot[u] == a else a
+            slot[i] = a
+            return True
+    return False
 
 
 def in_bbox(geom, bbox):
@@ -103,23 +147,110 @@ def read_land(path, simplify, bbox=None):
     return out
 
 
+def parents(children, child_isos, above, above_isos):
+    """For each shape, the shape of the level above that it's in: the one it overlaps most,
+    in its own country. (None if nothing above touches it.)"""
+    tree = shapely.STRtree(above)
+    c, a = tree.query(children, predicate='intersects')
+    hits = {}
+    for i, j in zip(c.tolist(), a.tolist()):
+        if child_isos[i] == above_isos[j]:
+            hits.setdefault(i, []).append(j)
+    out = [None] * len(children)
+    for i, js in hits.items():
+        out[i] = js[0] if len(js) == 1 else max(js, key=lambda j: children[i].intersection(above[j]).area)
+    # (small islands the simplified coast left out: the nearest one, within about 50 km)
+    for i in (i for i, o in enumerate(out) if o is None):
+        near = [j for j in tree.query_nearest(children[i], max_distance=0.5, all_matches=True).tolist()
+                if child_isos[i] == above_isos[j]]
+        if near:
+            out[i] = min(near, key=lambda j: children[i].distance(above[j]))
+    return out
+
+
+# US counties as people say them. geoBoundaries has the bare name ("Oldham"); OpenStreetMap,
+# the Census and road signs say "Oldham County", "Orleans Parish". Alaska's boroughs and
+# census areas keep their bare names, and so do the territories' districts. The independent
+# cities, which are counties of their own, keep theirs too: where a county shares the name
+# (Richmond, Baltimore), the city is the smaller of the two.
+US_SUFFIX = {'Louisiana': ' Parish', 'Alaska': '', 'District of Columbia': '', 'Puerto Rico': '',
+             'Guam': '', 'American Samoa': '', 'Commonwealth of the Northern Mariana Islands': '',
+             'United States Virgin Islands': ''}
+US_CITIES = {
+    'Virginia': {
+        'Alexandria', 'Bristol', 'Buena Vista', 'Charlottesville', 'Chesapeake', 'Colonial Heights',
+        'Covington', 'Danville', 'Emporia', 'Fairfax', 'Falls Church', 'Franklin', 'Fredericksburg',
+        'Galax', 'Hampton', 'Harrisonburg', 'Hopewell', 'Lexington', 'Lynchburg', 'Manassas',
+        'Manassas Park', 'Martinsville', 'Newport News', 'Norfolk', 'Norton', 'Petersburg', 'Poquoson',
+        'Portsmouth', 'Radford', 'Richmond', 'Roanoke', 'Salem', 'Staunton', 'Suffolk',
+        'Virginia Beach', 'Waynesboro', 'Williamsburg', 'Winchester',
+    },
+    'Maryland': {'Baltimore'},
+    'Missouri': {'St. Louis'},
+    'Nevada': {'Carson City'},
+}
+US_NAMED = ('County', 'Parish', 'Borough', 'Census Area', 'Municipality')
+
+
+def us_county_names(props, areas):
+    """Adds "County" (or "Parish") to US county names, in place: props as land_layers makes them."""
+    pairs = {}
+    for i, p in enumerate(props):
+        if p['iso'] == 'USA':
+            pairs.setdefault((p['region'], p['name']), []).append(i)
+    for (region, name), ids in pairs.items():
+        cities = US_CITIES.get(region, set())
+        city = min(ids, key=lambda i: areas[i]) if name in cities else None
+        for i in ids:
+            if i == city or name.endswith(US_NAMED):
+                continue
+            props[i]['name'] = name + US_SUFFIX.get(region, ' County')
+
+
+def bbox_text(geom):
+    """A shape's bounding box as "w,s,e,n", rounded outward (the site picks the map tiles to put
+    its outline together from: src/worldmap.js). A little extra for the simplified coast."""
+    w, s, e, n = geom.bounds
+
+    def down(v):
+        return math.floor((v - 0.01) * 100) / 100
+
+    def up(v):
+        return math.ceil((v + 0.01) * 100) / 100
+
+    return ','.join(f'{v:g}' for v in (max(down(w), -180), max(down(s), -90), min(up(e), 180), min(up(n), 90)))
+
+
 def land_layers(src, bbox=None):
-    """{layer: [properties]} in input order, colored, states with their country's name."""
+    """{layer: [properties]} in input order, colored: every shape with its country's name and
+    code, a county with its state's name too, states and counties with their bounding box."""
     layers = {}
     countries = {}
+    above = None  # the states: shapes and codes, to put each county in one
     for layer, cfg in LAND.items():
         t = time.time()
         rows = read_land(src / cfg['file'], cfg['simplify'], bbox)
-        slots = color_slots([g for _, g in rows]) if rows else []
+        geoms = [g for _, g in rows]
+        isos = [p['iso'] for p, _ in rows]
+        slots = color_slots(geoms) if rows else []
+        up = parents(geoms, isos, *above) if layer == 'districts' and rows and above[0] else [None] * len(rows)
         props = []
-        for (p, _), c in zip(rows, slots):
+        for (p, g), c, u in zip(rows, slots, up):
             q = {'name': p['name'], 'color': c}
+            if layer == 'districts':
+                q['region'] = layers['regions'][u]['name'] if u is not None else ''
             if layer == 'countries':
                 countries[p['iso']] = p['name']
-                q['iso'] = p['iso']
             else:
                 q['country'] = countries.get(p['iso'], p['iso'])
+            q['iso'] = p['iso']
+            if layer != 'countries':
+                q['bbox'] = bbox_text(g)
             props.append(q)
+        if layer == 'regions':
+            above = (geoms, isos)
+        if layer == 'districts':
+            us_county_names(props, [g.area for g in geoms])
         layers[layer] = props
         log(f'{layer}: {len(props)} shapes, colored in {time.time() - t:.0f} s')
     return layers
@@ -177,11 +308,16 @@ def tile(layers, out, name='WNIT world map', bbox=None):
     parts = []
     for layer, (path, minzoom, maxzoom) in layers.items():
         part = path.with_suffix('.pmtiles')
-        cmd = ['tippecanoe', '-o', str(part), '--force', '--quiet', '-l', layer, f'-Z{minzoom}', f'-z{maxzoom}',
+        cmd = ['tippecanoe', '-o', str(part), '--force', '-Q', '-l', layer, f'-Z{minzoom}', f'-z{maxzoom}',
                '--detect-shared-borders', '--no-tiny-polygon-reduction', '--read-parallel', str(path)]
         if bbox:
             cmd[1:1] = ['--clip-bounding-box', ','.join(map(str, bbox))]
-        subprocess.run(cmd, check=True)
+        run = subprocess.run(cmd, capture_output=True, text=True)
+        # (its warnings, such as a tile too big to keep every shape in, without the progress lines)
+        for line in run.stderr.replace('\r', '\n').splitlines():
+            if line.strip() and not line.lstrip().startswith('Merging') and 'bytes of geometry' not in line:
+                log(f'{layer}: {line.strip()}')
+        run.check_returncode()
         parts.append(part)
     join = subprocess.run(['tile-join', '-o', str(out), '--force', '--quiet', '--no-tile-size-limit',
                            '-n', name, '-A', ATTRIBUTION, *map(str, parts)], capture_output=True, text=True)

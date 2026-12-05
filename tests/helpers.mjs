@@ -2,6 +2,7 @@
 // recorded responses in tests/fixtures (data © OpenStreetMap contributors,
 // Esri, komoot), and serve the site's own static data files from disk.
 import { readFileSync, existsSync } from 'node:fs';
+import vm from 'node:vm';
 
 const fixturePath = (name) => new URL(`./fixtures/${name}.json`, import.meta.url);
 export const fixture = (name) => JSON.parse(readFileSync(fixturePath(name), 'utf8'));
@@ -83,4 +84,21 @@ export function makeFetch({ log = [] } = {}) {
     return { ok: true, status: 200, json: async () => JSON.parse(body) };
   };
   return { fetchImpl, log };
+}
+
+/** The site's own pmtiles.js (a script for browsers), loaded without touching globals. */
+export function pmtilesLib() {
+  const code = readFileSync(new URL('../vendor/pmtiles-4.5.0/pmtiles.js', import.meta.url), 'utf8');
+  return vm.runInThisContext(`(function () {\n${code}\nreturn pmtiles;\n})()`);
+}
+
+/** A .pmtiles file on disk, opened the way src/worldmap.js's openWorld opens one over HTTP. */
+export async function openPmtilesFile(path) {
+  const pm = pmtilesLib();
+  const buf = readFileSync(path);
+  const archive = new pm.PMTiles({
+    getKey: () => String(path),
+    getBytes: async (offset, length) => ({ data: buf.buffer.slice(buf.byteOffset + offset, buf.byteOffset + offset + length) }),
+  });
+  return { pm, archive, header: await archive.getHeader() };
 }

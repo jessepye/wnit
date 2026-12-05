@@ -619,7 +619,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
 // --------------------------------------------------------------- switcher
 
-const WORLD_BLURB = 'A faint color for each country, and each state or province. Cities with a neighborhood map show theirs up close';
+const WORLD_BLURB = 'A faint color for each country, state or province, and county. Cities with a neighborhood map show theirs up close';
 
 const ICON = {
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',
