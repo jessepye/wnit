@@ -1,7 +1,7 @@
 {
   "name": "What Neighborhood Is This?",
   "short_name": "WNIT",
-  "description": "See the name of the neighborhood you're standing in.",
+  "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

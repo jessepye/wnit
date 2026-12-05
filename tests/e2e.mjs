@@ -128,6 +128,7 @@ if (!LIVE) {
     assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
     assert.match(await page.locator('#fix').getAttribute('href'), /map=18\/30\.30600\/-97\.72900/);
     assert.equal(await page.locator('.maplibregl-marker').count(), 1);
+    assert.equal(await page.isVisible('.intro'), false, 'the intro goes once there is an answer');
     await waitBoundary(page, 'Hyde Park'); // WNIT's own shape
     assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap', "in Austin, WNIT's own shape");
   });
@@ -316,6 +317,10 @@ if (!LIVE) {
     await page.goto(BASE);
     await hood(page, 'Pick a spot');
     assert.match(await text(page, '#note'), /turned off|Couldn't get your location/);
+    // what search engines see too (they never share a location): a sentence on what the site does
+    assert.match(await text(page, '.intro'), /name of the neighborhood you're in/);
+    assert.equal(await page.isVisible('.intro'), true);
+    assert.equal(await page.isVisible('#share'), false, 'nothing to share yet');
   });
 
   await scenario('"?" explains the answer and compares every source', GPS, async (page) => {

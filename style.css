@@ -545,11 +545,26 @@ body {
   font-size: 14px;
 }
 
+/* What the site does, for first-time visitors (and search engines): only before there's an answer. */
+.intro {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.card:not([data-state='welcome'], [data-state='locating']) .intro {
+  display: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
+
+.actions[hidden] {
+  display: none; /* no Share or "Wrong?" before there's a spot */
 }
 
 .chip {

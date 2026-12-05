@@ -1,0 +1,5 @@
+# Everything is welcome to be crawled; the map needs its scripts and data to render.
+User-agent: *
+Allow: /
+
+Sitemap: https://whatneighborhoodisthis.com/sitemap.xml
