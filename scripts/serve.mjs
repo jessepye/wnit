@@ -20,7 +20,7 @@ const TYPES = {
 };
 
 /**
- * `blankConfig`: serve index.html with the wnit-api / wnit-hoods meta tags emptied, so the
+ * `blankConfig`: serve index.html with the wnit-api / wnit-hoods / wnit-ads meta tags emptied, so the
  * page doesn't call the deployed AWS side (tests/e2e.mjs passes its own with ?api=, ?hoodsBase=).
  */
 export function startServer(port = 8000, host = '127.0.0.1', { blankConfig = false } = {}) {
@@ -32,7 +32,7 @@ export function startServer(port = 8000, host = '127.0.0.1', { blankConfig = fal
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
       let body = await readFile(file);
       if (blankConfig && extname(file) === '.html') {
-        body = body.toString('utf8').replace(/(<meta name="wnit-(?:api|hoods)" content=")[^"]*"/g, '$1"');
+        body = body.toString('utf8').replace(/(<meta name="wnit-(?:api|hoods|ads)" content=")[^"]*"/g, '$1"');
       }
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(body);

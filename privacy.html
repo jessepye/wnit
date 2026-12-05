@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy · What Neighborhood Is This?</title>
+    <meta name="description" content="What What Neighborhood Is This? sends where, what stays on your device, and how to turn the ads off." />
+    <meta name="theme-color" content="#e8590c" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        --accent: #e8590c;
+        --bg: #ffffff;
+        --fg: #1c1b1a;
+        --muted: #5d5a57;
+        --panel: #f4f3f1;
+        --border: rgba(0, 0, 0, 0.1);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --accent: #ff7a33;
+          --bg: #16191f;
+          --fg: #f1f0ee;
+          --muted: #b0aca7;
+          --panel: #20242c;
+          --border: rgba(255, 255, 255, 0.12);
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme='dark'] {
+        --accent: #ff7a33;
+        --bg: #16191f;
+        --fg: #f1f0ee;
+        --muted: #b0aca7;
+        --panel: #20242c;
+        --border: rgba(255, 255, 255, 0.12);
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 17px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: calc(env(safe-area-inset-top) + 24px) calc(env(safe-area-inset-right) + 16px)
+          calc(env(safe-area-inset-bottom) + 48px) calc(env(safe-area-inset-left) + 16px);
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 650;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .eyebrow a {
+        color: inherit;
+        text-decoration: none;
+      }
+      h1 {
+        margin: 4px 0 16px;
+        font-size: 34px;
+        line-height: 1.15;
+      }
+      h2 {
+        margin: 32px 0 8px;
+        font-size: 21px;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      a {
+        color: var(--fg);
+      }
+      .short {
+        padding: 14px 18px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--panel);
+      }
+      .short p:last-child {
+        margin: 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 15px;
+      }
+      code {
+        font-size: 0.92em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow"><a href="./">What Neighborhood Is This?</a></p>
+      <h1>Privacy</h1>
+
+      <div class="short">
+        <p>
+          <strong>The short version:</strong> there are no accounts, and WNIT keeps no record of who you are or where you've
+          been. Naming a spot means sending its coordinates to look it up. The ads are optional: turning them off is free,
+          takes one tap, and needs no account.
+        </p>
+      </div>
+
+      <h2>Your location</h2>
+      <p>
+        Your browser asks before it shares your location with the page. The page uses it to put the pin down, then sends
+        the pin's coordinates (or the spot you tapped, or what you typed in the search box) to look up its name, as
+        described below. WNIT never ties them to you.
+      </p>
+      <p>
+        The page usually puts the pin in its own address (<code>#30.30600,-97.72900</code>) so you can bookmark or share
+        the spot. That part of an address stays in your browser; it isn't sent to any server.
+      </p>
+
+      <h2>What gets sent where</h2>
+      <ul>
+        <li>
+          <strong>Place names:</strong> WNIT's lookup cache (a small server on Amazon Web Services) gets the coordinates,
+          rounded to about 11 meters, or your search. It asks
+          <a href="https://nominatim.org/" target="_blank" rel="noopener">OpenStreetMap's Nominatim</a> and
+          <a href="https://photon.komoot.io/" target="_blank" rel="noopener">komoot's Photon</a>, and keeps their answer for
+          that spot for a while, so the next person asking gets it faster. It keeps the answer, not who asked: no IP
+          addresses, no visitor logs.
+        </li>
+        <li>
+          <strong>The map:</strong> your browser downloads map pictures for the area on screen from
+          <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>, and WNIT's own neighborhood
+          maps from Amazon CloudFront. Where a city has no neighborhood map yet, the page asks the lookup cache to make one,
+          sending where the map is centered. It uses that to pick the city to map, and keeps the map, not who asked.
+        </li>
+        <li>
+          <strong>Comparing sources</strong> in the "?" panel also asks
+          <a href="https://www.esri.com/en-us/privacy/overview" target="_blank" rel="noopener">Esri</a> for the spot,
+          straight from your browser.
+        </li>
+        <li>
+          <strong>The page itself</strong> comes from GitHub Pages. GitHub logs visitors' IP addresses for security, under
+          <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">its privacy statement</a>.
+        </li>
+      </ul>
+
+      <h2>What stays on your device</h2>
+      <p>
+        A few settings, in your browser's local storage: light or dark, which source to use, the neighborhood-map switcher,
+        and whether ads are off. They never leave your device. WNIT sets no cookies of its own. Clearing this site's data in
+        your browser removes them (and turns the ads back on).
+      </p>
+
+      <h2>Ads</h2>
+      <p>
+        A banner runs along the bottom of the screen, below the map, never over it. For now it's WNIT's own: it asks you to
+        support OpenStreetMap, and loads nothing from anyone else.
+      </p>
+      <p>When the banner shows Google AdSense ads:</p>
+      <ul>
+        <li>
+          Google's ad code runs on the page. Third-party vendors, including Google, use cookies to serve ads based on your
+          earlier visits to this and other websites. Google's advertising cookies let it and its partners show you ads based
+          on those visits.
+        </li>
+        <li>
+          You can turn off personalized ads in Google's
+          <a href="https://myadcenter.google.com/" target="_blank" rel="noopener">My Ad Center</a>, or turn off other
+          vendors' cookies at <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info</a>.
+          <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">How Google uses information from sites that use its services</a>.
+        </li>
+        <li>In the European Economic Area, the UK and Switzerland, you're asked for consent first.</li>
+        <li>
+          While ad code is on the page, WNIT leaves your spot out of the page's address, because ad networks send the
+          address along when they ask for an ad. Ad code can still see what's on the screen, like the neighborhood's name.
+          Share links still work: the Share button builds them itself.
+        </li>
+      </ul>
+
+      <h2>Turning ads off</h2>
+      <p>
+        Tap <strong>Hide ads</strong> next to the banner, or the switch at the bottom of the "?" panel. Or open
+        <a href="./?ads=off">whatneighborhoodisthis.com/?ads=off</a>. It's free and needs no account. With ads off, no ad
+        code loads at all. The choice stays on this device, in this browser; the "?" panel or
+        <a href="./?ads=on">?ads=on</a> turns them back on.
+      </p>
+
+      <h2>Questions</h2>
+      <p>
+        WNIT is open source. Ask, or read exactly what it does, on
+        <a href="https://github.com/jessepye/wnit" target="_blank" rel="noopener">GitHub</a>.
+      </p>
+      <p class="muted">Updated December 2026.</p>
+    </main>
+  </body>
+</html>

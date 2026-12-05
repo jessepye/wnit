@@ -16,7 +16,8 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
-- 📱 Phone + desktop layouts, no ads, no tracking, no API keys
+- 📱 Phone + desktop layouts, no accounts, no API keys
+- 🪧 One small banner below the map (never over it). **Hide ads** turns it off for free, no account needed; so does a link with `?ads=off`. See [Ads](#ads).
 - 🧩 **WNIT's own neighborhood map (Austin, Houston, Seattle, the Bay Area, Berlin and Paris here; any city once the AWS side is deployed):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
 **New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
@@ -56,11 +57,30 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 `server/` is a small AWS app (deployed by GitHub Actions after every merge to `main` that changes it, or with `server/deploy.sh`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
 
+## Ads
+
+A banner along the bottom of the screen helps pay for the servers. The map shrinks to make room, so the banner never covers the map or the card: 50 px tall on phones (a 320×50 ad from 390 px wide), a 728×90 leaderboard on big screens. Code: `src/ads.js`.
+
+- **The off switch is free and needs no account:** **Hide ads** next to the banner, the switch at the bottom of the "?" panel, or a link with `?ads=off` (`?ads=on` undoes it). It's remembered on the device (`localStorage`, `wnit.ads`). With ads off, no ad code loads at all.
+- **Until an ad network is set up,** the banner is WNIT's own ("Support OpenStreetMap") and loads nothing from anyone else.
+- **Privacy:** ad networks send the page's address along when they ask for an ad, and WNIT normally keeps the pin there (`#30.30600,-97.72900`). So while an ad network's code is on the page, the pin stays out of the address, and **Share** builds its link from the spot itself. [privacy.html](privacy.html) explains what goes where in plain language (AdSense requires a privacy page).
+
+To show Google AdSense ads:
+
+1. **Sign up** at [adsense.google.com](https://adsense.google.com/) with the site's address. You get a publisher id: `ca-pub-` and 16 digits.
+2. **Prove you own the site.** Add `<meta name="google-adsense-account" content="ca-pub-…">` to the `<head>` of `index.html`, and an `ads.txt` file at the repository's root with one line, `google.com, pub-…, DIRECT, f08c47fec0942fa0` (your id without the `ca-`). Merge; GitHub Pages serves both.
+3. **Wait for approval** (days to a few weeks). Google turns down sites it judges to have too little content, and a map with a small card is at some risk. If that happens, more written pages help, or try another ad network.
+4. **Consent for Europe:** in AdSense, **Privacy & messaging → European regulations**, publish the consent message Google shows visitors in the EEA, the UK and Switzerland. It's required there.
+5. **Make an ad unit:** **Ads → By ad unit → Display ads**, **Fixed** size (WNIT sets the size for each screen in its code). Copy its `data-ad-slot` number. And under **Ads → By site**, turn **Auto ads** off, or Google adds more ads around the page, over the map.
+6. **Switch it on:** put both into `index.html`: `<meta name="wnit-ads" content="ca-pub-1234567890123456/1234567890">` (publisher id / ad unit). Merge. Empty again switches back to WNIT's own banner.
+
+To try it locally without an account: `http://localhost:8000/?adClient=ca-pub-1234567890123456/1234567890` (a made-up id: Google shows a blank space, and the browser's network panel shows the ad request).
+
 ## Test it
 
 ```sh
-npm test           # 93 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
-npm run e2e        # 23 browser scenarios with recorded answers (needs Playwright, see below)
+npm test           # 104 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast, the ads switch
+npm run e2e        # 26 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
 npm run test:py    # 33 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
 ```
@@ -82,7 +102,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/answer.js`**: the fallback ladder, the explanations, and the "this spot is part of" list.
 - **`src/hood.js`**: reads OSM's address levels, demotes admin codes ("Manhattan Community Board 7", "RW 05", "Kitazawa 2"), and does point-in-polygon geometry.
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
-- **`src/app.js`**: the map, card, "?" panel, search and share.
+- **`src/app.js`**: the map, card, "?" panel, search and share. **`src/ads.js`**: the banner and its off switch.
 - **`src/mapstyle.js`**: the basemap style and its day and night palettes. **`src/theme.js`**: light/dark, following the system unless the top-bar button says otherwise.
 - **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.py` picks the city's area and downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
@@ -96,7 +116,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 
 - **Nominatim** ([policy](https://operations.osmfoundation.org/policies/nominatim/)): at most 1 request/second **for the whole app**, attribution shown, no search-as-you-type. A lookup uses 1–3 requests, triggered by the user; the "?" comparison reuses them. If WNIT gets real traffic, put a caching API in front (Roadmap, Phase 3).
 - **Photon / Esri** are only queried when you pick them or open the "?" comparison. Esri's keyless endpoint is undocumented territory for public apps, so it's labeled experimental.
-- **Privacy:** there is no WNIT server. The coordinates you look up go to the services above to get names; Zillow, neighborhood-map and sea lookups happen in your browser.
+- **Privacy:** no accounts, and no cookies of WNIT's own. The coordinates you look up go to the services above to get names (through the lookup cache, when it's deployed, which keeps answers, not who asked); Zillow, neighborhood-map and sea lookups happen in your browser. In plain language: [privacy.html](privacy.html).
 
 ## Credits and licenses
 

@@ -201,7 +201,7 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 
 | Path | What it is |
 |---|---|
-| `index.html`, `style.css` | The page and its looks |
+| `index.html`, `style.css` | The page and its looks; `privacy.html`, what goes where, in plain language |
 | `src/app.js` | The conductor: map, pin, search, card, "?" panel |
 | `src/sources.js` | One adapter per data source; Best guess; outline finder |
 | `src/labels.js` | Reads labels out of map tiles; nearest-label rules |
@@ -211,6 +211,7 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
+| `src/ads.js` | The banner below the map, and its free off switch ("Hide ads", the "?" panel, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre) |
@@ -227,8 +228,8 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 56 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
-- **End-to-end tests** (`npm run e2e`, 13 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Tascosa"; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
+- **Unit tests** (`npm test`, 104 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **End-to-end tests** (`npm run e2e`, 26 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Tascosa"; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.
 
