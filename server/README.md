@@ -82,7 +82,7 @@ Suggested answers to the prompts:
 | Parameter DailyBuilds | `40` (on-demand maps per day) |
 | Parameter RebuildDays | `365` |
 | Parameter SeedSchedule | `rate(1 day)` |
-| Parameter SeedBatch | `5` |
+| Parameter SeedBatch | `10` |
 | Confirm changes before deploy | `y`: you'll see exactly what gets created |
 | Allow SAM CLI IAM role creation | `y` |
 | Disable rollback | `n` |
@@ -119,7 +119,7 @@ Then **lock down who may call it**: set `AllowedOrigins` to your site's exact or
 
 ```
 big-city list ──daily──► SQS queue ──► builder Lambda (Python): fetch.py + build.py, one city per job
-(cities.json, 5 a day)                   ▲    │
+(cities*.json, 10 a day)                 ▲    │
 GET /hoods/at ─── starts it directly ────┘    ├──► S3: hoods/<city>.json, hoods/index.json ──► CloudFront ──► the site
 (the API, once per 0.1° cell)                 └──► DynamoDB: the cell's status (what GET /hoods/at answers)
 ```
@@ -127,7 +127,7 @@ GET /hoods/at ─── starts it directly ────┘    ├──► S3: h
 How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
 
 - **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
-- **The big cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 5) cities on the list (`scripts/hoodmap/cities.json`, plus the hand-picked `cities-extra.json`: the Bay Area and Houston) that have no map, or a map older than `RebuildDays` (a year). Missing ones go first, then the oldest. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
+- **The listed cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 10) cities that have no map, or a map older than `RebuildDays` (a year). Missing ones go first, then the oldest. The lists, in that order: the world's big cities (`scripts/hoodmap/cities.json`), the hand-picked `cities-extra.json` (the Bay Area, Houston), then every US city, town and suburb of 100,000 people (`cities-us.json`, about 340). A listed city that comes out with no map (too few neighborhood names on OpenStreetMap, like Plano, Texas) is passed over until the next yearly round, and one whose build failed for a month, so they never hold up the rest of the list. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
 - **Any other city:** `GET /hoods/at?lat=…&lon=…` starts a build the first time anyone asks about that 0.1° cell. It invokes the builder directly instead of going through the queue, so a city someone is looking at never waits behind the big-city list. Then it answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
 
 ### Turn it on
@@ -135,10 +135,10 @@ How it fits together (the whole story, with pictures of the results: [docs/NEIGH
 1. Deploy (above), then **start the big cities now** instead of waiting for the schedule:
    ```sh
    aws lambda invoke --function-name <BuilderFunctionName from the outputs> \
-     --payload '{"seed": true, "batch": 500}' --cli-binary-format raw-in-base64-out out.json && cat out.json
-   # {"queued": 181, "due": 181}
+     --payload '{"seed": true, "batch": 1000}' --cli-binary-format raw-in-base64-out out.json && cat out.json
+   # {"queued": 517, "due": 517}
    ```
-   (`"batch": 500` queues every city that is due at once; the daily schedule queues 5.) While this first backlog builds, a visitor's new city waits in line behind it. They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
+   (`"batch": 1000` queues every city that is due at once; the daily schedule queues 10.) While this first backlog builds, a visitor's new city waits in line behind it. They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
 2. Point the website at both (in `index.html`), then commit and publish:
    ```html
    <meta name="wnit-api" content="https://abc123....lambda-url.us-east-2.on.aws/" />
@@ -216,6 +216,6 @@ The map builder runs locally too, without AWS: `scripts/hoodmap/add-city.sh <lat
 - New lookups are held to 1 per second for the whole app, using a DynamoDB conditional write that every Lambda instance shares. Requests identify themselves with a `User-Agent` (plus the optional contact email).
 - Answers expire after `CacheDays`, so map fixes show up eventually.
 - The cached data is still © OpenStreetMap contributors under the ODbL. The site shows the attribution, and if anyone asks for the cache, it's shareable under the same license.
-- The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, six at a time, like a browser), four Nominatim lookups (through the same one-per-second slot as the cache) and a few Wikidata queries (one per part of a big city, one after another). Builds happen only for cities on the list, every 90 days, and for cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
+- The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, six at a time, like a browser), four Nominatim lookups (through the same one-per-second slot as the cache) and a few Wikidata queries (one per part of a big city, one after another). Builds happen only for cities on the lists, once a year, and for cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
 
 The code lives in `src/core.mjs` (the cache, tested in `tests/server.test.mjs`), `src/hoods.mjs` (`GET /hoods/at`, tested in `tests/hoods-api.test.mjs`) and `src/handler.mjs` (wires up the AWS SDK). The map builder is `scripts/hoodmap/aws_builder.py` (tested in `tests/test_hoodmap_pipeline.py`). The resources are defined in `template.yaml`.

@@ -55,7 +55,7 @@ Parameters:
     Type: Number
     Default: 365
     MinValue: 7
-    Description: Rebuild a big-city map (scripts/hoodmap/cities.json + cities-extra.json) once it is this many days old.
+    Description: Rebuild a listed city's map (scripts/hoodmap/cities*.json) once it is this many days old.
   SeedSchedule:
     Type: String
     Default: rate(1 day)
@@ -65,11 +65,11 @@ Parameters:
       so a visitor's new city never waits behind a backlog.
   SeedBatch:
     Type: Number
-    Default: 5
+    Default: 10
     MinValue: 1
     Description: >-
-      At most this many big cities queued per scheduled run (missing ones first, then
-      the oldest). Queue all of them by hand with the payload {"seed": true, "batch": 500}.
+      At most this many listed cities queued per scheduled run (missing ones first, then
+      the oldest). Queue all of them by hand with the payload {"seed": true, "batch": 1000}.
 
 Conditions:
   HasMaxConcurrency: !Not [!Equals [!Ref MaxConcurrency, 0]]

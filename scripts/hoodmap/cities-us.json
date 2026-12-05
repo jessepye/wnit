@@ -1,0 +1,2357 @@
+{
+ "comment": "US cities, towns and suburbs with 100,000+ people that cities.json and cities-extra.json leave out, biggest first. The AWS builder builds them ahead of time, after cities.json. Made by make-us-list.py; edit freely.",
+ "cities": [
+  {
+   "name": "Phoenix",
+   "lat": 33.4483,
+   "lon": -112.0739,
+   "wikidata": "Q16556",
+   "population": 1608139
+  },
+  {
+   "name": "San Antonio",
+   "lat": 29.425,
+   "lon": -98.4939,
+   "wikidata": "Q975",
+   "population": 1434625
+  },
+  {
+   "name": "San Diego",
+   "lat": 32.715,
+   "lon": -117.1625,
+   "wikidata": "Q16552",
+   "population": 1386932
+  },
+  {
+   "name": "Dallas",
+   "lat": 32.7792,
+   "lon": -96.8089,
+   "wikidata": "Q16557",
+   "population": 1304379
+  },
+  {
+   "name": "Charlotte",
+   "lat": 35.2269,
+   "lon": -80.8433,
+   "wikidata": "Q16565",
+   "population": 964784
+  },
+  {
+   "name": "Fort Worth",
+   "lat": 32.7564,
+   "lon": -97.3325,
+   "wikidata": "Q16558",
+   "population": 918915
+  },
+  {
+   "name": "Columbus",
+   "lat": 39.9622,
+   "lon": -83.0006,
+   "wikidata": "Q16567",
+   "population": 905748
+  },
+  {
+   "name": "Indianapolis",
+   "lat": 39.7686,
+   "lon": -86.1581,
+   "wikidata": "Q6346",
+   "population": 887642
+  },
+  {
+   "name": "Hempstead",
+   "lat": 40.7047,
+   "lon": -73.6172,
+   "wikidata": "Q1583289",
+   "population": 793409
+  },
+  {
+   "name": "Denver",
+   "lat": 39.7392,
+   "lon": -104.9847,
+   "wikidata": "Q16554",
+   "population": 715522
+  },
+  {
+   "name": "Nashville",
+   "lat": 36.1622,
+   "lon": -86.7744,
+   "wikidata": "Q23197",
+   "population": 689447
+  },
+  {
+   "name": "Oklahoma City",
+   "lat": 35.4822,
+   "lon": -97.5353,
+   "wikidata": "Q34863",
+   "population": 681054
+  },
+  {
+   "name": "El Paso",
+   "lat": 31.7592,
+   "lon": -106.4886,
+   "wikidata": "Q16562",
+   "population": 678815
+  },
+  {
+   "name": "Portland",
+   "lat": 45.515,
+   "lon": -122.6792,
+   "wikidata": "Q6106",
+   "population": 652503
+  },
+  {
+   "name": "Detroit",
+   "lat": 42.3317,
+   "lon": -83.0475,
+   "wikidata": "Q12439",
+   "population": 639111
+  },
+  {
+   "name": "Memphis",
+   "lat": 35.1461,
+   "lon": -90.0519,
+   "wikidata": "Q16563",
+   "population": 633104
+  },
+  {
+   "name": "Baltimore",
+   "lat": 39.2864,
+   "lon": -76.615,
+   "wikidata": "Q5092",
+   "population": 585708
+  },
+  {
+   "name": "Milwaukee",
+   "lat": 43.05,
+   "lon": -87.95,
+   "wikidata": "Q37836",
+   "population": 577222
+  },
+  {
+   "name": "Albuquerque",
+   "lat": 35.0844,
+   "lon": -106.6503,
+   "wikidata": "Q34804",
+   "population": 564559
+  },
+  {
+   "name": "Tucson",
+   "lat": 32.2217,
+   "lon": -110.9264,
+   "wikidata": "Q18575",
+   "population": 542629
+  },
+  {
+   "name": "Fresno",
+   "lat": 36.7817,
+   "lon": -119.7922,
+   "wikidata": "Q43301",
+   "population": 542107
+  },
+  {
+   "name": "Sacramento",
+   "lat": 38.5811,
+   "lon": -121.4939,
+   "wikidata": "Q18013",
+   "population": 524943
+  },
+  {
+   "name": "Kansas City",
+   "lat": 39.05,
+   "lon": -94.5833,
+   "wikidata": "Q41819",
+   "population": 508090
+  },
+  {
+   "name": "Raleigh",
+   "lat": 35.78,
+   "lon": -78.64,
+   "wikidata": "Q41087",
+   "population": 506306
+  },
+  {
+   "name": "Mesa",
+   "lat": 33.415,
+   "lon": -111.8314,
+   "wikidata": "Q49261",
+   "population": 504258
+  },
+  {
+   "name": "Atlanta",
+   "lat": 33.7544,
+   "lon": -84.3897,
+   "wikidata": "Q23556",
+   "population": 498715
+  },
+  {
+   "name": "Omaha",
+   "lat": 41.2586,
+   "lon": -95.9375,
+   "wikidata": "Q43199",
+   "population": 486051
+  },
+  {
+   "name": "Brookhaven",
+   "lat": 40.7792,
+   "lon": -72.9153,
+   "wikidata": "Q550032",
+   "population": 485773
+  },
+  {
+   "name": "Colorado Springs",
+   "lat": 38.8633,
+   "lon": -104.7919,
+   "wikidata": "Q49258",
+   "population": 478961
+  },
+  {
+   "name": "Long Beach",
+   "lat": 33.7681,
+   "lon": -118.1956,
+   "wikidata": "Q16739",
+   "population": 466742
+  },
+  {
+   "name": "Virginia Beach",
+   "lat": 36.8506,
+   "lon": -75.9779,
+   "wikidata": "Q49259",
+   "population": 459470
+  },
+  {
+   "name": "Miami",
+   "lat": 25.7742,
+   "lon": -80.1936,
+   "wikidata": "Q8652",
+   "population": 449514
+  },
+  {
+   "name": "Minneapolis",
+   "lat": 44.9819,
+   "lon": -93.2692,
+   "wikidata": "Q36091",
+   "population": 429954
+  },
+  {
+   "name": "Tulsa",
+   "lat": 36.1314,
+   "lon": -95.9372,
+   "wikidata": "Q44989",
+   "population": 413066
+  },
+  {
+   "name": "Bakersfield",
+   "lat": 35.3733,
+   "lon": -119.0189,
+   "wikidata": "Q49256",
+   "population": 403455
+  },
+  {
+   "name": "Wichita",
+   "lat": 37.6889,
+   "lon": -97.3361,
+   "wikidata": "Q49266",
+   "population": 397532
+  },
+  {
+   "name": "Arlington",
+   "lat": 32.705,
+   "lon": -97.1228,
+   "wikidata": "Q17943",
+   "population": 394266
+  },
+  {
+   "name": "Aurora",
+   "lat": 39.7108,
+   "lon": -104.8125,
+   "wikidata": "Q49246",
+   "population": 386261
+  },
+  {
+   "name": "Tampa",
+   "lat": 27.9475,
+   "lon": -82.4586,
+   "wikidata": "Q49255",
+   "population": 384959
+  },
+  {
+   "name": "New Orleans",
+   "lat": 29.9761,
+   "lon": -90.0783,
+   "wikidata": "Q34404",
+   "population": 383997
+  },
+  {
+   "name": "Cleveland",
+   "lat": 41.4992,
+   "lon": -81.6947,
+   "wikidata": "Q37320",
+   "population": 372624
+  },
+  {
+   "name": "Honolulu",
+   "lat": 21.3047,
+   "lon": -157.8572,
+   "wikidata": "Q18094",
+   "population": 350964
+  },
+  {
+   "name": "Anaheim",
+   "lat": 33.8361,
+   "lon": -117.8897,
+   "wikidata": "Q49247",
+   "population": 346824
+  },
+  {
+   "name": "San Juan",
+   "lat": 18.4653,
+   "lon": -66.1167,
+   "wikidata": "Q41211",
+   "population": 342259
+  },
+  {
+   "name": "Islip",
+   "lat": 40.7298,
+   "lon": -73.2104,
+   "wikidata": "Q1751219",
+   "population": 339938
+  },
+  {
+   "name": "Orlando",
+   "lat": 28.5336,
+   "lon": -81.3867,
+   "wikidata": "Q49233",
+   "population": 334854
+  },
+  {
+   "name": "Lexington",
+   "lat": 38.0497,
+   "lon": -84.4586,
+   "wikidata": "Q49241",
+   "population": 322570
+  },
+  {
+   "name": "Stockton",
+   "lat": 37.9575,
+   "lon": -121.2925,
+   "wikidata": "Q49240",
+   "population": 320804
+  },
+  {
+   "name": "Corpus Christi",
+   "lat": 27.7428,
+   "lon": -97.4019,
+   "wikidata": "Q49242",
+   "population": 317863
+  },
+  {
+   "name": "Henderson",
+   "lat": 36.0317,
+   "lon": -114.9814,
+   "wikidata": "Q49267",
+   "population": 317610
+  },
+  {
+   "name": "Riverside",
+   "lat": 33.9822,
+   "lon": -117.3725,
+   "wikidata": "Q49243",
+   "population": 314998
+  },
+  {
+   "name": "Newark",
+   "lat": 40.7356,
+   "lon": -74.1722,
+   "wikidata": "Q25395",
+   "population": 311549
+  },
+  {
+   "name": "Saint Paul",
+   "lat": 44.9442,
+   "lon": -93.0936,
+   "wikidata": "Q28848",
+   "population": 311527
+  },
+  {
+   "name": "Santa Ana",
+   "lat": 33.7408,
+   "lon": -117.8814,
+   "wikidata": "Q49244",
+   "population": 310227
+  },
+  {
+   "name": "Cincinnati",
+   "lat": 39.1,
+   "lon": -84.5125,
+   "wikidata": "Q43196",
+   "population": 309317
+  },
+  {
+   "name": "Greensboro",
+   "lat": 36.0725,
+   "lon": -79.7903,
+   "wikidata": "Q49238",
+   "population": 308667
+  },
+  {
+   "name": "Irvine",
+   "lat": 33.6842,
+   "lon": -117.7925,
+   "wikidata": "Q49219",
+   "population": 307670
+  },
+  {
+   "name": "Durham",
+   "lat": 35.9942,
+   "lon": -78.8986,
+   "wikidata": "Q49229",
+   "population": 305561
+  },
+  {
+   "name": "Pittsburgh",
+   "lat": 40.4417,
+   "lon": -80.0,
+   "wikidata": "Q1342",
+   "population": 302971
+  },
+  {
+   "name": "St. Louis",
+   "lat": 38.6264,
+   "lon": -90.1994,
+   "wikidata": "Q38022",
+   "population": 301578
+  },
+  {
+   "name": "Oyster Bay",
+   "lat": 40.7594,
+   "lon": -73.5028,
+   "wikidata": "Q129361",
+   "population": 301332
+  },
+  {
+   "name": "Jersey City",
+   "lat": 40.71,
+   "lon": -74.06,
+   "wikidata": "Q26339",
+   "population": 292449
+  },
+  {
+   "name": "Lincoln",
+   "lat": 40.8092,
+   "lon": -96.6781,
+   "wikidata": "Q28260",
+   "population": 291082
+  },
+  {
+   "name": "Anchorage",
+   "lat": 61.2167,
+   "lon": -149.8936,
+   "wikidata": "Q39450",
+   "population": 289600
+  },
+  {
+   "name": "Plano",
+   "lat": 33.05,
+   "lon": -96.75,
+   "wikidata": "Q51689",
+   "population": 285494
+  },
+  {
+   "name": "Buffalo",
+   "lat": 42.8864,
+   "lon": -78.8781,
+   "wikidata": "Q40435",
+   "population": 278349
+  },
+  {
+   "name": "Chandler",
+   "lat": 33.3033,
+   "lon": -111.8414,
+   "wikidata": "Q49272",
+   "population": 275987
+  },
+  {
+   "name": "Chula Vista",
+   "lat": 32.6278,
+   "lon": -117.0481,
+   "wikidata": "Q49270",
+   "population": 275487
+  },
+  {
+   "name": "Toledo",
+   "lat": 41.6528,
+   "lon": -83.5378,
+   "wikidata": "Q49239",
+   "population": 270871
+  },
+  {
+   "name": "Madison",
+   "lat": 43.0747,
+   "lon": -89.3842,
+   "wikidata": "Q43788",
+   "population": 269840
+  },
+  {
+   "name": "Gilbert",
+   "lat": 33.35,
+   "lon": -111.7892,
+   "wikidata": "Q51684",
+   "population": 267918
+  },
+  {
+   "name": "Reno",
+   "lat": 39.5261,
+   "lon": -119.8125,
+   "wikidata": "Q49225",
+   "population": 264165
+  },
+  {
+   "name": "Fort Wayne",
+   "lat": 41.0804,
+   "lon": -85.1392,
+   "wikidata": "Q49268",
+   "population": 263886
+  },
+  {
+   "name": "North Las Vegas",
+   "lat": 36.2006,
+   "lon": -115.1216,
+   "wikidata": "Q143782",
+   "population": 262527
+  },
+  {
+   "name": "St. Petersburg",
+   "lat": 27.7731,
+   "lon": -82.64,
+   "wikidata": "Q49236",
+   "population": 258308
+  },
+  {
+   "name": "Winston-Salem",
+   "lat": 36.1025,
+   "lon": -80.2606,
+   "wikidata": "Q49227",
+   "population": 257271
+  },
+  {
+   "name": "Lubbock",
+   "lat": 33.585,
+   "lon": -101.845,
+   "wikidata": "Q49273",
+   "population": 257141
+  },
+  {
+   "name": "Irving",
+   "lat": 32.8117,
+   "lon": -96.9508,
+   "wikidata": "Q51690",
+   "population": 256684
+  },
+  {
+   "name": "Alief",
+   "lat": 29.7111,
+   "lon": -95.5964,
+   "wikidata": "Q4726383",
+   "population": 256592
+  },
+  {
+   "name": "Laredo",
+   "lat": 27.5061,
+   "lon": -99.5072,
+   "wikidata": "Q16868",
+   "population": 255205
+  },
+  {
+   "name": "Chesapeake",
+   "lat": 36.7674,
+   "lon": -76.2874,
+   "wikidata": "Q49222",
+   "population": 249422
+  },
+  {
+   "name": "Glendale",
+   "lat": 33.5833,
+   "lon": -112.2,
+   "wikidata": "Q51682",
+   "population": 248325
+  },
+  {
+   "name": "Louisville",
+   "lat": 38.2561,
+   "lon": -85.7514,
+   "wikidata": "Q43668",
+   "population": 246161
+  },
+  {
+   "name": "Garland",
+   "lat": 32.9067,
+   "lon": -96.635,
+   "wikidata": "Q49274",
+   "population": 246018
+  },
+  {
+   "name": "Scottsdale",
+   "lat": 33.4931,
+   "lon": -111.9261,
+   "wikidata": "Q49221",
+   "population": 241361
+  },
+  {
+   "name": "Arlington",
+   "lat": 38.8786,
+   "lon": -77.101,
+   "wikidata": "Q49279759",
+   "population": 238643
+  },
+  {
+   "name": "Norfolk",
+   "lat": 36.8469,
+   "lon": -76.2853,
+   "wikidata": "Q49231",
+   "population": 238005
+  },
+  {
+   "name": "North Hempstead",
+   "lat": 40.7589,
+   "lon": -73.5881,
+   "wikidata": "Q2723817",
+   "population": 237639
+  },
+  {
+   "name": "Boise",
+   "lat": 43.6136,
+   "lon": -116.2378,
+   "wikidata": "Q35775",
+   "population": 235684
+  },
+  {
+   "name": "Spokane",
+   "lat": 47.6572,
+   "lon": -117.4235,
+   "wikidata": "Q187805",
+   "population": 228989
+  },
+  {
+   "name": "Santa Clarita",
+   "lat": 34.3917,
+   "lon": -118.5426,
+   "wikidata": "Q491132",
+   "population": 228673
+  },
+  {
+   "name": "Baton Rouge",
+   "lat": 30.4475,
+   "lon": -91.1786,
+   "wikidata": "Q28218",
+   "population": 227470
+  },
+  {
+   "name": "Richmond",
+   "lat": 37.5408,
+   "lon": -77.4367,
+   "wikidata": "Q43421",
+   "population": 226610
+  },
+  {
+   "name": "Hialeah",
+   "lat": 25.8606,
+   "lon": -80.2939,
+   "wikidata": "Q49276",
+   "population": 223109
+  },
+  {
+   "name": "San Bernardino",
+   "lat": 34.1042,
+   "lon": -117.2922,
+   "wikidata": "Q486168",
+   "population": 222101
+  },
+  {
+   "name": "Enterprise",
+   "lat": 36.0314,
+   "lon": -115.1981,
+   "wikidata": "Q1344696",
+   "population": 221831
+  },
+  {
+   "name": "Tacoma",
+   "lat": 47.2525,
+   "lon": -122.4475,
+   "wikidata": "Q199797",
+   "population": 219346
+  },
+  {
+   "name": "Modesto",
+   "lat": 37.6614,
+   "lon": -120.9944,
+   "wikidata": "Q204561",
+   "population": 218464
+  },
+  {
+   "name": "Salt Lake City",
+   "lat": 40.75,
+   "lon": -111.8833,
+   "wikidata": "Q23337",
+   "population": 218428
+  },
+  {
+   "name": "Babylon",
+   "lat": 40.6944,
+   "lon": -73.3294,
+   "wikidata": "Q1750870",
+   "population": 218223
+  },
+  {
+   "name": "Spring Valley",
+   "lat": 36.1125,
+   "lon": -115.2503,
+   "wikidata": "Q992507",
+   "population": 215597
+  },
+  {
+   "name": "Huntsville",
+   "lat": 34.7136,
+   "lon": -86.5861,
+   "wikidata": "Q79860",
+   "population": 215006
+  },
+  {
+   "name": "Des Moines",
+   "lat": 41.5908,
+   "lon": -93.6208,
+   "wikidata": "Q39709",
+   "population": 214133
+  },
+  {
+   "name": "West End",
+   "lat": 25.6322,
+   "lon": -80.435,
+   "wikidata": "Q23016603",
+   "population": 213839
+  },
+  {
+   "name": "Yonkers",
+   "lat": 40.9414,
+   "lon": -73.8644,
+   "wikidata": "Q128114",
+   "population": 211569
+  },
+  {
+   "name": "Rochester",
+   "lat": 43.1656,
+   "lon": -77.6114,
+   "wikidata": "Q49218",
+   "population": 211328
+  },
+  {
+   "name": "Fayetteville",
+   "lat": 35.0667,
+   "lon": -78.9175,
+   "wikidata": "Q331104",
+   "population": 209120
+  },
+  {
+   "name": "Moreno Valley",
+   "lat": 33.9431,
+   "lon": -117.2283,
+   "wikidata": "Q494720",
+   "population": 208634
+  },
+  {
+   "name": "Fontana",
+   "lat": 34.1,
+   "lon": -117.4667,
+   "wikidata": "Q491128",
+   "population": 208393
+  },
+  {
+   "name": "Columbus",
+   "lat": 32.4922,
+   "lon": -84.9403,
+   "wikidata": "Q239870",
+   "population": 206922
+  },
+  {
+   "name": "Worcester",
+   "lat": 42.2714,
+   "lon": -71.7989,
+   "wikidata": "Q49179",
+   "population": 206518
+  },
+  {
+   "name": "Sunrise Manor",
+   "lat": 36.1756,
+   "lon": -115.0597,
+   "wikidata": "Q993749",
+   "population": 205618
+  },
+  {
+   "name": "Port St. Lucie",
+   "lat": 27.2758,
+   "lon": -80.355,
+   "wikidata": "Q667749",
+   "population": 204851
+  },
+  {
+   "name": "Huntington",
+   "lat": 40.8681,
+   "lon": -73.4261,
+   "wikidata": "Q999123",
+   "population": 204127
+  },
+  {
+   "name": "Little Rock",
+   "lat": 34.7444,
+   "lon": -92.2881,
+   "wikidata": "Q33405",
+   "population": 202591
+  },
+  {
+   "name": "Augusta",
+   "lat": 33.47,
+   "lon": -81.975,
+   "wikidata": "Q181962",
+   "population": 202081
+  },
+  {
+   "name": "Oxnard",
+   "lat": 34.1914,
+   "lon": -119.1825,
+   "wikidata": "Q209338",
+   "population": 202063
+  },
+  {
+   "name": "Birmingham",
+   "lat": 33.5175,
+   "lon": -86.8094,
+   "wikidata": "Q79867",
+   "population": 200733
+  },
+  {
+   "name": "Montgomery",
+   "lat": 32.3675,
+   "lon": -86.3,
+   "wikidata": "Q29364",
+   "population": 200603
+  },
+  {
+   "name": "Frisco",
+   "lat": 33.1414,
+   "lon": -96.8131,
+   "wikidata": "Q128269",
+   "population": 200509
+  },
+  {
+   "name": "Amarillo",
+   "lat": 35.1992,
+   "lon": -101.8453,
+   "wikidata": "Q51691",
+   "population": 200393
+  },
+  {
+   "name": "Grand Rapids",
+   "lat": 42.9633,
+   "lon": -85.6678,
+   "wikidata": "Q184587",
+   "population": 198917
+  },
+  {
+   "name": "Huntington Beach",
+   "lat": 33.6928,
+   "lon": -117.9997,
+   "wikidata": "Q5917",
+   "population": 198711
+  },
+  {
+   "name": "Overland Park",
+   "lat": 38.9401,
+   "lon": -94.6807,
+   "wikidata": "Q500481",
+   "population": 197238
+  },
+  {
+   "name": "Glendale",
+   "lat": 34.1708,
+   "lon": -118.25,
+   "wikidata": "Q485716",
+   "population": 196543
+  },
+  {
+   "name": "Tallahassee",
+   "lat": 30.4383,
+   "lon": -84.2806,
+   "wikidata": "Q37043",
+   "population": 196169
+  },
+  {
+   "name": "Grand Prairie",
+   "lat": 32.7153,
+   "lon": -97.0169,
+   "wikidata": "Q51694",
+   "population": 196100
+  },
+  {
+   "name": "McKinney",
+   "lat": 33.2,
+   "lon": -96.6333,
+   "wikidata": "Q51697",
+   "population": 195308
+  },
+  {
+   "name": "Cape Coral",
+   "lat": 26.6333,
+   "lon": -81.9833,
+   "wikidata": "Q462789",
+   "population": 194016
+  },
+  {
+   "name": "Sioux Falls",
+   "lat": 43.5461,
+   "lon": -96.7314,
+   "wikidata": "Q131335",
+   "population": 192517
+  },
+  {
+   "name": "Paradise",
+   "lat": 36.0819,
+   "lon": -115.1247,
+   "wikidata": "Q984542",
+   "population": 191238
+  },
+  {
+   "name": "Peoria",
+   "lat": 33.5825,
+   "lon": -112.2386,
+   "wikidata": "Q51686",
+   "population": 190985
+  },
+  {
+   "name": "Providence",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "wikidata": "Q18383",
+   "population": 190934
+  },
+  {
+   "name": "Vancouver",
+   "lat": 45.6311,
+   "lon": -122.6717,
+   "wikidata": "Q234053",
+   "population": 190915
+  },
+  {
+   "name": "Knoxville",
+   "lat": 35.9617,
+   "lon": -83.9233,
+   "wikidata": "Q185582",
+   "population": 190740
+  },
+  {
+   "name": "Akron",
+   "lat": 41.0731,
+   "lon": -81.5178,
+   "wikidata": "Q163132",
+   "population": 190469
+  },
+  {
+   "name": "Shreveport",
+   "lat": 32.5081,
+   "lon": -93.7628,
+   "wikidata": "Q80517",
+   "population": 187593
+  },
+  {
+   "name": "Mobile",
+   "lat": 30.7277,
+   "lon": -88.0527,
+   "wikidata": "Q79875",
+   "population": 187041
+  },
+  {
+   "name": "Brownsville",
+   "lat": 25.9303,
+   "lon": -97.4844,
+   "wikidata": "Q51693",
+   "population": 186738
+  },
+  {
+   "name": "Newport News",
+   "lat": 37.0708,
+   "lon": -76.4844,
+   "wikidata": "Q335017",
+   "population": 186247
+  },
+  {
+   "name": "Bayamón",
+   "lat": 18.3833,
+   "lon": -66.15,
+   "wikidata": "Q739675",
+   "population": 185187
+  },
+  {
+   "name": "Cary",
+   "lat": 35.7789,
+   "lon": -78.8003,
+   "wikidata": "Q852665",
+   "population": 183582
+  },
+  {
+   "name": "Fort Lauderdale",
+   "lat": 26.1358,
+   "lon": -80.1419,
+   "wikidata": "Q165972",
+   "population": 182760
+  },
+  {
+   "name": "Chattanooga",
+   "lat": 35.0456,
+   "lon": -85.2672,
+   "wikidata": "Q186702",
+   "population": 181099
+  },
+  {
+   "name": "Tempe",
+   "lat": 33.4256,
+   "lon": -111.94,
+   "wikidata": "Q51685",
+   "population": 180587
+  },
+  {
+   "name": "Aurora",
+   "lat": 41.76,
+   "lon": -88.2986,
+   "wikidata": "Q22595",
+   "population": 180542
+  },
+  {
+   "name": "Eugene",
+   "lat": 44.0522,
+   "lon": -123.0925,
+   "wikidata": "Q171224",
+   "population": 176654
+  },
+  {
+   "name": "Elk Grove",
+   "lat": 38.4383,
+   "lon": -121.3819,
+   "wikidata": "Q671314",
+   "population": 176124
+  },
+  {
+   "name": "Salem",
+   "lat": 44.94,
+   "lon": -123.0389,
+   "wikidata": "Q43919",
+   "population": 175535
+  },
+  {
+   "name": "Ontario, California",
+   "lat": 34.0528,
+   "lon": -117.6278,
+   "wikidata": "Q488134",
+   "population": 175265
+  },
+  {
+   "name": "Rancho Cucamonga",
+   "lat": 34.1233,
+   "lon": -117.5794,
+   "wikidata": "Q495365",
+   "population": 174453
+  },
+  {
+   "name": "Oceanside",
+   "lat": 33.2117,
+   "lon": -117.3258,
+   "wikidata": "Q488924",
+   "population": 174068
+  },
+  {
+   "name": "Lancaster",
+   "lat": 34.6869,
+   "lon": -118.1542,
+   "wikidata": "Q494711",
+   "population": 173516
+  },
+  {
+   "name": "Garden Grove",
+   "lat": 33.7789,
+   "lon": -117.9603,
+   "wikidata": "Q50054",
+   "population": 171949
+  },
+  {
+   "name": "Pembroke Pines",
+   "lat": 26.0125,
+   "lon": -80.3136,
+   "wikidata": "Q370972",
+   "population": 171178
+  },
+  {
+   "name": "Fort Collins",
+   "lat": 40.5667,
+   "lon": -105.0833,
+   "wikidata": "Q490732",
+   "population": 169810
+  },
+  {
+   "name": "Palmdale",
+   "lat": 34.5794,
+   "lon": -118.1167,
+   "wikidata": "Q488940",
+   "population": 169450
+  },
+  {
+   "name": "Springfield",
+   "lat": 37.195,
+   "lon": -93.2861,
+   "wikidata": "Q135615",
+   "population": 169176
+  },
+  {
+   "name": "Clarksville",
+   "lat": 36.5297,
+   "lon": -87.3594,
+   "wikidata": "Q328941",
+   "population": 166722
+  },
+  {
+   "name": "Salinas",
+   "lat": 36.6778,
+   "lon": -121.6556,
+   "wikidata": "Q488125",
+   "population": 163542
+  },
+  {
+   "name": "Paterson",
+   "lat": 40.9167,
+   "lon": -74.1722,
+   "wikidata": "Q138391",
+   "population": 159732
+  },
+  {
+   "name": "Alexandria",
+   "lat": 38.8047,
+   "lon": -77.0472,
+   "wikidata": "Q88",
+   "population": 159467
+  },
+  {
+   "name": "Macon",
+   "lat": 32.8407,
+   "lon": -83.6324,
+   "wikidata": "Q219656",
+   "population": 157346
+  },
+  {
+   "name": "Corona",
+   "lat": 33.8667,
+   "lon": -117.5667,
+   "wikidata": "Q494707",
+   "population": 157136
+  },
+  {
+   "name": "Kansas City",
+   "lat": 39.1067,
+   "lon": -94.6764,
+   "wikidata": "Q486472",
+   "population": 156607
+  },
+  {
+   "name": "Lakewood",
+   "lat": 39.7064,
+   "lon": -105.1028,
+   "wikidata": "Q462804",
+   "population": 155984
+  },
+  {
+   "name": "Springfield",
+   "lat": 42.1124,
+   "lon": -72.5475,
+   "wikidata": "Q49158",
+   "population": 155929
+  },
+  {
+   "name": "Carolina",
+   "lat": 18.3889,
+   "lon": -65.9667,
+   "wikidata": "Q990293",
+   "population": 154815
+  },
+  {
+   "name": "Jackson",
+   "lat": 32.2989,
+   "lon": -90.1847,
+   "wikidata": "Q28198",
+   "population": 153701
+  },
+  {
+   "name": "Killeen",
+   "lat": 31.1056,
+   "lon": -97.7267,
+   "wikidata": "Q128228",
+   "population": 153095
+  },
+  {
+   "name": "Hollywood",
+   "lat": 26.0214,
+   "lon": -80.175,
+   "wikidata": "Q234453",
+   "population": 153067
+  },
+  {
+   "name": "Murfreesboro",
+   "lat": 35.8461,
+   "lon": -86.3919,
+   "wikidata": "Q501766",
+   "population": 152769
+  },
+  {
+   "name": "Pasadena",
+   "lat": 29.6761,
+   "lon": -95.1739,
+   "wikidata": "Q51695",
+   "population": 151950
+  },
+  {
+   "name": "Bellevue",
+   "lat": 47.6144,
+   "lon": -122.1925,
+   "wikidata": "Q214164",
+   "population": 151854
+  },
+  {
+   "name": "Pomona",
+   "lat": 34.0608,
+   "lon": -117.7558,
+   "wikidata": "Q486868",
+   "population": 151713
+  },
+  {
+   "name": "Escondido",
+   "lat": 33.1247,
+   "lon": -117.0808,
+   "wikidata": "Q372454",
+   "population": 151038
+  },
+  {
+   "name": "Joliet",
+   "lat": 41.5252,
+   "lon": -88.0834,
+   "wikidata": "Q40345",
+   "population": 150362
+  },
+  {
+   "name": "Charleston",
+   "lat": 32.7833,
+   "lon": -79.9319,
+   "wikidata": "Q47716",
+   "population": 150227
+  },
+  {
+   "name": "Mesquite",
+   "lat": 32.7828,
+   "lon": -96.6097,
+   "wikidata": "Q51696",
+   "population": 150108
+  },
+  {
+   "name": "Naperville",
+   "lat": 41.7483,
+   "lon": -88.1659,
+   "wikidata": "Q243007",
+   "population": 149540
+  },
+  {
+   "name": "Ramapo",
+   "lat": 41.1411,
+   "lon": -74.1686,
+   "wikidata": "Q2633533",
+   "population": 148919
+  },
+  {
+   "name": "Rockford",
+   "lat": 42.2711,
+   "lon": -89.094,
+   "wikidata": "Q233892",
+   "population": 148655
+  },
+  {
+   "name": "Bridgeport",
+   "lat": 41.1833,
+   "lon": -73.2,
+   "wikidata": "Q49174",
+   "population": 148654
+  },
+  {
+   "name": "Syracuse",
+   "lat": 43.0469,
+   "lon": -76.1444,
+   "wikidata": "Q128069",
+   "population": 148620
+  },
+  {
+   "name": "Savannah",
+   "lat": 32.0508,
+   "lon": -81.1039,
+   "wikidata": "Q83813",
+   "population": 147780
+  },
+  {
+   "name": "Roseville",
+   "lat": 38.7525,
+   "lon": -121.2894,
+   "wikidata": "Q491340",
+   "population": 147773
+  },
+  {
+   "name": "Torrance",
+   "lat": 33.8358,
+   "lon": -118.3406,
+   "wikidata": "Q489197",
+   "population": 147067
+  },
+  {
+   "name": "Fullerton",
+   "lat": 33.88,
+   "lon": -117.9286,
+   "wikidata": "Q494723",
+   "population": 143617
+  },
+  {
+   "name": "Metairie",
+   "lat": 29.9978,
+   "lon": -90.1775,
+   "wikidata": "Q126661",
+   "population": 143507
+  },
+  {
+   "name": "Surprise",
+   "lat": 33.6292,
+   "lon": -112.3678,
+   "wikidata": "Q51687",
+   "population": 143148
+  },
+  {
+   "name": "McAllen",
+   "lat": 26.2164,
+   "lon": -98.2364,
+   "wikidata": "Q51698",
+   "population": 142210
+  },
+  {
+   "name": "Thornton",
+   "lat": 39.9031,
+   "lon": -104.954,
+   "wikidata": "Q579761",
+   "population": 141867
+  },
+  {
+   "name": "Visalia",
+   "lat": 36.3303,
+   "lon": -119.2925,
+   "wikidata": "Q495373",
+   "population": 141384
+  },
+  {
+   "name": "Olathe",
+   "lat": 38.8808,
+   "lon": -94.8031,
+   "wikidata": "Q593022",
+   "population": 141290
+  },
+  {
+   "name": "Gainesville",
+   "lat": 29.6653,
+   "lon": -82.3361,
+   "wikidata": "Q487999",
+   "population": 141085
+  },
+  {
+   "name": "Orange",
+   "lat": 33.8031,
+   "lon": -117.8325,
+   "wikidata": "Q491350",
+   "population": 139911
+  },
+  {
+   "name": "Denton",
+   "lat": 33.2167,
+   "lon": -97.1333,
+   "wikidata": "Q128306",
+   "population": 139869
+  },
+  {
+   "name": "Warren",
+   "lat": 42.5125,
+   "lon": -83.025,
+   "wikidata": "Q499401",
+   "population": 139387
+  },
+  {
+   "name": "Pasadena",
+   "lat": 34.1475,
+   "lon": -118.1439,
+   "wikidata": "Q485176",
+   "population": 138699
+  },
+  {
+   "name": "Waco",
+   "lat": 31.5492,
+   "lon": -97.1472,
+   "wikidata": "Q128244",
+   "population": 138486
+  },
+  {
+   "name": "Cedar Rapids",
+   "lat": 41.9833,
+   "lon": -91.6686,
+   "wikidata": "Q486439",
+   "population": 137710
+  },
+  {
+   "name": "Dayton",
+   "lat": 39.7667,
+   "lon": -84.2,
+   "wikidata": "Q34739",
+   "population": 137644
+  },
+  {
+   "name": "Ponce",
+   "lat": 18.0108,
+   "lon": -66.6136,
+   "wikidata": "Q864024",
+   "population": 137491
+  },
+  {
+   "name": "West Valley City",
+   "lat": 40.6892,
+   "lon": -111.9939,
+   "wikidata": "Q52465",
+   "population": 137491
+  },
+  {
+   "name": "Elizabeth",
+   "lat": 40.6622,
+   "lon": -74.2092,
+   "wikidata": "Q138311",
+   "population": 137298
+  },
+  {
+   "name": "Hampton",
+   "lat": 37.0264,
+   "lon": -76.3444,
+   "wikidata": "Q342043",
+   "population": 137148
+  },
+  {
+   "name": "Columbia",
+   "lat": 34.0006,
+   "lon": -81.0442,
+   "wikidata": "Q38453",
+   "population": 136632
+  },
+  {
+   "name": "Kent",
+   "lat": 47.3828,
+   "lon": -122.2269,
+   "wikidata": "Q844008",
+   "population": 136588
+  },
+  {
+   "name": "Stamford",
+   "lat": 41.0967,
+   "lon": -73.5522,
+   "wikidata": "Q49169",
+   "population": 135470
+  },
+  {
+   "name": "Lakewood",
+   "lat": 40.0978,
+   "lon": -74.2178,
+   "wikidata": "Q1088792",
+   "population": 135158
+  },
+  {
+   "name": "Victorville",
+   "lat": 34.5361,
+   "lon": -117.2883,
+   "wikidata": "Q495353",
+   "population": 134810
+  },
+  {
+   "name": "Miramar",
+   "lat": 25.9789,
+   "lon": -80.2825,
+   "wikidata": "Q745168",
+   "population": 134721
+  },
+  {
+   "name": "Coral Springs",
+   "lat": 26.2706,
+   "lon": -80.2592,
+   "wikidata": "Q505557",
+   "population": 134394
+  },
+  {
+   "name": "Sterling Heights",
+   "lat": 42.5803,
+   "lon": -83.0303,
+   "wikidata": "Q927243",
+   "population": 134346
+  },
+  {
+   "name": "New Haven",
+   "lat": 41.3083,
+   "lon": -72.925,
+   "wikidata": "Q49145",
+   "population": 134023
+  },
+  {
+   "name": "Carrollton",
+   "lat": 32.99,
+   "lon": -96.8933,
+   "wikidata": "Q128261",
+   "population": 133434
+  },
+  {
+   "name": "Midland",
+   "lat": 32.005,
+   "lon": -102.0992,
+   "wikidata": "Q128321",
+   "population": 132524
+  },
+  {
+   "name": "Allegheny",
+   "lat": 40.45,
+   "lon": -80.02,
+   "wikidata": "Q1752800",
+   "population": 129896
+  },
+  {
+   "name": "Amherst",
+   "lat": 42.9783,
+   "lon": -78.8,
+   "wikidata": "Q470592",
+   "population": 129595
+  },
+  {
+   "name": "Norman",
+   "lat": 35.2208,
+   "lon": -97.4436,
+   "wikidata": "Q40347",
+   "population": 128026
+  },
+  {
+   "name": "Athens",
+   "lat": 33.9553,
+   "lon": -83.3831,
+   "wikidata": "Q203263",
+   "population": 127315
+  },
+  {
+   "name": "Caguas",
+   "lat": 18.2333,
+   "lon": -66.0333,
+   "wikidata": "Q527268",
+   "population": 127244
+  },
+  {
+   "name": "Thousand Oaks",
+   "lat": 34.1894,
+   "lon": -118.875,
+   "wikidata": "Q208447",
+   "population": 126966
+  },
+  {
+   "name": "Wilmington",
+   "lat": 34.2233,
+   "lon": -77.9122,
+   "wikidata": "Q659400",
+   "population": 126809
+  },
+  {
+   "name": "Topeka",
+   "lat": 39.0483,
+   "lon": -95.678,
+   "wikidata": "Q41057",
+   "population": 126587
+  },
+  {
+   "name": "Simi Valley",
+   "lat": 34.2708,
+   "lon": -118.7392,
+   "wikidata": "Q323414",
+   "population": 126356
+  },
+  {
+   "name": "Columbia",
+   "lat": 38.9517,
+   "lon": -92.3341,
+   "wikidata": "Q59670",
+   "population": 126254
+  },
+  {
+   "name": "Fargo",
+   "lat": 46.8772,
+   "lon": -96.7894,
+   "wikidata": "Q34109",
+   "population": 125990
+  },
+  {
+   "name": "Allentown",
+   "lat": 40.6,
+   "lon": -75.4833,
+   "wikidata": "Q142811",
+   "population": 125845
+  },
+  {
+   "name": "Pearland",
+   "lat": 29.5544,
+   "lon": -95.2958,
+   "wikidata": "Q982550",
+   "population": 125828
+  },
+  {
+   "name": "Abilene",
+   "lat": 32.4464,
+   "lon": -99.7456,
+   "wikidata": "Q128295",
+   "population": 125182
+  },
+  {
+   "name": "Arvada",
+   "lat": 39.8028,
+   "lon": -105.0875,
+   "wikidata": "Q590849",
+   "population": 124402
+  },
+  {
+   "name": "Ann Arbor",
+   "lat": 42.2814,
+   "lon": -83.7483,
+   "wikidata": "Q485172",
+   "population": 123851
+  },
+  {
+   "name": "Independence",
+   "lat": 39.0925,
+   "lon": -94.4139,
+   "wikidata": "Q24603",
+   "population": 123011
+  },
+  {
+   "name": "Rochester",
+   "lat": 44.0234,
+   "lon": -92.463,
+   "wikidata": "Q486479",
+   "population": 121395
+  },
+  {
+   "name": "Lafayette",
+   "lat": 30.2431,
+   "lon": -92.0126,
+   "wikidata": "Q128891",
+   "population": 121374
+  },
+  {
+   "name": "Hartford",
+   "lat": 41.7633,
+   "lon": -72.685,
+   "wikidata": "Q33486",
+   "population": 121054
+  },
+  {
+   "name": "High Point",
+   "lat": 35.9706,
+   "lon": -79.9975,
+   "wikidata": "Q631194",
+   "population": 120571
+  },
+  {
+   "name": "College Station",
+   "lat": 30.6014,
+   "lon": -96.3144,
+   "wikidata": "Q695511",
+   "population": 120511
+  },
+  {
+   "name": "Clovis",
+   "lat": 36.8253,
+   "lon": -119.7031,
+   "wikidata": "Q303794",
+   "population": 120124
+  },
+  {
+   "name": "Fairfield",
+   "lat": 38.2578,
+   "lon": -122.0542,
+   "wikidata": "Q323432",
+   "population": 119881
+  },
+  {
+   "name": "Palm Bay",
+   "lat": 27.9979,
+   "lon": -80.67,
+   "wikidata": "Q816809",
+   "population": 119760
+  },
+  {
+   "name": "Richardson",
+   "lat": 32.9483,
+   "lon": -96.7297,
+   "wikidata": "Q128375",
+   "population": 119469
+  },
+  {
+   "name": "Round Rock",
+   "lat": 30.515,
+   "lon": -97.6725,
+   "wikidata": "Q128334",
+   "population": 119468
+  },
+  {
+   "name": "East Los Angeles",
+   "lat": 34.0314,
+   "lon": -118.1686,
+   "wikidata": "Q690991",
+   "population": 118786
+  },
+  {
+   "name": "Cambridge",
+   "lat": 42.375,
+   "lon": -71.1061,
+   "wikidata": "Q49111",
+   "population": 118403
+  },
+  {
+   "name": "Meridian",
+   "lat": 43.6142,
+   "lon": -116.3989,
+   "wikidata": "Q1085274",
+   "population": 117635
+  },
+  {
+   "name": "West Palm Beach",
+   "lat": 26.7097,
+   "lon": -80.0642,
+   "wikidata": "Q163749",
+   "population": 117415
+  },
+  {
+   "name": "Evansville",
+   "lat": 37.9747,
+   "lon": -87.5558,
+   "wikidata": "Q486459",
+   "population": 117298
+  },
+  {
+   "name": "Clearwater",
+   "lat": 27.9656,
+   "lon": -82.8,
+   "wikidata": "Q244146",
+   "population": 117292
+  },
+  {
+   "name": "Billings",
+   "lat": 45.7867,
+   "lon": -108.5372,
+   "wikidata": "Q166304",
+   "population": 117116
+  },
+  {
+   "name": "West Jordan",
+   "lat": 40.6064,
+   "lon": -111.9761,
+   "wikidata": "Q52466",
+   "population": 116812
+  },
+  {
+   "name": "Westminster",
+   "lat": 39.8361,
+   "lon": -105.0372,
+   "wikidata": "Q948129",
+   "population": 116317
+  },
+  {
+   "name": "Smithtown",
+   "lat": 40.8559,
+   "lon": -73.2007,
+   "wikidata": "Q1594054",
+   "population": 116296
+  },
+  {
+   "name": "Manchester",
+   "lat": 42.9908,
+   "lon": -71.4636,
+   "wikidata": "Q48370",
+   "population": 115644
+  },
+  {
+   "name": "Antioch",
+   "lat": 38.005,
+   "lon": -121.8058,
+   "wikidata": "Q495357",
+   "population": 115291
+  },
+  {
+   "name": "Beaumont",
+   "lat": 30.08,
+   "lon": -94.1267,
+   "wikidata": "Q128282",
+   "population": 115282
+  },
+  {
+   "name": "North Charleston",
+   "lat": 32.8853,
+   "lon": -80.0169,
+   "wikidata": "Q847538",
+   "population": 114852
+  },
+  {
+   "name": "Elgin",
+   "lat": 42.0373,
+   "lon": -88.2812,
+   "wikidata": "Q499887",
+   "population": 114797
+  },
+  {
+   "name": "Carlsbad",
+   "lat": 33.1583,
+   "lon": -117.351,
+   "wikidata": "Q491099",
+   "population": 114746
+  },
+  {
+   "name": "Brandon",
+   "lat": 27.9347,
+   "lon": -82.2892,
+   "wikidata": "Q898109",
+   "population": 114626
+  },
+  {
+   "name": "Concord",
+   "lat": 35.4044,
+   "lon": -80.6006,
+   "wikidata": "Q1030184",
+   "population": 114598
+  },
+  {
+   "name": "Provo",
+   "lat": 40.2339,
+   "lon": -111.6586,
+   "wikidata": "Q23443",
+   "population": 114527
+  },
+  {
+   "name": "The Woodlands",
+   "lat": 30.1775,
+   "lon": -95.5039,
+   "wikidata": "Q982421",
+   "population": 114436
+  },
+  {
+   "name": "Odessa",
+   "lat": 31.8633,
+   "lon": -102.3656,
+   "wikidata": "Q128361",
+   "population": 114428
+  },
+  {
+   "name": "Waterbury",
+   "lat": 41.5583,
+   "lon": -73.0369,
+   "wikidata": "Q49178",
+   "population": 114403
+  },
+  {
+   "name": "Springfield",
+   "lat": 39.7975,
+   "lon": -89.645,
+   "wikidata": "Q28515",
+   "population": 114394
+  },
+  {
+   "name": "League City",
+   "lat": 29.4997,
+   "lon": -95.0897,
+   "wikidata": "Q982639",
+   "population": 114392
+  },
+  {
+   "name": "Downey",
+   "lat": 33.9381,
+   "lon": -118.1308,
+   "wikidata": "Q488946",
+   "population": 114355
+  },
+  {
+   "name": "Lehigh Acres",
+   "lat": 26.6083,
+   "lon": -81.6392,
+   "wikidata": "Q960225",
+   "population": 114287
+  },
+  {
+   "name": "Gresham",
+   "lat": 45.5036,
+   "lon": -122.4394,
+   "wikidata": "Q81844",
+   "population": 114247
+  },
+  {
+   "name": "Spring Hill",
+   "lat": 28.4789,
+   "lon": -82.5478,
+   "wikidata": "Q2321558",
+   "population": 113568
+  },
+  {
+   "name": "Broken Arrow",
+   "lat": 36.0364,
+   "lon": -95.7836,
+   "wikidata": "Q835810",
+   "population": 113540
+  },
+  {
+   "name": "Peoria",
+   "lat": 40.6925,
+   "lon": -89.59,
+   "wikidata": "Q233129",
+   "population": 113150
+  },
+  {
+   "name": "Lakeland",
+   "lat": 28.0411,
+   "lon": -81.9589,
+   "wikidata": "Q639452",
+   "population": 112641
+  },
+  {
+   "name": "Lansing",
+   "lat": 42.7335,
+   "lon": -84.5467,
+   "wikidata": "Q28237",
+   "population": 112537
+  },
+  {
+   "name": "Pompano Beach",
+   "lat": 26.2347,
+   "lon": -80.1256,
+   "wikidata": "Q671458",
+   "population": 112046
+  },
+  {
+   "name": "Costa Mesa",
+   "lat": 33.67,
+   "lon": -117.91,
+   "wikidata": "Q499196",
+   "population": 111918
+  },
+  {
+   "name": "Pueblo",
+   "lat": 38.2669,
+   "lon": -104.6203,
+   "wikidata": "Q675576",
+   "population": 111876
+  },
+  {
+   "name": "Lewisville",
+   "lat": 33.0383,
+   "lon": -97.0061,
+   "wikidata": "Q26495",
+   "population": 111822
+  },
+  {
+   "name": "Miami Gardens",
+   "lat": 25.9419,
+   "lon": -80.2456,
+   "wikidata": "Q721455",
+   "population": 111640
+  },
+  {
+   "name": "Las Cruces",
+   "lat": 32.314,
+   "lon": -106.7798,
+   "wikidata": "Q33264",
+   "population": 111385
+  },
+  {
+   "name": "Sugar Land",
+   "lat": 29.5994,
+   "lon": -95.6142,
+   "wikidata": "Q93340",
+   "population": 111026
+  },
+  {
+   "name": "Murrieta",
+   "lat": 33.5694,
+   "lon": -117.2025,
+   "wikidata": "Q838787",
+   "population": 110949
+  },
+  {
+   "name": "Ventura",
+   "lat": 34.2678,
+   "lon": -119.2542,
+   "wikidata": "Q490434",
+   "population": 110763
+  },
+  {
+   "name": "Everett",
+   "lat": 47.9633,
+   "lon": -122.2006,
+   "wikidata": "Q392599",
+   "population": 110629
+  },
+  {
+   "name": "Temecula",
+   "lat": 33.5033,
+   "lon": -117.1236,
+   "wikidata": "Q838785",
+   "population": 110003
+  },
+  {
+   "name": "Dearborn",
+   "lat": 42.3113,
+   "lon": -83.2135,
+   "wikidata": "Q430464",
+   "population": 109976
+  },
+  {
+   "name": "Lowell",
+   "lat": 42.6394,
+   "lon": -71.3147,
+   "wikidata": "Q49162",
+   "population": 109945
+  },
+  {
+   "name": "Santa Maria",
+   "lat": 34.9514,
+   "lon": -120.4333,
+   "wikidata": "Q643953",
+   "population": 109707
+  },
+  {
+   "name": "West Covina",
+   "lat": 34.0567,
+   "lon": -117.9186,
+   "wikidata": "Q494728",
+   "population": 109501
+  },
+  {
+   "name": "El Monte",
+   "lat": 34.0733,
+   "lon": -118.0275,
+   "wikidata": "Q595550",
+   "population": 109450
+  },
+  {
+   "name": "Greeley",
+   "lat": 40.4167,
+   "lon": -104.7,
+   "wikidata": "Q94274",
+   "population": 108795
+  },
+  {
+   "name": "St. George",
+   "lat": 37.0953,
+   "lon": -113.5781,
+   "wikidata": "Q52472",
+   "population": 108713
+  },
+  {
+   "name": "Sparks",
+   "lat": 39.5405,
+   "lon": -119.7487,
+   "wikidata": "Q211629",
+   "population": 108445
+  },
+  {
+   "name": "Centennial",
+   "lat": 39.5964,
+   "lon": -104.8439,
+   "wikidata": "Q387322",
+   "population": 108418
+  },
+  {
+   "name": "Boulder",
+   "lat": 40.0194,
+   "lon": -105.2928,
+   "wikidata": "Q192517",
+   "population": 108250
+  },
+  {
+   "name": "Sandy Springs",
+   "lat": 33.9375,
+   "lon": -84.3686,
+   "wikidata": "Q914884",
+   "population": 108080
+  },
+  {
+   "name": "Inglewood",
+   "lat": 33.9575,
+   "lon": -118.3461,
+   "wikidata": "Q621549",
+   "population": 107762
+  },
+  {
+   "name": "Edison",
+   "lat": 40.5274,
+   "lon": -74.3933,
+   "wikidata": "Q746801",
+   "population": 107588
+  },
+  {
+   "name": "South Fulton",
+   "lat": 33.6015,
+   "lon": -84.5505,
+   "wikidata": "Q7567323",
+   "population": 107436
+  },
+  {
+   "name": "Riverview",
+   "lat": 27.8735,
+   "lon": -82.32,
+   "wikidata": "Q1828539",
+   "population": 107396
+  },
+  {
+   "name": "Green Bay",
+   "lat": 44.5133,
+   "lon": -88.0133,
+   "wikidata": "Q47430",
+   "population": 107395
+  },
+  {
+   "name": "Burbank",
+   "lat": 34.1803,
+   "lon": -118.3283,
+   "wikidata": "Q39561",
+   "population": 107337
+  },
+  {
+   "name": "Renton",
+   "lat": 47.4799,
+   "lon": -122.2034,
+   "wikidata": "Q679952",
+   "population": 106785
+  },
+  {
+   "name": "Hillsboro",
+   "lat": 45.5228,
+   "lon": -122.9897,
+   "wikidata": "Q81824",
+   "population": 106447
+  },
+  {
+   "name": "El Cajon",
+   "lat": 32.7983,
+   "lon": -116.96,
+   "wikidata": "Q369947",
+   "population": 106215
+  },
+  {
+   "name": "Tyler",
+   "lat": 32.3508,
+   "lon": -95.3006,
+   "wikidata": "Q499169",
+   "population": 105995
+  },
+  {
+   "name": "Davie",
+   "lat": 26.0814,
+   "lon": -80.2803,
+   "wikidata": "Q985438",
+   "population": 105691
+  },
+  {
+   "name": "Brockton",
+   "lat": 42.0833,
+   "lon": -71.0189,
+   "wikidata": "Q49193",
+   "population": 105643
+  },
+  {
+   "name": "Carmel",
+   "lat": 39.9667,
+   "lon": -86.1,
+   "wikidata": "Q537853",
+   "population": 105634
+  },
+  {
+   "name": "Jurupa Valley",
+   "lat": 33.9994,
+   "lon": -117.475,
+   "wikidata": "Q3736036",
+   "population": 105053
+  },
+  {
+   "name": "Fishers",
+   "lat": 39.9561,
+   "lon": -86.0128,
+   "wikidata": "Q2284046",
+   "population": 104812
+  },
+  {
+   "name": "Columbia",
+   "lat": 39.2156,
+   "lon": -76.8582,
+   "wikidata": "Q397905",
+   "population": 104681
+  },
+  {
+   "name": "Allen",
+   "lat": 33.0997,
+   "lon": -96.6631,
+   "wikidata": "Q33147",
+   "population": 104627
+  },
+  {
+   "name": "Rio Rancho",
+   "lat": 35.2334,
+   "lon": -106.6645,
+   "wikidata": "Q33555",
+   "population": 104046
+  },
+  {
+   "name": "Rialto",
+   "lat": 34.1114,
+   "lon": -117.3825,
+   "wikidata": "Q289661",
+   "population": 104026
+  },
+  {
+   "name": "Woodbridge Township",
+   "lat": 40.5569,
+   "lon": -74.2831,
+   "wikidata": "Q204151",
+   "population": 103639
+  },
+  {
+   "name": "South Bend",
+   "lat": 41.6764,
+   "lon": -86.2503,
+   "wikidata": "Q486877",
+   "population": 103453
+  },
+  {
+   "name": "Highlands Ranch",
+   "lat": 39.5444,
+   "lon": -104.9681,
+   "wikidata": "Q750935",
+   "population": 103444
+  },
+  {
+   "name": "Spokane Valley",
+   "lat": 47.6733,
+   "lon": -117.239,
+   "wikidata": "Q988065",
+   "population": 102976
+  },
+  {
+   "name": "Norwalk",
+   "lat": 33.9069,
+   "lon": -118.0833,
+   "wikidata": "Q494715",
+   "population": 102773
+  },
+  {
+   "name": "Menifee",
+   "lat": 33.6783,
+   "lon": -117.1669,
+   "wikidata": "Q3476276",
+   "population": 102527
+  },
+  {
+   "name": "Vacaville",
+   "lat": 38.3539,
+   "lon": -121.9728,
+   "wikidata": "Q850823",
+   "population": 102386
+  },
+  {
+   "name": "Wichita Falls",
+   "lat": 33.8969,
+   "lon": -98.515,
+   "wikidata": "Q128349",
+   "population": 102316
+  },
+  {
+   "name": "Davenport",
+   "lat": 41.5431,
+   "lon": -90.5908,
+   "wikidata": "Q26887",
+   "population": 101724
+  },
+  {
+   "name": "Quincy",
+   "lat": 42.25,
+   "lon": -71.0,
+   "wikidata": "Q49143",
+   "population": 101636
+  },
+  {
+   "name": "Chico",
+   "lat": 39.74,
+   "lon": -121.8356,
+   "wikidata": "Q432152",
+   "population": 101475
+  },
+  {
+   "name": "Lynn",
+   "lat": 42.4667,
+   "lon": -70.95,
+   "wikidata": "Q49188",
+   "population": 101253
+  },
+  {
+   "name": "Lee's Summit",
+   "lat": 38.9225,
+   "lon": -94.3742,
+   "wikidata": "Q959502",
+   "population": 101108
+  },
+  {
+   "name": "New Bedford",
+   "lat": 41.6361,
+   "lon": -70.9347,
+   "wikidata": "Q49147",
+   "population": 101079
+  },
+  {
+   "name": "Federal Way",
+   "lat": 47.315,
+   "lon": -122.34,
+   "wikidata": "Q821112",
+   "population": 101030
+  },
+  {
+   "name": "Clinton Township",
+   "lat": 42.5869,
+   "lon": -82.92,
+   "wikidata": "Q2550281",
+   "population": 100513
+  },
+  {
+   "name": "Edinburg",
+   "lat": 26.3042,
+   "lon": -98.1639,
+   "wikidata": "Q978246",
+   "population": 100243
+  },
+  {
+   "name": "Nampa",
+   "lat": 43.5747,
+   "lon": -116.5636,
+   "wikidata": "Q622633",
+   "population": 100200
+  },
+  {
+   "name": "Roanoke",
+   "lat": 37.2706,
+   "lon": -79.9425,
+   "wikidata": "Q501796",
+   "population": 100011
+  }
+ ]
+}

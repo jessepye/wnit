@@ -28,4 +28,4 @@ sam deploy \
     'DailyBuilds="40"' \
     'RebuildDays="365"' \
     'SeedSchedule="rate(1 day)"' \
-    'SeedBatch="5"'
+    'SeedBatch="10"'
