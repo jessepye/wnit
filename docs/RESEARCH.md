@@ -34,7 +34,7 @@ _November 18, 2026. Prices and free tiers change, so re-check before you rely on
 
 **About "wnaii":** I couldn't find any trace of a site by that name in search results. However, `wnaii.com` is registered (since 2013-05-16, through Cloudflare, renewed until 2027-05-16), so the owner still holds the domain and the site is just broken or parked. If you send me the old URL or remember who made it, I can dig further.
 
-**Where WNIT can stand out:** global coverage, no ads, fast, mobile-first, a neighborhood *outline* (not just a name), and eventually phone/watch glances. Later, a crowdsourced "what do *you* call this?" layer, which is the thing Bostonography, DNAinfo and Hoodmaps showed people enjoy.
+**Where WNIT can stand out:** global coverage, light ads you can switch off for free, fast, mobile-first, a neighborhood *outline* (not just a name), and eventually phone/watch glances. Later, a crowdsourced "what do *you* call this?" layer, which is the thing Bostonography, DNAinfo and Hoodmaps showed people enjoy.
 
 ---
 

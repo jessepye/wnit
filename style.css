@@ -60,6 +60,25 @@ body {
 #map {
   position: fixed;
   inset: 0;
+  /* the ad banner, when it shows, takes the bottom strip (src/ads.js) */
+  bottom: calc(var(--ad-h) + var(--ad-safe));
+}
+
+body {
+  --ad-h: 0px;
+  --ad-safe: 0px;
+}
+
+body[data-ad] {
+  --ad-safe: env(safe-area-inset-bottom);
+}
+
+body[data-ad='phone'] {
+  --ad-h: 58px;
+}
+
+body[data-ad='leaderboard'] {
+  --ad-h: 98px;
 }
 
 /* ---------- top bar: search + locate ---------- */
@@ -225,7 +244,7 @@ body {
   z-index: 2;
   left: calc(env(safe-area-inset-left) + var(--gap));
   right: calc(env(safe-area-inset-right) + var(--gap));
-  bottom: calc(env(safe-area-inset-bottom) + var(--gap));
+  bottom: calc(env(safe-area-inset-bottom) + var(--gap) + var(--ad-h));
   border-radius: var(--radius);
   padding: 14px 18px 12px;
 }
@@ -545,11 +564,26 @@ body {
   font-size: 14px;
 }
 
+/* What the site does, for first-time visitors (and search engines): only before there's an answer. */
+.intro {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.card:not([data-state='welcome'], [data-state='locating']) .intro {
+  display: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
+
+.actions[hidden] {
+  display: none; /* no Share or "Wrong?" before there's a spot */
 }
 
 .chip {
@@ -589,6 +623,159 @@ body {
   padding: 8px 14px;
   border-radius: 999px;
   font-size: 14px;
+}
+
+/* ---------- ad banner (src/ads.js): a strip below the map, never over it ---------- */
+
+.ad {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--ad-h) + var(--ad-safe));
+  /* 6 + 6 + 52 + 6 = 70 px beside the ad (bannerSize in src/ads.js) */
+  padding: 4px calc(env(safe-area-inset-right) + 6px) calc(var(--ad-safe) + 4px) calc(env(safe-area-inset-left) + 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.ad[hidden] {
+  display: none;
+}
+
+.ad-slot {
+  flex: 0 1 320px;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ad[data-size='leaderboard'] .ad-slot {
+  flex-basis: 728px;
+}
+
+.ad-hide {
+  flex: none;
+  width: 52px;
+  height: 100%;
+  max-height: 50px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.ad-hide:hover,
+.ad-hide:focus-visible {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+/* WNIT's own banner, until an ad network is set up */
+.house-ad {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.house-ad strong {
+  color: var(--accent);
+}
+
+.ad[data-size='leaderboard'] .house-ad {
+  height: 90px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font-size: 17px;
+}
+
+/* With ads off: "Show ads" in the card's credits on phones, and in the map's bottom-left
+   corner on wide screens (or on phones once the card is closed). <body data-ads-off> is set by src/app.js. */
+.ads-back {
+  display: none;
+}
+
+body[data-ads-off] .credits .ads-back {
+  display: inline;
+}
+
+.credits .link-btn {
+  color: inherit;
+}
+
+body[data-ads-off] .ads-corner {
+  display: block;
+}
+
+.ads-corner {
+  position: fixed;
+  z-index: 1;
+  left: calc(env(safe-area-inset-left) + var(--gap));
+  bottom: calc(env(safe-area-inset-bottom) + var(--gap));
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ads-corner:hover,
+.ads-corner:focus-visible {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+@media (max-width: 719px) {
+  /* the card's credits have it while the card is up */
+  body[data-ads-off] .card:not([hidden]) ~ .ads-corner {
+    display: none;
+  }
+}
+
+.ads-setting {
+  margin-top: 10px;
+}
+
+.ads-setting .hint {
+  display: block;
+  font-size: 12.5px;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ---------- neighborhood map switcher (shown near Austin) ---------- */
@@ -877,7 +1064,7 @@ body {
   position: fixed;
   left: 8px;
   right: 8px;
-  bottom: 8px;
+  bottom: calc(var(--ad-h) + var(--ad-safe) + 8px);
   z-index: 50;
   max-width: 720px;
   max-height: 45vh;

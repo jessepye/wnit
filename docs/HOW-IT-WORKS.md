@@ -222,7 +222,7 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 
 | Path | What it is |
 |---|---|
-| `index.html`, `style.css` | The page and its looks |
+| `index.html`, `style.css` | The page and its looks; `privacy.html`, what goes where, in plain language |
 | `src/app.js` | The conductor: map, pin, search, card, "?" panel |
 | `src/sources.js` | One adapter per data source; Best guess; outline finder |
 | `src/labels.js` | Reads labels and shapes out of map tiles; nearest-label rules; in a town or near one |
@@ -232,6 +232,7 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
+| `src/ads.js` | The banner below the map, and its free off switch ("Hide ads", the "?" panel, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
 | `src/worldmap.js` | The world map: a faint color for every country, state and county, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
@@ -250,8 +251,8 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 118 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
-- **End-to-end tests** (`npm run e2e`, 27 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
+- **Unit tests** (`npm test`, 129 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **End-to-end tests** (`npm run e2e`, 30 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.
 
