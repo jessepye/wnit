@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Builds the world map: one PMTiles file with the whole earth's countries, states and
+provinces, and named seas, for the site to tint faintly wherever WNIT has no
+neighborhood map (src/worldmap.js).
+
+  scripts/worldmap/fetch.sh                      # the inputs, once (about 800 MB)
+  python3 scripts/worldmap/build.py              # -> scripts/worldmap/out/world.pmtiles
+  python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
+
+Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps,
+and a state knows its country. Seas are trimmed to the coast, so their tint stays on the
+water. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
+
+Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
+data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import shapely
+from shapely.geometry import box, mapping, shape
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+
+# layer -> input file and the zooms its tiles carry: the zooms src/worldmap.js shows it at
+# (countries below 4, states from 3). The map stretches the last zoom's tiles beyond it.
+LAND = {
+    'countries': {'file': 'adm0.geojson', 'minzoom': 0, 'maxzoom': 3, 'simplify': 0.02},
+    'regions': {'file': 'adm1.geojson', 'minzoom': 3, 'maxzoom': 8, 'simplify': 0.01},
+}
+SEAS = {'minzoom': 0, 'maxzoom': 8}
+COLORS = 5   # slots 0-4: the city maps' first five tints; 5 (gray) only if a shape has no slot left
+ATTRIBUTION = ('<a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> (CC BY), '
+               '<a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a> (CC BY), '
+               'Natural Earth')
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def fix_text(s):
+    """A name whose UTF-8 bytes were read as Latin-1 somewhere upstream ("RegiÃ³n de Atacama"),
+    put back ("Región de Atacama"). Names that are fine don't survive the round trip, so stay."""
+    try:
+        return s.encode('latin-1').decode('utf-8')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return s
+
+
+def read_features(path):
+    """The features of a GeoJSON file written one feature per line (as geoBoundaries' are),
+    without loading it whole: each a dict. Falls back to reading it whole for other files."""
+    with open(path, encoding='utf-8') as f:
+        first = f.read(4096)
+        f.seek(0)
+        if '\n{ "type": "Feature"' not in first and '\n{"type":"Feature"' not in first:
+            yield from json.load(f)['features']
+            return
+        for line in f:
+            line = line.strip().rstrip(',')
+            if line.startswith('{') and '"Feature"' in line[:40]:
+                yield json.loads(line)
+
+
+def color_slots(geoms, colors=COLORS, near=0.002):
+    """A color slot for each shape that no neighbor (touching, or within `near` degrees) has.
+    Busiest shapes first (Welsh-Powell), so five slots almost always do; ties by position."""
+    tree = shapely.STRtree(geoms)
+    a, b = tree.query(geoms, predicate='dwithin', distance=near)
+    neighbors = [set() for _ in geoms]
+    for i, j in zip(a.tolist(), b.tolist()):
+        if i != j:
+            neighbors[i].add(j)
+            neighbors[j].add(i)
+    slot = [-1] * len(geoms)
+    for i in sorted(range(len(geoms)), key=lambda i: (-len(neighbors[i]), i)):
+        used = {slot[j] for j in neighbors[i]}
+        slot[i] = next((c for c in range(colors) if c not in used), colors)
+    return slot
+
+
+def in_bbox(geom, bbox):
+    return bbox is None or geom.intersects(box(*bbox))
+
+
+def read_land(path, simplify, bbox=None):
+    """[(properties, simplified shape)] for one level: name, country code."""
+    out = []
+    for f in read_features(path):
+        g = shape(f['geometry'])
+        if g.is_empty or not in_bbox(g, bbox):
+            continue
+        p = f['properties']
+        out.append(({'name': fix_text(p.get('shapeName') or ''), 'iso': p.get('shapeGroup') or ''},
+                    shapely.make_valid(g.simplify(simplify, preserve_topology=True))))
+    return out
+
+
+def land_layers(src, bbox=None):
+    """{layer: [properties]} in input order, colored, states with their country's name."""
+    layers = {}
+    countries = {}
+    for layer, cfg in LAND.items():
+        t = time.time()
+        rows = read_land(src / cfg['file'], cfg['simplify'], bbox)
+        slots = color_slots([g for _, g in rows]) if rows else []
+        props = []
+        for (p, _), c in zip(rows, slots):
+            q = {'name': p['name'], 'color': c}
+            if layer == 'countries':
+                countries[p['iso']] = p['name']
+                q['iso'] = p['iso']
+            else:
+                q['country'] = countries.get(p['iso'], p['iso'])
+            props.append(q)
+        layers[layer] = props
+        log(f'{layer}: {len(props)} shapes, colored in {time.time() - t:.0f} s')
+    return layers
+
+
+def write_lines(path, features):
+    with open(path, 'w', encoding='utf-8') as out:
+        for f in features:
+            out.write(json.dumps(f, separators=(',', ':')) + '\n')
+    return path
+
+
+def write_land(src, layers, work, bbox=None):
+    """{layer: GeoJSON lines file} for tippecanoe: each input shape (full detail) with its new properties."""
+    files = {}
+    for layer, cfg in LAND.items():
+        props = iter(layers[layer])
+        features = ({'type': 'Feature', 'properties': next(props), 'geometry': f['geometry']}
+                    for f in read_features(src / cfg['file'])
+                    if not (g := shape(f['geometry'])).is_empty and in_bbox(g, bbox))
+        files[layer] = write_lines(work / f'{layer}.geojsonl', features)
+    return files
+
+
+def sea_features(seas_path, ocean_path, bbox=None):
+    """The named seas, trimmed to the ocean (no tint on land), colored."""
+    ocean = shapely.union_all([shape(f['geometry']) for f in read_features(ocean_path)])
+    shapely.prepare(ocean)
+    names, geoms = [], []
+    for f in read_features(seas_path):
+        g = shape(f['geometry'])
+        if not in_bbox(g, bbox):
+            continue
+        g = shapely.make_valid(g).intersection(ocean)
+        if g.is_empty:
+            continue
+        names.append(f['properties']['name'])
+        geoms.append(g)
+    slots = color_slots(geoms)
+    return [{'type': 'Feature', 'properties': {'name': n, 'color': c}, 'geometry': mapping(g)}
+            for n, g, c in zip(names, geoms, slots)]
+
+
+def tile(layers, out, name='WNIT world map', bbox=None):
+    """Cut the shapes into one PMTiles file: {layer: (GeoJSON lines file, minzoom, maxzoom)}.
+    Shared borders are simplified once, so neighbors still meet without gaps or slivers at
+    every zoom. With a bbox, only the tiles in it (a small file for tests).
+
+    One tippecanoe run per layer, then tile-join: tippecanoe 2.49 drops some big shapes
+    (Texas, most of Europe) when features in one run carry their own zoom ranges."""
+    for tool in ('tippecanoe', 'tile-join'):
+        if not shutil.which(tool):
+            sys.exit(f'{tool} is missing: apt install tippecanoe (or brew install tippecanoe)')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    parts = []
+    for layer, (path, minzoom, maxzoom) in layers.items():
+        part = path.with_suffix('.pmtiles')
+        cmd = ['tippecanoe', '-o', str(part), '--force', '--quiet', '-l', layer, f'-Z{minzoom}', f'-z{maxzoom}',
+               '--detect-shared-borders', '--no-tiny-polygon-reduction', '--read-parallel', str(path)]
+        if bbox:
+            cmd[1:1] = ['--clip-bounding-box', ','.join(map(str, bbox))]
+        subprocess.run(cmd, check=True)
+        parts.append(part)
+    join = subprocess.run(['tile-join', '-o', str(out), '--force', '--quiet', '--no-tile-size-limit',
+                           '-n', name, '-A', ATTRIBUTION, *map(str, parts)], capture_output=True, text=True)
+    # (layers ending at different zooms is the point, not a problem)
+    for line in join.stderr.splitlines():
+        if not line.startswith('Warning: mismatched maxzooms'):
+            log(line)
+    join.check_returncode()
+    log(f'{out}: {out.stat().st_size / 1e6:.1f} MB')
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--src', default=str(HERE / 'in'), help='where fetch.sh put the inputs')
+    ap.add_argument('--seas', default=str(ROOT / 'data/seas.json'))
+    ap.add_argument('--out', default=str(HERE / 'out/world.pmtiles'))
+    ap.add_argument('--bbox', help='w,s,e,n: only shapes touching this box (a small file for tests)')
+    a = ap.parse_args(argv)
+    src = Path(a.src)
+    bbox = tuple(float(v) for v in a.bbox.split(',')) if a.bbox else None
+    work = Path(a.out).with_suffix('.work')
+    work.mkdir(parents=True, exist_ok=True)
+
+    files = write_land(src, land_layers(src, bbox), work, bbox)
+    seas = sea_features(Path(a.seas), src / 'ocean.geojson', bbox)
+    log(f'seas: {len(seas)} shapes')
+    files['seas'] = write_lines(work / 'seas.geojsonl', seas)
+    zooms = {**LAND, 'seas': SEAS}
+    tile({layer: (path, zooms[layer]['minzoom'], zooms[layer]['maxzoom']) for layer, path in files.items()},
+         Path(a.out), bbox=bbox)
+    shutil.rmtree(work)
+
+
+if __name__ == '__main__':
+    main()

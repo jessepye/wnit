@@ -57,6 +57,12 @@ The goal: see every neighborhood drawn and labeled, tap any of them, and look it
 
 **Started:** Austin ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) tests the hardest part, which is deciding where the lines go and what each shape is called. It uses nested levels picked by zoom, block-snapped Voronoi shapes from map labels, the City's planning areas renamed to names people use, and Wikipedia articles as the test for "well-known". The plan below is about doing that for every city.
 
+**Started too: color for the rest of the world.** Wherever there's no city map, the map should still be colored, down to the middle of the desert or the ocean, and those spots shouldn't need a lookup at all. In three steps:
+
+1. ✅ **Countries, states and provinces, and seas** as faint tints everywhere ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md#the-rest-of-the-world)): one PMTiles file built by a GitHub Action from geoBoundaries (CC BY) and the IHO sea areas, on CloudFront next to the city maps.
+2. **Counties and districts** (geoBoundaries' next level down, about 50,000 shapes), and **answers from the shapes**: the card names the county, state, country or sea at the pin from the tiles the map already has, so a spot in the desert or at sea answers instantly, with no Nominatim lookup.
+3. **Later: towns.** There's no free set of town boundaries that covers the world evenly. OpenStreetMap has many (its `admin_level` 7–8 boundaries, from a planet extract) but they're patchy outside Europe and North America; the US Census has every US place (public domain); Who's On First has localities worldwide (CC BY), many only as points.
+
 1. **Collect polygons** in a monthly GitHub Action:
    - OSM areas tagged `place=neighbourhood|quarter|suburb` plus city sub-district boundaries (`admin_level` 9–10). Get them from Geofabrik extracts, or from Overture's `division_area` (`neighborhood` / `macrohood` / `microhood`) with DuckDB.
    - US gap-fillers: Zillow 2017 (about 17k US neighborhoods, CC BY-SA), Who's On First neighbourhoods, city open-data portals.

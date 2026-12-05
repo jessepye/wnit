@@ -12,6 +12,7 @@ import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
+import { createWorldLayers, worldUrl } from './worldmap.js';
 import {
   SOURCE_IDS,
   SOURCE_INFO,
@@ -194,12 +195,27 @@ const requestMap = API
       return res.json();
     }
   : null;
-const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => switcher?.sync(), requestMap });
+const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => syncMaps(), requestMap });
+// Everywhere else, faint colors for countries, states and seas (src/worldmap.js), under the
+// city maps and fading out where one is in view. The switcher's Off turns off both.
+const world = createWorldLayers(map, { url: worldUrl(hoodsBase()), isDark, onReady: () => syncMaps() });
+world.setVisible(initialMode(storage) !== 'off');
+function syncMaps() {
+  world.setVisible(hoodLayers.mode !== 'off');
+  world.setDimmed(hoodLayers.nearby());
+  switcher?.sync();
+}
 switcher = mountSwitcher(hoodLayers, {
-  onChange: (mode) => rememberMode(mode, storage),
+  onChange: (mode) => {
+    rememberMode(mode, storage);
+    syncMaps();
+  },
   storage,
+  world,
 });
-map.on('moveend', switcher.sync);
+map.on('moveend', syncMaps);
+// (and once the map has drawn: the switcher names the country, state or sea in view)
+map.on('idle', () => switcher.sync());
 // The compass follows the switcher as it shows, hides, folds and unfolds.
 if (globalThis.ResizeObserver) {
   const watch = new ResizeObserver(placeCompass);
@@ -210,7 +226,7 @@ placeCompass();
 map.on('zoomend', () => relevel());
 hoodLayers
   .setMode(initialMode(storage))
-  .then(switcher.sync)
+  .then(syncMaps)
   .catch((err) => console.warn('[hoods]', err.message));
 // Back to a tab left open: read the AWS list again if it's old (maps built since) or failed.
 document.addEventListener('visibilitychange', () => {
@@ -782,6 +798,7 @@ window.wnit = {
   /** The pin's [lon, lat], or null. */
   pin: () => (marker ? marker.getLngLat().toArray() : null),
   hoods: hoodLayers,
+  world,
 };
 
 // ?debug: what the neighborhood map loaded, on the page (src/debug.js).

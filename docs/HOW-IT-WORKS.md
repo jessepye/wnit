@@ -63,6 +63,8 @@ These are **vector tiles**: instead of a picture, each tile holds *data* (shapes
 
 How the data looks (colors, line widths, fonts) comes from a separate **style** file. We use OpenFreeMap's "Positron" style, and `src/mapstyle.js` recolors it as it loads with a day or a night palette modeled on Google Maps. In both, streets are *lighter* than the land, highways are warm, water is blue and parks are green, because those are the cues people find their way by. The tests check that every label passes the standard readability bar (WCAG contrast 4.5:1).
 
+On top of the basemap, WNIT draws faint colors of its own, under the streets: each city's neighborhood map ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) and, everywhere else, the **world map**, a color for every country, state or province, and sea. The world map is a single **PMTiles** file: all its tiles packed into one 35 MB file on CloudFront. The browser never downloads the whole file; it asks for just the bytes of the tiles on screen ("bytes 1,204,000 to 1,260,000, please"), a standard web feature called a *range request*.
+
 ### Step 4: what is this place called?
 
 This is the heart of WNIT. It asks several **sources**, each turning a coordinate into place names. Turning a coordinate into a name or address is called **reverse geocoding**; turning an address into a coordinate, like the search box does, is **forward geocoding**.
@@ -212,10 +214,12 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
+| `src/worldmap.js` | The world map: a faint color for every country, state and sea, from one PMTiles file on CloudFront |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
-| `vendor/` | Third-party code we ship as-is (MapLibre) |
+| `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
 | `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`) and `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`) |
 | `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
+| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 800 MB), `build.py` (colors, seas trimmed to the coast, then tiles) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
 | `docs/` | This walkthrough, research, roadmap, hosting options |
 
@@ -240,6 +244,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
 - **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `https://whatneighborhoodisthis.com/` (the `CNAME` file in the repo tells GitHub Pages which domain to answer for; the old `www.jessepye.com/wnit/` address redirects there). The short `wnit.app` is a separate tiny site that forwards to it (`scripts/redirect-site/`).
 - The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) deploys separately: GitHub Actions runs `server/deploy.sh` after every merge to `main` that changes `server/` or `scripts/hoodmap/` (`.github/workflows/deploy-aws.yml`). No AWS keys are stored in GitHub; each run borrows an AWS role for an hour. It also runs by hand, from GitHub or from a computer signed in to AWS (see `server/README.md`).
+- The world map is built by another GitHub Action (`.github/workflows/world-map.yml`) after a merge that changes `scripts/worldmap/`, and uploaded next to the city maps. It takes about ten minutes.
 
 ---
 

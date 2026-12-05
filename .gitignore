@@ -6,3 +6,5 @@ __pycache__/
 server/.aws-sam/
 # holds your stack settings (and any emails you entered): keep it out of git
 server/samconfig.toml
+scripts/worldmap/in/
+scripts/worldmap/out/
