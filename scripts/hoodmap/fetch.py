@@ -12,7 +12,7 @@ counts as "the city" (docs/NEIGHBORHOOD-MAP.md, "What counts as a city"):
   * and for very big ones (Tokyo, Istanbul, Chongqing are whole provinces),
     only the part within RADIUS_KM of the point.
 
---name/--wikidata come from the big-city list (cities.json): with them the
+--name/--wikidata come from the city lists (cities.json, cities-us.json...): with them the
 area whose Wikidata item or name matches wins.
 
 Polite: about four requests to Nominatim (one per second), map tiles from

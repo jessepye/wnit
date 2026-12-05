@@ -44,7 +44,7 @@ The neighborhood maps add, roughly:
 
 | Piece | What it costs |
 |---|---|
-| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$2 for the first run of the 181-city list, then about $2 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
+| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$5 for the first run of the 517 listed cities, then about $5 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
@@ -71,7 +71,7 @@ Suggested answers to the prompts:
 
 | Prompt | Answer |
 |---|---|
-| Stack Name | `wnit-cache` |
+| Stack Name | `wnit` (what `deploy.sh` uses) |
 | AWS Region | your region, e.g. `us-east-2` |
 | Parameter AllowedOrigins | `*` for now (lock it down below) |
 | Parameter ContactEmail | optional: an address OSM's operators can reach you at |
@@ -100,8 +100,8 @@ curl -s -D - -o /dev/null "$URL/nominatim/reverse?lat=30.306&lon=-97.729&zoom=18
 ```
 
 Then look around the console:
-- **DynamoDB → Tables → (wnit-cache-CacheTable-…) → Explore table items** shows each cached answer, plus `ratelimit#nominatim`, the shared slot clock.
-- **Lambda → wnit-cache-ApiFunction-… → Monitor** shows request counts, errors, duration and the logs.
+- **DynamoDB → Tables → (wnit-CacheTable-…) → Explore table items** shows each cached answer, plus `ratelimit#nominatim`, the shared slot clock.
+- **Lambda → wnit-ApiFunction-… → Monitor** shows request counts, errors, duration and the logs.
 
 ## Point the website at it
 
@@ -138,7 +138,10 @@ How it fits together (the whole story, with pictures of the results: [docs/NEIGH
      --payload '{"seed": true, "batch": 1000}' --cli-binary-format raw-in-base64-out out.json && cat out.json
    # {"queued": 517, "due": 517}
    ```
-   (`"batch": 1000` queues every city that is due at once; the daily schedule queues 10.) While this first backlog builds, a visitor's new city waits in line behind it. They take a few hours in all. Watch them arrive: **S3 → (wnit-cache-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-cache-BuilderFunction-…** (one line per city: `{"built": "tokyo-jp", …}`).
+   (`"batch": 1000` queues every city that is due at once; the daily schedule queues 10.) They take a few hours in all, two at a time. A visitor's new city doesn't wait behind them: it's built right away, alongside. Watch them arrive: the `AWS: N cities` line on the site with `?debug`, **S3 → (wnit-hoodsbucket-…) → hoods/**, or the builder's logs in **CloudWatch → Log groups → /aws/lambda/wnit-BuilderFunction-…**. To follow along in CloudShell (one line per city: `{"built": "tokyo-jp", …}`, `… no map`, or an error; once a day the seed's `{"seed": 10, "due": …}`):
+   ```sh
+   F=$(aws cloudformation describe-stacks --stack-name wnit --query "Stacks[0].Outputs[?OutputKey=='BuilderFunctionName'].OutputValue" --output text); aws logs tail "/aws/lambda/$F" --since 1d --follow --format short --filter-pattern '?"built" ?"seed" ?"no map" ?ERROR'
+   ```
 2. Point the website at both (in `index.html`), then commit and publish:
    ```html
    <meta name="wnit-api" content="https://abc123....lambda-url.us-east-2.on.aws/" />

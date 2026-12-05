@@ -25,7 +25,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 
 <img src="docs/screenshots/hoodmap-areas-city.jpg" width="640" alt="Austin with WNIT's own neighborhood map at the 'areas' level">
 
-Every spot in a covered city (Austin, Houston, Seattle, 16 Bay Area cities, Berlin and Paris in this repo; with the AWS side in `server/` deployed, 160 big cities ahead of time and any other city the first time someone looks at it) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
+Every spot in a covered city (Austin, Houston, Seattle, 16 Bay Area cities, Berlin and Paris in this repo; with the AWS side in `server/` deployed, about 500 cities ahead of time (the world's 160 biggest, plus every US city, town and suburb of 100,000 people) and any other city the first time someone looks at it) gets one shape per level, the shapes nest (Clarksville sits inside Old West Austin), and the edges run along streets, creeks and the river. They're built from OpenStreetMap labels and streets, official boundaries where a city has them, and Wikipedia (`scripts/hoodmap/add-city.sh <lat,lon>`, seconds per city once downloaded), and drawn faintly under the streets so the normal map stays in charge. It's on whenever the map shows one of those cities; the switcher in the corner picks a level or turns it off, and your choice is remembered on your device. The "?" panel lists it as a data source too. How it works, the options and the known issues: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md).
 
 ## Data sources
 
@@ -54,15 +54,15 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 ## Lookup cache (optional, AWS)
 
-`server/` is a small AWS app (deployed with one `sam deploy`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
+`server/` is a small AWS app (deployed by GitHub Actions after every merge to `main` that changes it, or with `server/deploy.sh`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
 
 ## Test it
 
 ```sh
-npm test           # 89 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
-npm run e2e        # 17 browser scenarios with recorded answers (needs Playwright, see below)
+npm test           # 93 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, map colors and contrast
+npm run e2e        # 23 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 25 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
+npm run test:py    # 33 tests of the map builder (Python with shapely + numpy): tiles, the city rule, the AWS builder
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`

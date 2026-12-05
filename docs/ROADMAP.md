@@ -14,6 +14,8 @@
 
 **v0.5, neighborhood maps for any city:** the builder is all Python now and decides what counts as a city (Manhattan → New York, Westminster → Greater London, Tokyo as a whole), and it runs on AWS: 160 famous big cities are built ahead of time, and any other city gets its map the first time someone zooms in on it ("Making a neighborhood map for this area"). Maps live in S3 behind CloudFront; `server/README.md` has the deploy steps. Also: the pin can't be dragged by accident anymore (dragging always moves the map).
 
+**v0.6, the whole US, and deploys from a phone:** every US city, town and suburb of 100,000 people (336 more, Phoenix to Roanoke, suburbs and unincorporated places included) is built ahead of time, 10 a day. Merging a pull request deploys the AWS side (GitHub Actions; no AWS keys stored in GitHub). On the map: a compass when it's turned or tilted (tap it for north-up), state lines at every zoom, and a double-tap zoom that leaves the pin where it was. `?debug` times the map's tiles. The API runs on Node.js 24.
+
 ## Phase 1: put it online (an evening, about $10–15)
 
 1. Merge this branch into `main`.
