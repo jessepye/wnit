@@ -3,8 +3,8 @@ Transform: AWS::Serverless-2016-10-31
 Description: >-
   WNIT backend: a polite caching proxy for OpenStreetMap's Nominatim and Photon
   (Lambda function URL + DynamoDB), and neighborhood maps for any city, built on
-  demand and published through CloudFront (S3 + SQS + a Python Lambda).
-  Deploy with `sam build && sam deploy --guided` (server/README.md).
+  demand and published through CloudFront (S3 + SQS + a Python Lambda), and a cost
+  breaker that switches it all off when it costs too much. Deploy with `sam build && sam deploy --guided` (server/README.md).
 
 Parameters:
   AllowedOrigins:
@@ -73,10 +73,34 @@ Parameters:
       At most this many listed cities queued per scheduled run (missing ones first, then
       the oldest). Queue all of them by hand with the payload {"seed": true, "batch": 1000}.
 
+  BreakerHourly:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    Description: >-
+      Cost breaker: switch WNIT's AWS side off when the last hour's estimated spending
+      passes this many dollars (0 = no hourly limit). Estimated from usage every 5 minutes.
+  BreakerDaily:
+    Type: Number
+    Default: 5
+    MinValue: 0
+    Description: >-
+      Cost breaker: switch off when the last 24 hours' estimated spending passes this many
+      dollars (0 = no daily limit).
+  BreakerMonthly:
+    Type: Number
+    Default: 20
+    MinValue: 0
+    Description: >-
+      Cost breaker backstop: an AWS Budget that switches off when the account's actual bill
+      this month passes this many dollars (0 = none). AWS's bill lags by up to a day, so the
+      hourly and daily limits are the fast ones; this one catches everything else.
+
 Conditions:
   HasMaxConcurrency: !Not [!Equals [!Ref MaxConcurrency, 0]]
   HasBudget: !Not [!Equals [!Ref BudgetEmail, '']]
   HasSiteUrl: !Not [!Equals [!Ref SiteUrl, '']]
+  HasBreakerBudget: !Not [!Equals [!Ref BreakerMonthly, 0]]
 
 Resources:
   CacheTable:
@@ -315,6 +339,138 @@ Resources:
             - SubscriptionType: EMAIL
               Address: !Ref BudgetEmail
 
+  # ------------------------------------------------------------ the cost breaker
+  # Every 5 minutes, prices the last hour's and day's usage; over BreakerHourly or
+  # BreakerDaily, it switches the API, the builder and CloudFront off (server/src/breaker.mjs,
+  # server/README.md "The cost breaker"). An AWS Budget trips it too, from the real bill.
+  # Back on: the "AWS breaker" workflow, or the payload {"action": "on"}.
+
+  BreakerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: WNIT cost breaker (switches the AWS side off when it costs too much)
+      CodeUri: src/
+      Handler: breaker-handler.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 60
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref CacheTable
+          API_FUNCTION: !Ref ApiFunction
+          API_CONCURRENCY: !Ref MaxConcurrency
+          API_MEMORY_MB: 256          # keep in step with ApiFunction's MemorySize
+          BUILDER_FUNCTION: !Ref BuilderFunction
+          BUILDER_MEMORY_MB: 3008     # keep in step with BuilderFunction's MemorySize
+          BUILDER_MAPPING: !Ref BuilderFunctionJobs   # the builder's queue (SAM names it after the event)
+          SEED_RULE: !Ref BuilderFunctionSeed         # the builder's daily schedule
+          DISTRIBUTION_ID: !Ref HoodsCdn
+          NEWS_TOPIC: !Ref BreakerNews
+          HOURLY_LIMIT: !Ref BreakerHourly
+          DAILY_LIMIT: !Ref BreakerDaily
+          MONTHLY_LIMIT: !Ref BreakerMonthly
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: cloudwatch:GetMetricStatistics   # free up to a million calls a month; this makes ~70,000
+              Resource: '*'
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]   # its on/off state: the item "breaker#state"
+              Resource: !GetAtt CacheTable.Arn
+            - Effect: Allow
+              Action: [lambda:PutFunctionConcurrency, lambda:DeleteFunctionConcurrency]
+              Resource: [!GetAtt ApiFunction.Arn, !GetAtt BuilderFunction.Arn]
+            - Effect: Allow
+              Action: lambda:UpdateEventSourceMapping
+              Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:event-source-mapping:${BuilderFunctionJobs}
+            - Effect: Allow
+              Action: [events:DisableRule, events:EnableRule]
+              Resource: !GetAtt BuilderFunctionSeed.Arn
+            - Effect: Allow
+              Action: [cloudfront:GetDistributionConfig, cloudfront:UpdateDistribution]
+              Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${HoodsCdn}
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref BreakerNews
+      Events:
+        Check:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Input: '{"action": "check"}'
+            Description: Price the last hour's and day's usage; switch off if over the limits
+        Budget:
+          Type: SNS
+          Properties:
+            Topic: !Ref BreakerAlarms
+
+  BreakerFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${BreakerFunction}
+      RetentionInDays: 14
+
+  # What AWS Budgets tells the breaker.
+  BreakerAlarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: WNIT breaker alarms
+
+  BreakerAlarmsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref BreakerAlarms]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: BudgetsMayPublish
+            Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref BreakerAlarms
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  BreakerBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBreakerBudget
+    DependsOn: BreakerAlarmsPolicy
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-breaker
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref BreakerMonthly
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: SNS
+              Address: !Ref BreakerAlarms
+
+  # What the breaker tells you: an email when it switches off or back on. AWS first sends
+  # BudgetEmail a "Confirm subscription" email; until you click its link, nothing arrives.
+  BreakerNews:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: WNIT breaker
+
+  BreakerNewsEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasBudget
+    Properties:
+      TopicArn: !Ref BreakerNews
+      Protocol: email
+      Endpoint: !Ref BudgetEmail
+
 Outputs:
   ApiUrl:
     Description: Put this in index.html's <meta name="wnit-api"> tag.
@@ -330,6 +486,11 @@ Outputs:
   BuildDeadLetterQueue:
     Description: Map builds that failed twice end up here.
     Value: !Ref BuildDeadLetters
+  BreakerFunctionName:
+    Description: >-
+      The cost breaker. See it, or switch the AWS side off or on (also: the "AWS breaker" workflow):
+      aws lambda invoke --function-name <this> --payload '{"action": "status"}' --cli-binary-format raw-in-base64-out out.json
+    Value: !Ref BreakerFunction
   CacheTableName:
     Description: DynamoDB table holding cached answers and map build status (browse it in the AWS console).
     Value: !Ref CacheTable

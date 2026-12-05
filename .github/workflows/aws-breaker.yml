@@ -1,0 +1,68 @@
+# The cost breaker's switch, from a phone: Actions -> AWS breaker -> Run workflow, then pick
+#   status  what the last hour and day cost (estimated), and whether it's tripped
+#   off     switch the AWS side off now (the API, the map builder, CloudFront)
+#   on      switch it back on after it tripped; counting starts again from now
+# The breaker itself runs on AWS every 5 minutes (server/src/breaker.mjs); this only asks it.
+# Uses the same AWS role as "Deploy AWS", which only trusts runs on main.
+#
+# The repository is public, and so are these logs: the breaker leaves the account ID out of
+# its answers, and the account ID is masked in the log.
+name: AWS breaker
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status, off, or on'
+        type: choice
+        options: [status, off, 'on']
+        default: status
+
+permissions:
+  contents: read
+  id-token: write   # lets the run ask GitHub for the token AWS trades for access
+
+concurrency:
+  group: aws-breaker
+  cancel-in-progress: false
+
+jobs:
+  breaker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the AWS role is set
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE" ]; then
+            echo "::error::The AWS_DEPLOY_ROLE_ARN repository secret isn't set (server/README.md, 'Deploy from GitHub')."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Ask the breaker
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          fn=$(aws cloudformation describe-stacks --stack-name wnit \
+            --query "Stacks[0].Outputs[?OutputKey=='BreakerFunctionName'].OutputValue" --output text)
+          if [ -z "$fn" ] || [ "$fn" = "None" ]; then
+            echo "::error::The wnit stack has no breaker yet: deploy first (Actions -> Deploy AWS)."
+            exit 1
+          fi
+          aws lambda invoke --function-name "$fn" --cli-binary-format raw-in-base64-out \
+            --payload "{\"action\": \"$ACTION\"}" out.json > meta.json
+          {
+            echo "### Breaker: $ACTION"
+            echo
+            echo '```json'
+            python3 -m json.tool out.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -q FunctionError meta.json; then exit 1; fi

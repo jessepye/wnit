@@ -11,6 +11,11 @@
 #
 # How fresh: OpenStreetMap answers are kept 90 days, and each city's map is rebuilt
 # twice a year (docs/HOW-IT-WORKS.md, "How fresh is it?").
+#
+# The cost breaker switches the AWS side off when the estimated spending passes $1 in an
+# hour or $5 in a day, or the month's actual bill passes $20 (server/README.md, "The cost
+# breaker"). A normal day costs well under $1. Raise BreakerDaily before queuing every city
+# at once (about $5 of builds).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -32,4 +37,7 @@ sam deploy \
     'CacheDays="90"' \
     'RebuildDays="182"' \
     'SeedSchedule="rate(1 day)"' \
-    'SeedBatch="10"'
+    'SeedBatch="10"' \
+    'BreakerHourly="1"' \
+    'BreakerDaily="5"' \
+    'BreakerMonthly="20"'

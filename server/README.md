@@ -1,9 +1,12 @@
 # WNIT on AWS
 
-Two things, deployed together with one `sam deploy`:
+Three things, deployed together with one `sam deploy`:
 
 1. **The lookup cache:** a small, polite caching proxy between the website and OpenStreetMap's free geocoders (below).
 2. **Neighborhood maps for any city:** the big cities built ahead of time, every other city the first time someone looks at it, published through CloudFront ([jump there](#neighborhood-maps-for-any-city)).
+3. **A cost breaker:** switches the other two off when they cost more than you allow ([jump there](#the-cost-breaker)).
+
+The big picture, with a diagram: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
 ## The lookup cache
 
@@ -48,6 +51,7 @@ The neighborhood maps add, roughly:
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
+| The cost breaker | free: a tiny Lambda every 5 minutes, and AWS Budgets without actions cost nothing |
 
 ## One-time setup (about 30 minutes)
 
@@ -83,6 +87,9 @@ Suggested answers to the prompts:
 | Parameter RebuildDays | `182` |
 | Parameter SeedSchedule | `rate(1 day)` |
 | Parameter SeedBatch | `10` |
+| Parameter BreakerHourly | `1` (dollars; [the cost breaker](#the-cost-breaker)) |
+| Parameter BreakerDaily | `5` |
+| Parameter BreakerMonthly | `20` |
 | Confirm changes before deploy | `y`: you'll see exactly what gets created |
 | Allow SAM CLI IAM role creation | `y` |
 | Disable rollback | `n` |
@@ -155,6 +162,75 @@ Build one city by hand: `aws lambda invoke --function-name <BuilderFunctionName>
 
 A job that fails twice moves to the **dead-letter queue** (`BuildDeadLetterQueue` in the outputs; SQS console → *Send and receive messages* shows them). The builder's CloudWatch log has the error. The cell answers `failed` for a day, then visitors' next look tries again. Common causes: Nominatim, Wikidata or OpenFreeMap was down for a moment (it retries on its own), or the city is too big for 15 minutes (make its entry in `cities.json` smaller with a nearby point, or lower `RADIUS_KM` in `fetch.py`).
 
+## The cost breaker
+
+AWS has no setting that caps a bill: it charges for whatever gets used. The pieces here are cheap, but two of them are open to the whole internet (the API's URL and CloudFront), so someone hammering them could run up a bill. The stack has its own breaker for that:
+
+```
+every 5 minutes ──► breaker Lambda ──reads──► CloudWatch usage counters: Lambda runs and run time,
+                         │                    DynamoDB reads and writes, CloudFront requests and bytes
+                         │ prices them (list prices, ignoring free tiers, so it runs high)
+                         │ over $1 in the last hour, or $5 in the last 24 hours?
+AWS Budgets ──SNS──────► │ (or: this month's actual bill passed $20)
+                         ▼
+        switch off: the API (0 copies may run) · the map builder (0 copies; its queue and
+        daily city list paused) · CloudFront (disabled)  ──► email to BudgetEmail
+```
+
+**While it's off,** the site still shows the map, the names from the map's own labels and the Zillow neighborhoods it ships with. It can't look up new places with OpenStreetMap, and the colored maps (on CloudFront) are gone. It stays off until you turn it back on.
+
+| Setting (`deploy.sh`) | Default | Reacts | Catches |
+|---|---|---|---|
+| `BreakerHourly` | $1 | within about 10 minutes (counters arrive a few minutes late, and it checks every 5) | a flood: someone hammering the API or downloading the maps over and over |
+| `BreakerDaily` | $5 | the same | a steadier drain that stays under the hourly limit |
+| `BreakerMonthly` | $20 | up to a day late: it's the real bill, which AWS updates a few times a day | anything the estimate misses, in the whole account |
+
+A normal day costs well under $1, so these leave plenty of room. AWS Budgets speaks up once a month: after you turn the breaker back on, the monthly limit won't trip it again until next month. Set any of them to 0 to turn that limit off. **Before queuing every city at once** (about $5 of builds in a few hours), raise `BreakerDaily`, or it will trip partway.
+
+Why not per minute? A minute is too noisy and the counters arrive minutes late anyway. Checking the last hour every 5 minutes means a flood is stopped after about the hourly limit plus 10 minutes of it.
+
+**What it could cost without the breaker,** roughly:
+
+| Piece | Worst case | Already capped by |
+|---|---|---|
+| The API (Lambda + DynamoDB) | tens of dollars an hour, at the account's default of 1,000 copies at once | `MaxConcurrency`: with `10`, under $1 an hour |
+| CloudFront | ~$4 an hour for every 100 Mbit/s someone downloads | nothing, unless it's on a [flat-rate plan](#cloudfront-flat-rate-plan) |
+| The map builder | ~$0.60 an hour | itself: 2 at a time from the queue, `DailyBuilds` a day on demand |
+
+### See it, switch it off or on
+
+From a phone: **Actions → AWS breaker → Run workflow**, then pick:
+- `status`: what the last hour and day cost (split into api, builder, table and cdn), and whether it's tripped.
+- `off`: switch everything off now.
+- `on`: switch it back on. Counting starts again from that moment, so the spending that tripped it doesn't trip it again.
+
+It uses the same role as deploys, so it works once deploys from GitHub do. From CloudShell:
+
+```sh
+F=$(aws cloudformation describe-stacks --stack-name wnit --query "Stacks[0].Outputs[?OutputKey=='BreakerFunctionName'].OutputValue" --output text)
+aws lambda invoke --function-name "$F" --payload '{"action": "status"}' --cli-binary-format raw-in-base64-out out.json && cat out.json
+```
+
+The emails go to `BudgetEmail`. After the first deploy with the breaker, AWS sends that address a **"Confirm subscription"** email (from "WNIT breaker"): click its link, or the breaker's emails never arrive.
+
+### When it trips
+
+1. **Read the email** (or run `status`): it says which limit was passed. `status` splits the estimate into `api`, `builder`, `table` and `cdn`.
+2. **Find the cause.**
+   - API: **Lambda → wnit-ApiFunction-… → Monitor** shows the runs over time; its logs show what was asked.
+   - CloudFront: **CloudFront → Reports and analytics** shows the popular objects and top referrers.
+   - The bill: **Billing → Bills** (a few hours behind) or **Cost Explorer**, by service.
+3. **Fix it.** For the API, set a cap: add `'MaxConcurrency="10"'` to `deploy.sh`. For CloudFront, consider the flat-rate plan below. For a slow drain from real visitors, raise the limits: the site is popular, which is good news.
+4. **Turn it back on** (`on`, above). CloudFront takes 5 to 15 minutes to answer again.
+
+**Test it once,** at a quiet time: run `off`, see that the site still answers (without the colored maps), then run `on`. Running the breaker by hand costs nothing.
+
+**Deploys don't switch it back on,** with one exception: a deploy that changes one of the switched-off pieces' settings (CloudFront's, the queue's or the schedule's) turns that piece back on. Run `status` after deploying while it's tripped, and `off` again if needed.
+
+### CloudFront flat-rate plan
+
+CloudFront also sells flat monthly plans with no charges for going over: past the allowance it gets slower, not more expensive. The **Free** plan ($0 a month) covers one distribution with 100 GB and 1 million requests a month, which is plenty for a hobby site, and takes CloudFront's worst case off the table. It's picked in the CloudFront console, not in this template. Accounts still on AWS's Free Tier can't use these plans, and some CloudFront features don't work with them, so check the console before switching.
+
 ## Deploy from GitHub (works from a phone)
 
 Once this is set up, merging a pull request that changes `server/` or `scripts/hoodmap/` deploys it: `.github/workflows/deploy-aws.yml` runs the tests, then `server/deploy.sh`. It also runs by hand: **Actions → Deploy AWS → Run workflow**. Pushes to other branches and pull requests never deploy.
@@ -226,4 +302,4 @@ The map builder runs locally too, without AWS: `scripts/hoodmap/add-city.sh <lat
 - The cached data is still © OpenStreetMap contributors under the ODbL. The site shows the attribution, and if anyone asks for the cache, it's shareable under the same license.
 - The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, six at a time, like a browser), four Nominatim lookups (through the same one-per-second slot as the cache) and a few Wikidata queries (one per part of a big city, one after another). Builds happen only for cities on the lists and cities visitors looked at, twice a year each, and for new cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
 
-The code lives in `src/core.mjs` (the cache, tested in `tests/server.test.mjs`), `src/hoods.mjs` (`GET /hoods/at`, tested in `tests/hoods-api.test.mjs`) and `src/handler.mjs` (wires up the AWS SDK). The map builder is `scripts/hoodmap/aws_builder.py` (tested in `tests/test_hoodmap_pipeline.py`). The resources are defined in `template.yaml`.
+The code lives in `src/core.mjs` (the cache, tested in `tests/server.test.mjs`), `src/hoods.mjs` (`GET /hoods/at`, tested in `tests/hoods-api.test.mjs`), `src/breaker.mjs` (the cost breaker, tested in `tests/breaker.test.mjs`) and `src/handler.mjs` and `src/breaker-handler.mjs` (wire up the AWS SDK). The map builder is `scripts/hoodmap/aws_builder.py` (tested in `tests/test_hoodmap_pipeline.py`). The resources are defined in `template.yaml`.
