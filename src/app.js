@@ -12,7 +12,7 @@ import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
-import { createWorldLayers, worldUrl } from './worldmap.js';
+import { createWorldLayers, createWorldLookup, worldUrl } from './worldmap.js';
 import {
   SOURCE_IDS,
   SOURCE_INFO,
@@ -67,8 +67,12 @@ const labels = createLabelSource(); // names printed on the map (same tiles the 
 // first choice where it has the spot, and its own row in "?".
 const hoodData = createHoodData({ remoteBase: hoodsBase() });
 const hoodmap = createHoodMapSource(hoodData);
+// WNIT's world map (src/worldmap.js) names the county, state and country, or the sea,
+// from our own file, so out of town and at sea OpenStreetMap isn't asked at all.
+const WORLD_FILE = worldUrl(hoodsBase());
+const worldLookup = createWorldLookup({ url: WORLD_FILE });
 const SOURCES = {
-  auto: createAutoSource({ osm, zillow, labels, hoodmap }),
+  auto: createAutoSource({ osm, zillow, labels, hoodmap, world: worldLookup }),
   labels: createLabelsSource({ osm, labels }),
   osm,
   photon: createPhotonSource(API ? { baseUrl: `${API}/photon` } : {}),
@@ -77,7 +81,7 @@ const SOURCES = {
   hoodmap,
 };
 const sourceIds = [...SOURCE_IDS, 'hoodmap'];
-const findOutline = createOutlineFinder({ nominatim, zillow });
+const findOutline = createOutlineFinder({ nominatim, zillow, world: worldLookup });
 const waterAt = createWaterLookup();
 
 let sourceId = initialSource();
@@ -175,12 +179,19 @@ let boundaryData = EMPTY;
 map.on('style.load', () => {
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
   map.addSource('hood', { type: 'geojson', data: boundaryData });
+  // (no antialiasing: an outline put together from map tiles mustn't show the seams; the line hides the edge)
   map.addLayer(
-    { id: 'hood-fill', type: 'fill', source: 'hood', paint: { 'fill-color': ACCENT, 'fill-opacity': 0.12 } },
+    {
+      id: 'hood-fill',
+      type: 'fill',
+      source: 'hood',
+      filter: ['==', ['get', 'part'], 'fill'],
+      paint: { 'fill-color': ACCENT, 'fill-opacity': 0.12, 'fill-antialias': false },
+    },
     firstLabel,
   );
   map.addLayer(
-    { id: 'hood-line', type: 'line', source: 'hood', paint: { 'line-color': ACCENT, 'line-width': 2.5 } },
+    { id: 'hood-line', type: 'line', source: 'hood', filter: ['==', ['get', 'part'], 'line'], paint: { 'line-color': ACCENT, 'line-width': 2.5 } },
     firstLabel,
   );
 });
@@ -198,7 +209,7 @@ const requestMap = API
 const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => syncMaps(), requestMap });
 // Everywhere else, faint colors for countries, states and seas (src/worldmap.js), under the
 // city maps and fading out where one is in view. The switcher's Off turns off both.
-const world = createWorldLayers(map, { url: worldUrl(hoodsBase()), isDark, onReady: () => syncMaps() });
+const world = createWorldLayers(map, { url: WORLD_FILE, isDark, onReady: () => syncMaps() });
 world.setVisible(initialMode(storage) !== 'off');
 function syncMaps() {
   world.setVisible(hoodLayers.mode !== 'off');
@@ -233,8 +244,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') hoodData.refresh();
 });
 
+/** The outline on the map: its area, and its line (`edges` where it was put together from map tiles: no seams). */
 function setBoundary(b) {
-  boundaryData = b ? { type: 'Feature', properties: { name: b.name, from: b.from || 'osm' }, geometry: b.geometry } : EMPTY;
+  const part = (name, geometry) => ({ type: 'Feature', properties: { name: b.name, from: b.from || 'osm', part: name }, geometry });
+  boundaryData = b ? { type: 'FeatureCollection', features: [part('fill', b.geometry), part('line', b.edges || b.geometry)] } : EMPTY;
   map.getSource('hood')?.setData(boundaryData);
 }
 
@@ -792,8 +805,9 @@ window.wnit = {
   get report() {
     return spot?.shown?.report ?? null;
   },
+  /** The outline's area (a GeoJSON Feature), or null. */
   get boundary() {
-    return boundaryData;
+    return boundaryData.features[0] ?? null;
   },
   /** The pin's [lon, lat], or null. */
   pin: () => (marker ? marker.getLngLat().toArray() : null),

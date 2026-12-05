@@ -10,7 +10,7 @@ Two things, deployed together with one `sam deploy`:
 Every visitor shares one cache and one rate limit, which is what the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) asks for ("set up a proxy and also enable caching").
 
 ```
-browser ──► Lambda function URL ──► DynamoDB: cached answers (30 days)
+browser ──► Lambda function URL ──► DynamoDB: cached answers (90 days)
                     │
                     └─ cache miss: wait for the next free 1-second slot
                        (one slot at a time across ALL Lambda instances),
@@ -44,7 +44,7 @@ The neighborhood maps add, roughly:
 
 | Piece | What it costs |
 |---|---|
-| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$5 for the first run of the 517 listed cities, then about $5 a year to rebuild each one yearly, plus cities visitors ask for (at most 40 a day) |
+| Builder Lambda (3 GB, 1–3 minutes per city) | about 1 cent per city: ~$5 for the first run of the 517 listed cities, then about $10 a year to rebuild each one twice a year, plus cities visitors ask for (at most 40 a day) |
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
@@ -75,12 +75,12 @@ Suggested answers to the prompts:
 | AWS Region | your region, e.g. `us-east-2` |
 | Parameter AllowedOrigins | `*` for now (lock it down below) |
 | Parameter ContactEmail | optional: an address OSM's operators can reach you at |
-| Parameter CacheDays | `30` |
+| Parameter CacheDays | `90` |
 | Parameter MaxConcurrency | `0` (or `10` to cap cost; new accounts sometimes can't) |
 | Parameter BudgetEmail | your email: creates the $5/month alert |
 | Parameter SiteUrl | your site, e.g. `https://whatneighborhoodisthis.com/` (US cities' maps read Zillow's boundaries from it) |
 | Parameter DailyBuilds | `40` (on-demand maps per day) |
-| Parameter RebuildDays | `365` |
+| Parameter RebuildDays | `182` |
 | Parameter SeedSchedule | `rate(1 day)` |
 | Parameter SeedBatch | `10` |
 | Confirm changes before deploy | `y`: you'll see exactly what gets created |
@@ -127,7 +127,7 @@ GET /hoods/at ─── starts it directly ────┘    ├──► S3: h
 How it fits together (the whole story, with pictures of the results: [docs/NEIGHBORHOOD-MAP.md](../docs/NEIGHBORHOOD-MAP.md#worldwide)):
 
 - **The builder** (`scripts/hoodmap/aws_builder.py`) takes one job at a time from the queue: it works out which city the point is in, downloads that city's map tiles, labels and Wikidata, builds the map, uploads `hoods/<city>.json` and adds it to `hoods/index.json`. At most two run at once.
-- **The listed cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 10) cities that have no map, or a map older than `RebuildDays` (a year). Missing ones go first, then the oldest. The lists, in that order: the world's big cities (`scripts/hoodmap/cities.json`), the hand-picked `cities-extra.json` (the Bay Area, Houston), then every US city, town and suburb of 100,000 people (`cities-us.json`, about 340). A listed city that comes out with no map (too few neighborhood names on OpenStreetMap, like Plano, Texas) is passed over until the next yearly round, and one whose build failed for a month, so they never hold up the rest of the list. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
+- **The listed cities** come from a daily schedule: each day it queues a few (`SeedBatch`, 10) cities that have no map, or a map older than `RebuildDays` (half a year; maps built on demand are refreshed the same way). Missing ones go first, then the oldest. The lists, in that order: the world's big cities (`scripts/hoodmap/cities.json`), the hand-picked `cities-extra.json` (the Bay Area, Houston), then every US city, town and suburb of 100,000 people (`cities-us.json`, about 340). A listed city that comes out with no map (too few neighborhood names on OpenStreetMap, like Plano, Texas) is passed over until the next round, and one whose build failed for a month, so they never hold up the rest of the list. A trickle, not a flood: the queue never holds more than a few minutes of work, so a visitor's new city starts right away.
 - **Any other city:** `GET /hoods/at?lat=…&lon=…` starts a build the first time anyone asks about that 0.1° cell. It invokes the builder directly instead of going through the queue, so a city someone is looking at never waits behind the big-city list. Then it answers `queued`, `building`, `ready` (with the city), `none` (nothing to map there), `failed` or `busy` (today's `DailyBuilds` are used up).
 
 ### Turn it on
@@ -224,6 +224,6 @@ The map builder runs locally too, without AWS: `scripts/hoodmap/add-city.sh <lat
 - New lookups are held to 1 per second for the whole app, using a DynamoDB conditional write that every Lambda instance shares. Requests identify themselves with a `User-Agent` (plus the optional contact email).
 - Answers expire after `CacheDays`, so map fixes show up eventually.
 - The cached data is still © OpenStreetMap contributors under the ODbL. The site shows the attribution, and if anyone asks for the cache, it's shareable under the same license.
-- The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, six at a time, like a browser), four Nominatim lookups (through the same one-per-second slot as the cache) and a few Wikidata queries (one per part of a big city, one after another). Builds happen only for cities on the lists, once a year, and for cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
+- The map builder downloads a city's data once per build: the map tiles over it from OpenFreeMap (the same tiles the site draws, six at a time, like a browser), four Nominatim lookups (through the same one-per-second slot as the cache) and a few Wikidata queries (one per part of a big city, one after another). Builds happen only for cities on the lists and cities visitors looked at, twice a year each, and for new cities visitors look at, at most two at a time and `DailyBuilds` a day. The maps are derived from OpenStreetMap, so they're ODbL too.
 
 The code lives in `src/core.mjs` (the cache, tested in `tests/server.test.mjs`), `src/hoods.mjs` (`GET /hoods/at`, tested in `tests/hoods-api.test.mjs`) and `src/handler.mjs` (wires up the AWS SDK). The map builder is `scripts/hoodmap/aws_builder.py` (tested in `tests/test_hoodmap_pipeline.py`). The resources are defined in `template.yaml`.

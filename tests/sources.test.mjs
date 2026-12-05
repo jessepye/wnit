@@ -267,3 +267,102 @@ test("Best guess: WNIT's own map wins where it has the spot, with no outside loo
   await broken.lookup(30.2786, -97.7182);
   assert.equal(osmCalls, 2);
 });
+
+// ---------------------------------------------- Best guess: our own data first
+
+/** Stand-ins for the world map (src/worldmap.js), the map's labels and OpenStreetMap, counting asks. */
+function ownData({ at, nearby = [], towns = [] } = {}) {
+  const asked = { osm: 0, towns: 0 };
+  const OLDHAM = { district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null, coast: null };
+  const square = { type: 'Polygon', coordinates: [[[-103, 35], [-102, 35], [-102, 36], [-103, 36], [-103, 35]]] };
+  const world = {
+    at: async () => (typeof at === 'function' ? at() : at || OLDHAM),
+    outline: async (layer) => ({ name: layer === 'districts' ? 'Oldham County' : 'Texas', geometry: square, edges: { type: 'MultiLineString', coordinates: [] }, from: 'world' }),
+  };
+  const labels = {
+    nearby: async () => (typeof nearby === 'function' ? nearby() : nearby),
+    towns: async () => (asked.towns++, towns),
+  };
+  const osm = {
+    lookup: async () => (asked.osm++, emptyReport('osm', { county: 'Oldham County', region: 'Texas', country: 'United States', countryCode: 'us' })),
+  };
+  const zillow = { lookup: async () => null };
+  return { asked, world, auto: createAutoSource({ osm, zillow, labels, world }) };
+}
+
+test('Best guess, out in the country: the county from the world map, near the nearest town, no OpenStreetMap', async () => {
+  const { asked, auto, world } = ownData({ towns: [{ name: 'Tascosa', cls: 'hamlet', km: 13 }, { name: 'Vega', cls: 'town', km: 21 }] });
+  const report = await auto.lookup(35.4, -102.3);
+  assert.equal(asked.osm, 0);
+  assert.equal(report.via, 'world');
+  const a = answerFor(report);
+  assert.deepEqual([a.kind, a.tag, a.title, a.near, a.where], ['county', 'county', 'Oldham County', 'Vega', 'Texas, United States']);
+  assert.equal(wantsWater(report), false, 'on land: no need for the sea areas file');
+  assert.match(explain(a, report).join(' '), /nearest on the map is Vega, 21\.0 km away.*county, state and country come from WNIT's own world map/);
+
+  // the county's outline from the world map too
+  let nominatimAsked = 0;
+  const findOutline = createOutlineFinder({ nominatim: { reverse: async () => (nominatimAsked++, null) }, zillow: null, world });
+  const outline = await findOutline(a, report, 35.4, -102.3);
+  assert.deepEqual([outline.name, outline.from, outline.isPrimary, nominatimAsked], ['Oldham County', 'world', true, 0]);
+  assert.ok(outline.edges, 'its lines, without the seams between tiles');
+});
+
+test('Best guess, in a village: the village, from the labels on the map', async () => {
+  const { asked, auto } = ownData({ towns: [{ name: 'Vega', cls: 'town', km: 0.6 }] });
+  const report = await auto.lookup(35.243, -102.428);
+  const a = answerFor(report);
+  assert.deepEqual([a.kind, a.tag, a.title, a.where, asked.osm], ['settlement', 'town', 'Vega', 'Oldham County, Texas, United States', 0]);
+  assert.match(explain(a, report).join(' '), /the map marks Vega 600 m from your pin/);
+});
+
+test('Best guess, nothing around: the county, no "near"', async () => {
+  const { asked, auto } = ownData({ towns: [] });
+  const a = answerFor(await auto.lookup(35.4, -102.3));
+  assert.deepEqual([a.kind, a.near, asked.osm], ['county', null, 0]);
+});
+
+test('Best guess at sea: the sea from the world map, off the nearest coast, no OpenStreetMap', async () => {
+  const { asked, auto } = ownData({
+    at: { district: null, region: null, country: null, iso: null, land: false, sea: 'Gulf of Mexico', coast: { region: 'Texas', country: 'United States' } },
+  });
+  const report = await auto.lookup(27, -94);
+  assert.equal(wantsWater(report), false, 'no need for the sea areas file');
+  const a = answerFor(report);
+  assert.deepEqual([a.kind, a.tag, a.title, a.where], ['water', 'gulf', 'Gulf of Mexico', 'off Texas, United States']);
+  assert.deepEqual([asked.osm, asked.towns], [0, 0]);
+});
+
+test("Best guess asks OpenStreetMap what our own data can't settle", async () => {
+  // the edge of a town: only its limits can tell
+  let d = ownData({ towns: [{ name: 'Vega', cls: 'town', km: 3.2 }] });
+  assert.equal((await d.auto.lookup(35.24, -102.46)).source, 'auto');
+  assert.equal(d.asked.osm, 1);
+  // a neighborhood on the map: which city it's in
+  d = ownData({ nearby: [{ name: 'Hyde Park', cls: 'neighbourhood', km: 0.2, score: 0.2 }] });
+  const report = await d.auto.lookup(30.306, -97.729);
+  assert.equal(d.asked.osm, 1);
+  assert.equal(d.asked.towns, 0, "(no need for the towns around)");
+  assert.equal(report.neighborhoods[0].name, 'Hyde Park');
+  // no world map (yet), or no map labels
+  d = ownData({ at: () => Promise.reject(new Error('HTTP 404')) });
+  await d.auto.lookup(35.4, -102.3);
+  assert.equal(d.asked.osm, 1);
+  d = ownData({ nearby: () => Promise.reject(new Error('offline')) });
+  await d.auto.lookup(35.4, -102.3);
+  assert.equal(d.asked.osm, 1);
+});
+
+test("Best guess with OpenStreetMap's answer: gaps filled in from the world map", async () => {
+  const world = { at: async () => ({ district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null }) };
+  const osm = { lookup: async () => emptyReport('osm', { settlement: { name: 'Vega', kind: 'town' }, settlementStatus: 'in', region: 'Texas' }) };
+  const auto = createAutoSource({ osm, zillow: { lookup: async () => null }, labels: { nearby: async () => [], towns: async () => [{ name: 'Vega', cls: 'town', km: 3 }] }, world });
+  const report = await auto.lookup(35.24, -102.46);
+  assert.deepEqual([report.county, report.region, report.country, report.countryCode], ['Oldham County', 'Texas', 'United States', 'us']);
+});
+
+test("Best guess: a lake (only the country's shape there) is OpenStreetMap's to name", async () => {
+  const d = ownData({ at: { district: null, region: null, country: 'United States', iso: 'USA', land: true, sea: null, coast: null } });
+  await d.auto.lookup(43.8, -87.0); // Lake Michigan
+  assert.equal(d.asked.osm, 1);
+});

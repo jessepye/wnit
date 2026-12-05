@@ -18,6 +18,9 @@ import { joinPlaces, rankNeighborhoods, sameName } from './hood.js';
  *   outline: {name: string, geometry: object, from: string}|null,
  *   merge?: {zillow: string, osm: string|null, agreed: boolean},
  *   note?: string,
+ *   via?: 'world',                        // answered from WNIT's world map + the towns on the map
+ *   town?: {name: string, cls: string, km: number},   // the town that decided it (via: 'world')
+ *   onLand?: boolean,                     // the world map has a county or state here: no sea to look for
  * }} Report
  */
 
@@ -37,9 +40,9 @@ export function emptyReport(source, extra = {}) {
   };
 }
 
-/** True when only water could still name this spot (worth checking the sea areas). */
+/** True when only water could still name this spot (worth checking the sea areas). Not on land the world map knows. */
 export function wantsWater(report) {
-  return !report.water && !report.neighborhoods.length && !(report.settlement && report.settlementStatus !== 'near');
+  return !report.onLand && !report.water && !report.neighborhoods.length && !(report.settlement && report.settlementStatus !== 'near');
 }
 
 export function waterTag(name) {
@@ -144,7 +147,9 @@ export function explain(answer, report, { outline = null } = {}) {
       break;
     }
     case 'settlement':
-      out.push(`${who} has no neighborhood name here, so this is the ${answer.tag} you're in.`);
+      if (report.via === 'world' && report.town) {
+        out.push(`There's no neighborhood name here, so this is the ${answer.tag} you're in: the map marks ${answer.title} ${formatKm(report.town.km)} from your pin.`);
+      } else out.push(`${who} has no neighborhood name here, so this is the ${answer.tag} you're in.`);
       if (outline) out.push('Its limits are outlined on the map.');
       break;
     case 'water':
@@ -156,15 +161,25 @@ export function explain(answer, report, { outline = null } = {}) {
       break;
     case 'county':
     case 'region':
-      out.push(
-        answer.near
-          ? `You're outside any town (the nearest one ${who} knows is ${answer.near}), so this is the ${answer.tag} you're in.`
-          : `${who} has no town here, so this is the ${answer.tag} you're in.`,
-      );
+      if (report.via === 'world') {
+        out.push(
+          answer.near && report.town
+            ? `You're outside any town (the nearest on the map is ${answer.near}, ${formatKm(report.town.km)} away), so this is the ${answer.tag} you're in.`
+            : `There's no town on the map anywhere near, so this is the ${answer.tag} you're in.`,
+        );
+        const levels = answer.kind === 'county' ? `${answer.tag}, ${report.countryCode === 'us' ? 'state' : 'region'} and country` : `${answer.tag} and country`;
+        out.push(`The ${levels} come from WNIT's own world map (geoBoundaries), so nothing else had to be looked up.`);
+      } else {
+        out.push(
+          answer.near
+            ? `You're outside any town (the nearest one ${who} knows is ${answer.near}), so this is the ${answer.tag} you're in.`
+            : `${who} has no town here, so this is the ${answer.tag} you're in.`,
+        );
+      }
       if (outline) out.push('Its boundary is outlined on the map.');
       break;
     case 'country':
-      out.push(`${who} only knows the country here.`);
+      out.push(report.via === 'world' ? "WNIT's world map only knows the country here." : `${who} only knows the country here.`);
       break;
     default:
       out.push(report.note || `${who} has no name for this spot.`);

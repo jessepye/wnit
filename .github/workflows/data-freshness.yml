@@ -1,0 +1,65 @@
+# Once a month: is there newer data than the versions the world map is built from?
+#
+# The world map (scripts/worldmap/fetch.sh) is built from pinned versions of geoBoundaries
+# (countries, states, counties) and Natural Earth (the coast), so every build gives the same
+# file. When either publishes a newer version, this opens an issue saying so (one at a time:
+# not again while it's open). Updating means changing the version and SHA-256 in fetch.sh;
+# merging that rebuilds and uploads the map ("World map" workflow).
+#
+# The rest keeps itself fresh on AWS: city neighborhood maps are rebuilt twice a year, and
+# OpenStreetMap answers are kept 90 days (docs/HOW-IT-WORKS.md, "How fresh is it?").
+name: Data freshness
+
+on:
+  schedule:
+    - cron: '17 14 3 * *'   # the 3rd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compare with the latest versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest() { # owner/repo -> its highest vX.Y.Z tag
+            gh api "repos/$1/tags?per_page=100" --jq '.[].name' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1
+          }
+          check() { # owner/repo, what it gives us
+            have=$(grep -o "$1/v[0-9.]*" scripts/worldmap/fetch.sh | head -1 | sed 's#.*/##')
+            new=$(latest "$1")
+            echo "$1: using $have, latest $new"
+            if [ -n "$new" ] && [ "$(printf '%s\n%s\n' "$have" "$new" | sort -V | tail -1)" != "$have" ]; then
+              echo "- **$2**: we use $have, and $new is out: https://github.com/$1/tree/$new" >> news.md
+            fi
+          }
+          check wmgeolab/geoBoundaries 'geoBoundaries (countries, states, counties)'
+          check nvkelso/natural-earth-vector 'Natural Earth (the coast that trims the seas)'
+          [ -s news.md ] || { echo "Up to date." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          cat news.md >> "$GITHUB_STEP_SUMMARY"
+
+          title='Newer data for the world map'
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$title\") | .number")
+          if [ -n "$open" ]; then
+            echo "Issue #$open is already open."
+            exit 0
+          fi
+          {
+            echo 'The world map is built from pinned versions of its data, and a newer one is out:'
+            echo
+            cat news.md
+            echo
+            echo 'To update: in `scripts/worldmap/fetch.sh`, change the version in the address and the SHA-256'
+            echo '(`sha256sum` of the new file), check that `python3 scripts/worldmap/build.py` still builds,'
+            echo 'and merge. The "World map" workflow then rebuilds and uploads it.'
+            echo
+            echo '(Opened by the "Data freshness" workflow, which checks once a month.)'
+          } > body.md
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@body.md --jq '.html_url'

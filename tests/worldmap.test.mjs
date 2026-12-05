@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { THEME } from '../src/hoodmap.js';
-import { WORLD_FILL, createWorldLayers, opacities, pickName, worldUrl } from '../src/worldmap.js';
+import { openPmtilesFile } from './helpers.mjs';
+import { WORLD_FILL, createWorldLayers, createWorldLookup, opacities, pickName, tilesOver, worldUrl } from '../src/worldmap.js';
 
 const at = (href) => new URL(href);
 
@@ -26,25 +27,39 @@ test('worldUrl: ?world= on localhost, relative to the page; empty turns it off',
   assert.equal(worldUrl('https://d123.cloudfront.net/hoods/', at('http://127.0.0.1:8000/?world=')), '');
 });
 
-test('opacities: countries far out, states closer in, handed over to a city map up close', () => {
+test('opacities: countries far out, then states, counties closer in, handed over to a city map up close', () => {
   const t = WORLD_FILL.light;
   const o = opacities(t);
   const stops = (expr) => expr.slice(3); // ['interpolate', ['linear'], ['zoom'], z, v, z, v...]
   assert.deepEqual(stops(o['world-countries']), [3, t.land, 4, 0]);
-  assert.deepEqual(stops(o['world-regions']), [3, 0, 4, t.land], 'states stay at every zoom');
+  assert.deepEqual(stops(o['world-regions']), [3, 0, 4, t.land, 6, t.land, 7, 0]);
+  assert.deepEqual(stops(o['world-districts']), [6, 0, 7, t.land], 'counties stay at every zoom');
   assert.equal(o['world-seas'], undefined, 'water stays plain');
   const dimmed = opacities(t, { dimmed: true });
-  assert.deepEqual(stops(dimmed['world-regions']), [3, 0, 4, t.land, 8, t.land, 9, 0]);
+  assert.deepEqual(stops(dimmed['world-districts']), [6, 0, 7, t.land, 8, t.land, 9, 0]);
   // a city map takes over only from zoom 8 (when its data loads), so nothing jumps at 8
   assert.ok(WORLD_FILL.dark.land < THEME.dark.fill && WORLD_FILL.light.land < THEME.light.fill, 'fainter than the city maps');
 });
 
 test('pickName: the level tinted at this zoom', () => {
   const f = (layer, properties) => ({ layer: { id: layer }, properties });
-  const here = [f('world-regions', { name: 'Texas', country: 'United States' }), f('world-countries', { name: 'United States', iso: 'USA' })];
+  const here = [
+    f('world-districts', { name: 'Oldham County', region: 'Texas', country: 'United States' }),
+    f('world-regions', { name: 'Texas', country: 'United States' }),
+    f('world-countries', { name: 'United States', iso: 'USA' }),
+  ];
   assert.deepEqual(pickName(here, 2), { name: 'United States', country: null });
   assert.deepEqual(pickName(here, 6), { name: 'Texas', country: 'United States' });
+  assert.deepEqual(pickName(here, 9), { name: 'Oldham County', country: 'United States' });
+  assert.deepEqual(pickName(here.slice(1), 9), { name: 'Texas', country: 'United States' }, 'no county there: the state');
   assert.equal(pickName([], 6), null);
+});
+
+test('tilesOver: the tiles a bounding box covers', () => {
+  // Oldham County, Texas
+  assert.deepEqual(tilesOver([-103.06, 35.17, -102.15, 35.64], 8), { z: 8, x0: 54, x1: 55, y0: 100, y1: 101 });
+  assert.deepEqual(tilesOver([-103.06, 35.17, -102.15, 35.64], 6), { z: 6, x0: 13, x1: 13, y0: 25, y1: 25 });
+  assert.deepEqual(tilesOver([170, -90, 180, -60], 1), { z: 1, x0: 1, x1: 1, y0: 1, y1: 1 }, 'the poles and the antimeridian stay on the map');
 });
 
 // A stand-in for MapLibre: just the style calls createWorldLayers makes.
@@ -129,23 +144,23 @@ test('createWorldLayers: under the city maps, water drawn again over the land ti
   assert.deepEqual(map.getSource('world'), { type: 'vector', url: 'pmtiles://https://cdn.test/world/world.pmtiles' });
   assert.deepEqual(map.ids(), [
     'background', 'park', 'water', 'landuse_residential', 'waterway',
-    'world-countries', 'world-regions', 'world-water', 'hoods-fill-1', 'building',
+    'world-countries', 'world-regions', 'world-districts', 'world-water', 'hoods-fill-1', 'building',
   ]);
   assert.equal(map.getLayer('world-water')['source-layer'], 'water');
   assert.deepEqual(map.getLayer('world-water').paint, { 'fill-color': '#9ecdf3' });
   assert.equal(map.layout['world-regions'].visibility, 'visible');
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-water']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-water']) assert.equal(map.layout[id].visibility, 'none');
   world.setVisible(true);
   world.setDimmed(true);
-  assert.equal(map.paint['world-regions']['fill-opacity'].at(-1), 0, 'faded out up close');
+  assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0, 'faded out up close');
 
   // a new style (light/dark switch): drawn again, as it was (dimmed, here)
   map.paint = {};
   map.newStyle(['background', 'water', 'waterway', 'building']);
-  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-water', 'waterway', 'building']);
-  assert.equal(map.paint['world-regions']['fill-opacity'].at(-1), 0);
+  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-districts', 'world-water', 'waterway', 'building']);
+  assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0);
 });
 
 test('createWorldLayers: no file (yet) -> nothing drawn, not available', async () => {
@@ -154,7 +169,7 @@ test('createWorldLayers: no file (yet) -> nothing drawn, not available', async (
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const world = createWorldLayers(map, { url: 'https://cdn.test/world/world.pmtiles', lib: { addProtocol() {} } });
+    const world = createWorldLayers(map, { url: 'https://cdn.test/world/missing.pmtiles', lib: { addProtocol() {} } });
     map.fire('style.load');
     await world.loaded;
     assert.equal(world.available, false);
@@ -166,4 +181,51 @@ test('createWorldLayers: no file (yet) -> nothing drawn, not available', async (
   const none = createWorldLayers(fakeMap([]), { url: '' });
   await none.loaded;
   assert.equal(none.available, false);
+});
+
+// ------------------------------------------------------------ the lookup
+
+// The small world map of Texas, northern Mexico and the Gulf that the end-to-end tests use
+// (scripts/worldmap/build.py --bbox=-107,25,-93,37), read with the site's own pmtiles.js.
+const FIXTURE = new URL('./fixtures/world/world-test.pmtiles', import.meta.url);
+const lookup = () => createWorldLookup({ url: 'fixture', open: () => openPmtilesFile(FIXTURE) });
+
+test('createWorldLookup: no file address, no lookup', () => {
+  assert.equal(createWorldLookup({ url: '' }), null);
+});
+
+test('createWorldLookup.at: the county, state and country under a pin', async () => {
+  const w = lookup();
+  assert.deepEqual(await w.at(35.4, -102.3), {
+    district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null, coast: null,
+  });
+  const mx = await w.at(25.67, -100.31); // Monterrey
+  assert.deepEqual([mx.region, mx.country, mx.iso, mx.land], ['Nuevo León', 'Mexico', 'MEX', true]);
+  assert.ok(mx.district, 'a municipio');
+});
+
+test('createWorldLookup.at: at sea, the sea and the nearest coast', async () => {
+  const w = await lookup().at(28.9, -94.6); // off Galveston
+  assert.deepEqual([w.land, w.sea, w.district], [false, 'Gulf of Mexico', null]);
+  assert.deepEqual(w.coast, { region: 'Texas', country: 'United States' });
+});
+
+test('createWorldLookup.outline: a county put together from the tiles it spans', async () => {
+  const w = lookup();
+  const o = await w.outline('districts', 35.4, -102.3);
+  assert.equal(o.name, 'Oldham County');
+  assert.equal(o.from, 'world');
+  assert.equal(o.geometry.type, 'MultiPolygon');
+  const pts = o.geometry.coordinates.flat(2);
+  const [lons, lats] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+  // Oldham County runs from about 102.17°W to 103.04°W and 35.18°N to 35.62°N
+  assert.ok(Math.abs(Math.min(...lons) + 103.04) < 0.02 && Math.abs(Math.max(...lons) + 102.17) < 0.02, `${Math.min(...lons)} ${Math.max(...lons)}`);
+  assert.ok(Math.abs(Math.min(...lats) - 35.18) < 0.02 && Math.abs(Math.max(...lats) - 35.62) < 0.02, `${Math.min(...lats)} ${Math.max(...lats)}`);
+  assert.equal(o.edges.type, 'MultiLineString');
+  assert.ok(o.edges.coordinates.length >= 1);
+
+  const tx = await w.outline('regions', 35.4, -102.3);
+  assert.equal(tx.name, 'Texas');
+  const txLons = tx.geometry.coordinates.flat(2).map((p) => p[0]);
+  assert.ok(Math.min(...txLons) < -106.5 && Math.max(...txLons) > -93.6, 'all of Texas');
 });

@@ -199,7 +199,7 @@ test('DynamoDB store: gzipped bodies round-trip, TTL in epoch seconds, huge item
   const [item] = [...client.items.values()];
   assert.match(item.pk, /^nominatim\/reverse\?accept-language=en&addressdetails=1&format=jsonv2&lat=30\.3060/);
   assert.ok(item.body.length < 700, `stored ${item.body.length} bytes gzipped`);
-  assert.ok(item.expiresAt > Date.now() / 1000 && item.expiresAt < Date.now() / 1000 + 31 * 86400);
+  assert.ok(item.expiresAt > Date.now() / 1000 && item.expiresAt < Date.now() / 1000 + 91 * 86400, 'kept 90 days');
   const fresh = setup({ store: dynamoStore({ client, tableName: 't' }) });
   const hit = await fresh.svc.handle('/nominatim/reverse', REVERSE);
   assert.equal(hit.headers['X-WNIT-Cache'], 'hit');

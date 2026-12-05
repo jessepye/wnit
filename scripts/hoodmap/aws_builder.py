@@ -10,7 +10,8 @@ Jobs come from the build queue (SQS), one per message:
       Wikidata id
 
 and daily, on a schedule, {"seed": true}: queue a few listed cities that have no map yet, or a
-year-old one ({"seed": true, "batch": 1000} by hand: all of them).
+map that's half a year old, listed or built on demand ({"seed": true, "batch": 1000} by hand:
+all of them).
 
 One job: work out which city it is (fetch.city_at), download its data into /tmp, build it
 (build.py), upload hoods/<id>.json to S3 and add it to hoods/index.json, which CloudFront
@@ -36,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get('WORK_DIR', '/tmp/hoodmap'))
 PREFIX = 'hoods/'
 HOUR, DAY = 3600, 86400
-REBUILD_DAYS = int(os.environ.get('REBUILD_DAYS') or 365)
+REBUILD_DAYS = int(os.environ.get('REBUILD_DAYS') or 182)   # OpenStreetMap changes; maps follow twice a year
 SEED_BATCH = int(os.environ.get('SEED_BATCH') or 5)   # cities a scheduled seed queues: a trickle, not a flood
 MIN_KM2 = 25   # what's left of a city after other cities' maps: less than this isn't worth a map
 PART = re.compile(r'-part\d+$')   # "sydney-au-part2": more of a big city, mapped around another point
@@ -297,20 +298,38 @@ def listed_cities():
     return [out[q] for q in dict.fromkeys(c['wikidata'] for name in LISTS for c in lists[name])]
 
 
+def built_on_demand(index, listed):
+    """The maps built because someone looked at a city with none, as jobs like a listed city's:
+    rebuilt under the id they have, found by Wikidata id (plan), around the middle of the map.
+    Not the "-part2" maps of very big cities (they share the city's Wikidata id), nor a map
+    with no Wikidata id."""
+    known = {c['wikidata'] for c in listed}
+    out = []
+    for c in index:
+        if not c.get('wikidata') or c['wikidata'] in known or PART.search(c['id']) or not c.get('bbox'):
+            continue
+        (w, s), (e, n) = c['bbox']
+        out.append({'name': c['name'], 'lat': round((s + n) / 2, 5), 'lon': round((w + e) / 2, 5), 'wikidata': c['wikidata']})
+        known.add(c['wikidata'])
+    return out
+
+
 def seed(today=None, batch=None):
-    """Queues a few cities from the lists that have no map, or one older than REBUILD_DAYS:
-    missing ones first, then the oldest, passing over the ones that came out with no map lately
-    (remember_miss). The schedule runs this daily, so the queue only ever holds a few minutes
-    of work and a visitor's new city never waits behind a backlog. batch=1000 (by hand:
-    {"seed": true, "batch": 1000}) queues everything that's due."""
+    """Queues a few cities from the lists that have no map, or any map older than REBUILD_DAYS
+    (built on demand too): missing ones first, then the oldest, passing over the ones that came
+    out with no map lately (remember_miss). The schedule runs this daily, so the queue only ever
+    holds a few minutes of work and a visitor's new city never waits behind a backlog.
+    batch=1000 (by hand: {"seed": true, "batch": 1000}) queues everything that's due."""
     today = today or datetime.date.today()
     batch = int(batch or SEED_BATCH)
-    have = {c['wikidata']: c for c in read_index() if c.get('wikidata')}
+    index = read_index()
+    have = {c['wikidata']: c for c in index if c.get('wikidata')}
 
     def built(c):
         return have.get(c['wikidata'], {}).get('built')
 
-    due = [c for c in listed_cities()
+    listed = listed_cities()
+    due = [c for c in listed + built_on_demand(index, listed)
            if not built(c) or (today - datetime.date.fromisoformat(built(c))).days >= REBUILD_DAYS]
     due.sort(key=lambda c: built(c) or '')   # no map yet ('') first, then the oldest
     jobs, passed = [], 0

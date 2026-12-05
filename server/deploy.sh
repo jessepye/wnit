@@ -6,8 +6,11 @@
 # signed in to AWS or from AWS CloudShell:   ./server/deploy.sh
 #
 # The settings live here, so changing one is a pull request like any other change.
-# Settings not listed (ContactEmail, BudgetEmail, CacheDays, MaxConcurrency) keep
-# whatever you chose in your last `sam deploy --guided`; the emails stay out of git.
+# Settings not listed (ContactEmail, BudgetEmail, MaxConcurrency) keep whatever you
+# chose in your last `sam deploy --guided`; the emails stay out of git.
+#
+# How fresh: OpenStreetMap answers are kept 90 days, and each city's map is rebuilt
+# twice a year (docs/HOW-IT-WORKS.md, "How fresh is it?").
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -26,6 +29,7 @@ sam deploy \
     'SiteUrl="https://whatneighborhoodisthis.com/"' \
     'AllowedOrigins="https://whatneighborhoodisthis.com"' \
     'DailyBuilds="40"' \
-    'RebuildDays="365"' \
+    'CacheDays="90"' \
+    'RebuildDays="182"' \
     'SeedSchedule="rate(1 day)"' \
     'SeedBatch="10"'

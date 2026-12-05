@@ -1,7 +1,9 @@
 // Data sources. Each one turns its own API's answer into the shared Report
 // shape (see answer.js), so the app can show, compare and switch between them.
 //
-//   auto    OpenStreetMap everywhere + Zillow's US boundaries + IHO sea names
+//   auto    WNIT's own maps first (neighborhoods, then the world map's counties,
+//           states, countries and seas, with the towns printed on the map), and
+//           OpenStreetMap's address lookup only for what those can't settle
 //   osm     OpenStreetMap via the public Nominatim server (names + outlines)
 //   photon  OpenStreetMap via komoot's Photon (different lookup logic)
 //   zillow  Zillow's 2015 US neighborhood boundaries, bundled as static files
@@ -18,7 +20,7 @@ import {
   roughArea,
   sameName,
 } from './hood.js';
-import { pickLabels } from './labels.js';
+import { pickLabels, settle } from './labels.js';
 import { createPoliteFetcher, defaultLanguages } from './nominatim.js';
 
 export const SOURCE_IDS = ['auto', 'labels', 'osm', 'photon', 'zillow', 'esri'];
@@ -27,7 +29,7 @@ export const SOURCE_INFO = {
   auto: {
     label: 'Best guess',
     blurb:
-      "WNIT's own neighborhood map where it has one (a few cities so far). Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries, falling back to towns, counties and sea names.",
+      "WNIT's own neighborhood map where it has one. Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries; out of town and at sea, WNIT's world map of counties, states and seas.",
   },
   labels: {
     label: 'Map labels (OpenStreetMap)',
@@ -305,12 +307,69 @@ export function createLabelsSource({ osm, labels }) {
 // --------------------------------------------------------------- Best guess
 
 /**
- * The names people actually use: the map label nearest the pin wins. Outlines
- * come from Zillow or OpenStreetMap boundaries with the same name. Without a
- * label nearby (tiles unavailable, countryside), OpenStreetMap's address
- * lookup decides, with Zillow's drawn boundaries breaking ties in US cities.
+ * An answer from WNIT's own files alone, or null when they can't settle it: the world
+ * map's shapes under the pin (`w`, src/worldmap.js) for the county, state and country,
+ * or the sea, and the towns printed on the map. Not for neighborhoods: a label is a
+ * point, and only OpenStreetMap's address knows which city it's in.
  */
-export function createAutoSource({ osm, zillow, labels = null, hoodmap = null }) {
+async function ownAnswer({ w, ranked, z, labels, lat, lon }) {
+  if (!w || !ranked || !labels) return null; // no world map (yet), or the map's labels unreadable
+  if (pickLabels(ranked).primary || z?.neighborhoods?.length) return null;
+  if (!w.land) {
+    if (!w.sea) return null;
+    return emptyReport('auto', {
+      water: w.sea,
+      waterSource: 'iho',
+      region: w.coast?.region || null,
+      country: w.coast?.country || null,
+      via: 'world',
+    });
+  }
+  // Only the country: a lake, or a coast the states' shapes leave out. OpenStreetMap knows the water.
+  if (!w.district && !w.region) return null;
+  let towns;
+  try {
+    towns = await labels.towns(lat, lon);
+  } catch {
+    return null;
+  }
+  const { status, town } = settle(towns);
+  if (status === 'unsure') return null; // the edge of a town: OpenStreetMap knows its limits
+  return emptyReport('auto', {
+    settlement: town ? { name: town.name, kind: town.cls } : null,
+    settlementStatus: status === 'in' ? 'in' : town ? 'near' : 'unknown',
+    county: w.district,
+    region: w.region,
+    country: w.country,
+    countryCode: w.iso === 'USA' ? 'us' : null, // (the world map has 3-letter codes; only "us" changes the wording)
+    town,
+    via: 'world',
+    onLand: true,
+  });
+}
+
+/** Missing county, state or country filled in from the world map (and whether it's land: no need to look for a sea). */
+function withWorld(report, w) {
+  if (!w?.land) return report;
+  return {
+    ...report,
+    onLand: Boolean(w.district || w.region),
+    county: report.county || (report.region && report.region !== w.region ? null : w.district),
+    region: report.region || w.region,
+    country: report.country || w.country,
+    countryCode: report.countryCode || (w.iso === 'USA' ? 'us' : null),
+  };
+}
+
+/**
+ * The names people actually use. WNIT's own neighborhood map where it has the
+ * spot. Elsewhere the map label nearest the pin wins, outlined with Zillow or
+ * OpenStreetMap boundaries of the same name. Out of town and at sea, WNIT's world
+ * map and the towns on the map answer alone. OpenStreetMap's address lookup fills
+ * in the rest (a neighborhood's city, the edge of a town), with Zillow's drawn
+ * boundaries breaking ties in US cities.
+ */
+export function createAutoSource({ osm, zillow, labels = null, hoodmap = null, world = null }) {
   return {
     id: 'auto',
     async lookup(lat, lon, { signal } = {}) {
@@ -320,12 +379,18 @@ export function createAutoSource({ osm, zillow, labels = null, hoodmap = null })
         const own = await hoodmap.lookup(lat, lon).catch(() => null);
         if (own?.neighborhoods?.length) return { ...own, source: 'auto' };
       }
-      const [o, z, ranked] = await Promise.all([
-        osm.lookup(lat, lon, { signal }),
+      const atWorld = world ? world.at(lat, lon).catch(() => null) : Promise.resolve(null);
+      const [z, ranked] = await Promise.all([
         zillow.lookup(lat, lon).catch(() => null),
         labels ? labels.nearby(lat, lon).catch(() => null) : null,
       ]);
-      const report = { ...o, source: 'auto' };
+      // (a neighborhood label or Zillow's boundary: OpenStreetMap's needed for the city, so ask now)
+      const neighborhood = Boolean(pickLabels(ranked || []).primary || z?.neighborhoods?.length);
+      const own = world && ranked && !neighborhood ? await ownAnswer({ w: await atWorld, ranked, z, labels, lat, lon }) : null;
+      if (own) return own;
+
+      const [o, w] = await Promise.all([osm.lookup(lat, lon, { signal }), atWorld]);
+      const report = withWorld({ ...o, source: 'auto' }, w);
       const zHood = z?.neighborhoods?.[0]?.name || null;
       const osmPrimary = o.neighborhoods.find((n) => !n.adminCode && !n.weak)?.name || null;
 
@@ -336,10 +401,10 @@ export function createAutoSource({ osm, zillow, labels = null, hoodmap = null })
           neighborhoods: [primary, ...broader].map((p) => candidate(p.cls, p.name)),
           settlement: o.settlement || z?.settlement || null,
           settlementStatus: 'in',
-          county: o.county || z?.county || null,
-          region: o.region || z?.region || null,
-          country: o.country || z?.country || null,
-          countryCode: o.countryCode || (z ? 'us' : null),
+          county: report.county || z?.county || null,
+          region: report.region || z?.region || null,
+          country: report.country || z?.country || null,
+          countryCode: report.countryCode || (z ? 'us' : null),
           outline: z?.outline || null, // only drawn if its name matches, or as a labeled stand-in
           label: primary,
           merge: { label: primary.name, osm: osmPrimary, zillow: zHood, agreed: [osmPrimary, zHood].some((n) => sameName(n, primary.name)) },
@@ -355,10 +420,10 @@ export function createAutoSource({ osm, zillow, labels = null, hoodmap = null })
         neighborhoods: agreed ? o.neighborhoods : z.neighborhoods,
         settlement: o.settlement || z.settlement,
         settlementStatus: 'in',
-        county: o.county || z.county,
-        region: o.region || z.region,
-        country: o.country || z.country,
-        countryCode: o.countryCode || 'us',
+        county: report.county || z.county,
+        region: report.region || z.region,
+        country: report.country || z.country,
+        countryCode: report.countryCode || 'us',
         outline: z.outline,
         merge: { zillow: zHood, osm: osmPrimary, agreed },
       };
@@ -370,11 +435,11 @@ export function createAutoSource({ osm, zillow, labels = null, hoodmap = null })
 
 /**
  * Find a boundary to draw for an answer: the source's own (Zillow, or the
- * town/county OSM already fetched), Zillow's for a matching US name, else ask
- * OpenStreetMap at the answer's level (1–2 requests). Prefers the headline
- * itself over a larger area it belongs to.
+ * town/county OSM already fetched), Zillow's for a matching US name, a county
+ * or state from WNIT's world map, else ask OpenStreetMap at the answer's level
+ * (1–2 requests). Prefers the headline itself over a larger area it belongs to.
  */
-export function createOutlineFinder({ nominatim, zillow }) {
+export function createOutlineFinder({ nominatim, zillow, world = null }) {
   return async function findOutline(answer, report, lat, lon, { signal } = {}) {
     if (!['neighborhood', 'settlement', 'county', 'region'].includes(answer.kind)) return null;
     const names = [answer.title, ...answer.broader].filter(Boolean);
@@ -393,10 +458,15 @@ export function createOutlineFinder({ nominatim, zillow }) {
       }
     }
     if (found.some((f) => f.isPrimary)) return pickBoundary(found);
+    if (world && (answer.kind === 'county' || answer.kind === 'region')) {
+      const own = await world.outline(answer.kind === 'county' ? 'districts' : 'regions', lat, lon).catch(() => null);
+      if (own && sameName(own.name, answer.title)) return { ...own, isPrimary: true, adminCode: false };
+    }
 
     const plan = {
       neighborhood: [[15, 0.0001], [14, 0.0001]],
-      settlement: [[SETTLEMENT_ZOOM[answer.tag] || 12, 0.0005]],
+      // (hamlets almost never have limits drawn: not worth a lookup)
+      settlement: answer.tag === 'hamlet' ? [] : [[SETTLEMENT_ZOOM[answer.tag] || 12, 0.0005]],
       county: [[8, 0.001]],
       region: [[5, 0.005]],
     }[answer.kind];

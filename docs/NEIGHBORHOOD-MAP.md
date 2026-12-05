@@ -93,7 +93,7 @@ Without the list, Tokyo would be mapped ward by ward (Shinjuku, then Shibuya…)
 Inside the city, three more rules keep the map honest:
 
 - **Land more than 3 km from every label stays off the map** (and outside planning areas), so the farmland, forest and desert inside big city limits or a cropped province don't get made-up neighborhoods.
-- **Too few names, no map.** A city with fewer than 5 neighborhood names on OpenStreetMap (and no official areas) gets none: a few huge shapes would mislead more than they help. Santa Clara, Sunnyvale, Mountain View, Cupertino, Redwood City and Napa are like that today, and so are many US suburbs and smaller cities (Plano, Metairie, Springfield, Missouri); adding a few neighborhood labels on OpenStreetMap fixes it. The builder tries a listed city like that again a year later.
+- **Too few names, no map.** A city with fewer than 5 neighborhood names on OpenStreetMap (and no official areas) gets none: a few huge shapes would mislead more than they help. Santa Clara, Sunnyvale, Mountain View, Cupertino, Redwood City and Napa are like that today, and so are many US suburbs and smaller cities (Plano, Metairie, Springfield, Missouri); adding a few neighborhood labels on OpenStreetMap fixes it. The builder tries a listed city like that again half a year later.
 - **Towns and villages inside a city are districts of it.** London grew around Camden Town, Hampstead and Greenwich, which OpenStreetMap still labels as towns.
 - **Numbered blocks join their neighborhood.** Japan's map labels every chōme ("Eifuku 2-chome", "鳩ヶ谷本町四丁目"), so Tokyo's 5,800 labels become 1,583 neighborhood names. Numbers that *are* the name stay ("Sector 15", "District 1").
 
@@ -187,7 +187,7 @@ with no map ──► API Lambda ──┘   one build per                   │
       └──────────── CloudFront (cached, compressed) ◄──────────────┘
 ```
 
-1. **Ahead of time:** every day a schedule sends the builder `{"seed": true}`. It queues a few (10) listed cities that have no map yet, or a map more than a year old: missing ones first, then the oldest. The lists are the world's big cities (`cities.json`), the hand-picked ones (`cities-extra.json`), then every US town of 100,000 people (`cities-us.json`), 517 cities in all. A listed city that came out with no map (too few names) is passed over for a year, and one whose build failed for a month, so they never hold up the rest. (To build everything at once, invoke it by hand with `{"seed": true, "batch": 1000}`: a few hours, two builds at a time.)
+1. **Ahead of time:** every day a schedule sends the builder `{"seed": true}`. It queues a few (10) listed cities that have no map yet, or any map more than half a year old (the ones built on demand too, found by their Wikidata id): missing ones first, then the oldest. The lists are the world's big cities (`cities.json`), the hand-picked ones (`cities-extra.json`), then every US town of 100,000 people (`cities-us.json`), 517 cities in all. A listed city that came out with no map (too few names) is passed over for half a year, and one whose build failed for a month, so they never hold up the rest. (To build everything at once, invoke it by hand with `{"seed": true, "batch": 1000}`: a few hours, two builds at a time.)
 2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and the switcher says *"Making a neighborhood map for this area"*. The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
 3. **The site** reads two lists of cities: `data/hoods/index.json` here, and `hoods/index.json` on CloudFront (`<meta name="wnit-hoods">` in `index.html`). Where both have a city, the newer map wins.
 
@@ -202,27 +202,29 @@ Things that still matter at world scale:
 
 ## The rest of the world
 
-Outside the cities with a neighborhood map, the map still gets color: every country and every state or province has a faint tint of its own. Water stays the basemap's plain blue. It's the same idea one level up: nested shapes, each with a color none of its neighbors has, drawn under the streets, with the city maps on top.
+Outside the cities with a neighborhood map, the map still gets color: every country, every state or province, and every county or district has a faint tint of its own. Water stays the basemap's plain blue. The same shapes answer the card out there, with no lookup at all (below). It's the same idea one level up: nested shapes, each with a color none of its neighbors has, drawn under the streets, with the city maps on top.
 
 | Zoom | Shows |
 |---|---|
 | below 3 | countries |
 | 3 to 4 | countries fading into states and provinces |
-| 4 and closer | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
-| 8 to 9, near a city with a map | the state's tint fades out and the city's neighborhoods take over |
+| 4 to 6 | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
+| 6 to 7 | states fading into counties and districts |
+| 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…) |
+| 8 to 9, near a city with a map | the county's tint fades out and the city's neighborhoods take over |
 
 The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
 
-**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 35 MB) with three layers:
+**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 80 MB) with four layers:
 
-- `countries` and `regions` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country with no gaps or overlaps along shared borders. 218 countries and 3,223 states and provinces.
-- `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in without a lookup (next step, below). 101 seas.
+- `countries`, `regions` and `districts` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country and counties inside their state, with no gaps or overlaps along shared borders. 218 countries, 3,223 states and provinces, 49,617 counties and districts.
+- `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in. 101 seas.
 
-Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. A state's properties carry its country's name, for answers (next step, below).
+Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. Each carries its country's name and code; a county, its state's name (the state it overlaps most); states and counties, their bounding box, for outlines. US county names get their "County" ("Parish" in Louisiana) the way people say them; geoBoundaries has just "Oldham". Alaska's boroughs, the territories, and the independent cities (Richmond, Baltimore, St. Louis) keep their bare names.
 
 ```sh
-scripts/worldmap/fetch.sh                  # the inputs, once: about 800 MB, each checked by its SHA-256
-python3 scripts/worldmap/build.py          # about 2 minutes -> scripts/worldmap/out/world.pmtiles
+scripts/worldmap/fetch.sh                  # the inputs, once: about 1.3 GB, each checked by its SHA-256
+python3 scripts/worldmap/build.py          # about 4 minutes -> scripts/worldmap/out/world.pmtiles
 python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles   # a small one for tests
 ```
 
@@ -230,15 +232,16 @@ Cutting the shapes into tiles is [tippecanoe](https://github.com/felt/tippecanoe
 
 **Where it lives.** GitHub Actions builds it after every merge to `main` that changes `scripts/worldmap/` (`.github/workflows/world-map.yml`, or run it by hand from the Actions tab) and uploads it to the city maps' S3 bucket as `world/world.pmtiles`. The site looks for it next to the city maps: `<meta name="wnit-hoods">` ends in `/hoods/`, the world map is at `/world/world.pmtiles`. Until it's there, the site just shows no world map. On localhost, `?world=<file>` points the site at another one (`?world=scripts/worldmap/out/world.pmtiles` after a local build; `npm start` serves byte ranges, which PMTiles needs).
 
+**Answers from the shapes.** Out of town and at sea, the card answers from this file alone (`createWorldLookup` in `src/worldmap.js`, used by Best guess in `src/sources.js`). The zoom 8 tile under the pin (a few KB in the countryside) names the county, state and country, or the sea and the nearest coast ("Gulf of Mexico, off Texas"). Whether you're in a town comes from the towns printed on the map (the zoom 9 tiles around the pin, which list every city, town and village): close to one, you're in it; well away from all of them, you're near the nearest and the card names the county. The county's or state's outline is put together from the file's tiles too. Nominatim is asked only where these can't settle it: at the edge of a town, on a lake (only the country's shape is there), and for the city a neighborhood label belongs to. With the world map uploaded, a pin in the Texas panhandle or the Gulf makes no Nominatim request (it used to make two or three).
+
 **Known issues:**
 
-- **Up close, one tint fills the screen** where a state is big and there's no city map (West Texas at zoom 10 is all violet). Counties, next, break that up.
-- **The borders are geoBoundaries', not OpenStreetMap's**, so up close a tint's edge can sit a little off the basemap's border line.
+- **The borders are geoBoundaries', not OpenStreetMap's**, so up close a tint's edge can sit a little off the basemap's border line. geoBoundaries' world set is simplified, coarsely in places (China's counties), so near a border an answer can be off by a few hundred meters.
+- **Some countries' "districts" are big.** geoBoundaries' second level is whatever each country uses: Germany's is its 38 Regierungsbezirke ("Niederbayern"), not its 400 Kreise.
+- **States across the 180° line** (Alaska, Chukotka, Fiji) have no outline from the file (their bounding box spans the world); Nominatim's is used.
 - tippecanoe 2.49 dropped some big shapes (Texas, the US, most of Europe) when the features of one run carried their own zoom ranges, so each layer is tiled on its own and the three are joined with `tile-join`.
 - About 30 state names in geoBoundaries are garbled the classic way ("RegiÃ³n de Atacama": UTF-8 read as Latin-1 somewhere upstream). The build puts them back.
 
-**Next** ([roadmap](ROADMAP.md), Phase 4):
+**Next** ([roadmap](ROADMAP.md), Phase 4): **towns.** No free set of town boundaries covers the world evenly yet (OpenStreetMap's are patchy outside Europe and North America; the US Census has every US place), so towns aren't tinted, and a town's outline still comes from Nominatim.
 
-1. **Counties and districts** (geoBoundaries' ADM2, about 50,000 shapes) from zoom 6 or so.
-2. **Answers from the shapes:** the card names the county, state, country or sea at the pin straight from these tiles, so a spot in the desert or at sea answers at once, with no Nominatim lookup.
-3. **Towns, later:** no free set of town boundaries covers the world evenly yet (OpenStreetMap's are patchy outside Europe and North America; the US Census has every US place).
+**Fresh data.** geoBoundaries publishes a new version every year or two. Once a month a GitHub Action (`.github/workflows/data-freshness.yml`) compares the versions `fetch.sh` pins with the latest and opens an issue when there's a newer one; updating is a new version and SHA-256 in `fetch.sh`, and the merge rebuilds the map.

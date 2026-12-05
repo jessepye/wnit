@@ -37,7 +37,7 @@ export const handler = lambdaAdapter(
     store: dynamoStore({ client, tableName }),
     limiter: dynamoLimiter({ client, tableName }),
     contactEmail: process.env.CONTACT_EMAIL || '',
-    cacheDays: Number(process.env.CACHE_DAYS) || 30,
+    cacheDays: Number(process.env.CACHE_DAYS) || 90,
     log,
   }),
   hoods ? { '/hoods/at': (query) => hoods.handle(query) } : {},

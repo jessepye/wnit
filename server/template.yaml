@@ -21,7 +21,7 @@ Parameters:
       operators can contact you if your traffic ever causes trouble.
   CacheDays:
     Type: Number
-    Default: 30
+    Default: 90
     MinValue: 1
     MaxValue: 365
     Description: How long to keep an answer before asking OpenStreetMap again (map data changes).
@@ -53,9 +53,11 @@ Parameters:
       at a city that has none yet). A cap on cost: a city costs about 1 cent.
   RebuildDays:
     Type: Number
-    Default: 365
+    Default: 182
     MinValue: 7
-    Description: Rebuild a listed city's map (scripts/hoodmap/cities*.json) once it is this many days old.
+    Description: >-
+      Rebuild a city's map once it is this many days old, so it follows OpenStreetMap
+      (listed cities, scripts/hoodmap/cities*.json, and the ones built on demand).
   SeedSchedule:
     Type: String
     Default: rate(1 day)
@@ -284,7 +286,7 @@ Resources:
           Properties:
             Schedule: !Ref SeedSchedule
             Input: '{"seed": true}'
-            Description: Queue a few big cities that have no map yet, or a year-old one
+            Description: Queue a few big cities that have no map yet, or a map half a year old
 
   BuilderFunctionLogs:
     Type: AWS::Logs::LogGroup

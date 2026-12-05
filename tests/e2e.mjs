@@ -440,6 +440,25 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => window.wnit.map.getPaintProperty('world-regions', 'fill-opacity').at(-1)), 0);
   });
 
+  // Out of town and at sea, the world map answers alone: no OpenStreetMap lookup at all.
+  await scenario('world map answers: Texas panhandle ranchland -> the county, near the nearest town, outlined, no OpenStreetMap', {}, async (page, nominatim) => {
+    await page.goto(`${WORLD}#35.40000,-102.30000`);
+    await hood(page, /^Oldham County$/);
+    assert.equal(await text(page, '#tag'), 'county');
+    assert.equal(await text(page, '#where'), 'near Vega · Texas, United States');
+    await waitBoundary(page, 'Oldham County');
+    assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'world');
+    assert.equal(nominatim.length, 0, 'no OpenStreetMap lookups');
+  });
+
+  await scenario('world map answers: the Gulf, off Texas, no OpenStreetMap', {}, async (page, nominatim) => {
+    await page.goto(`${WORLD}#28.90000,-94.60000`);
+    await hood(page, /^Gulf of Mexico$/);
+    assert.equal(await text(page, '#tag'), 'gulf');
+    assert.equal(await text(page, '#where'), 'off Texas, United States');
+    assert.equal(nominatim.length, 0, 'no OpenStreetMap lookups');
+  });
+
   await scenario('world map: no file yet -> the site as before (no switcher out in the country)', STILL, async (page) => {
     await page.route('https://tiles.openfreemap.org/styles/**', blankStyle);
     await page.goto(`${BASE}?world=tests/fixtures/world/missing.pmtiles`);
@@ -473,7 +492,7 @@ if (!LIVE) {
     await page.click('#close');
     await page.locator('#card').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('.maplibregl-marker').count(), 0, 'no pin');
-    assert.equal(await page.evaluate(() => window.wnit.boundary.features?.length ?? 1), 0, 'no outline');
+    assert.equal(await page.evaluate(() => window.wnit.boundary), null, 'no outline');
     assert.equal(new URL(page.url()).hash, '');
     await page.evaluate(() => window.wnit.go({ lat: 30.306, lon: -97.729 }, { move: false }));
     await hood(page, /^Hyde Park$/);

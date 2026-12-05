@@ -1,5 +1,5 @@
-"""The world map's build (scripts/worldmap/build.py): names, colors, seas trimmed to the coast,
-and, where tippecanoe is installed, the finished file.
+"""The world map's build (scripts/worldmap/build.py): names, colors, which state a county is in,
+seas trimmed to the coast, and, where tippecanoe is installed, the finished file.
 
   python3 -m unittest discover -s tests -p 'test_*.py'      (needs shapely + numpy)
 """
@@ -65,6 +65,32 @@ class Colors(unittest.TestCase):
                     self.assertNotEqual(slots[i], slots[j], (i, j))
         self.assertLessEqual(max(slots), world.COLORS - 1, 'five colors are enough for a grid')
 
+    def test_the_repair_keeps_neighbors_apart(self):
+        # counties in a grid meet eight at a corner: greedy coloring alone runs out of slots
+        shapes = grid(12)
+        slots = world.color_slots(shapes)
+        for i, a in enumerate(shapes):
+            for j, b in enumerate(shapes):
+                if i < j and a.distance(b) <= 0.002:
+                    self.assertNotEqual(slots[i], slots[j], (i, j))
+        self.assertLess(max(slots), world.COLORS, 'no gray')
+
+        # a shape boxed in by all five slots, where one neighbor can move to another
+        ring = [box(0, 0, 1, 1), box(1, 0, 2, 1), box(2, 0, 3, 1), box(0, 1, 1, 2), box(2, 1, 3, 2), box(0, 2, 3, 3)]
+        middle = box(1, 1, 2, 2)
+        slot = [0, 1, 2, 3, 4, 0, 5]
+        neighbors = [set() for _ in range(7)]
+        geoms = ring + [middle]
+        for i, a in enumerate(geoms):
+            for j, b in enumerate(geoms):
+                if i != j and a.distance(b) <= 0.002:
+                    neighbors[i].add(j)
+        self.assertTrue(world.kempe_swap(6, slot, neighbors, 5))
+        self.assertLess(slot[6], 5)
+        for i in range(7):
+            for j in neighbors[i]:
+                self.assertNotEqual(slot[i], slot[j], (i, j))
+
     def test_far_apart_shapes_can_share(self):
         self.assertEqual(world.color_slots([box(0, 0, 1, 1), box(10, 10, 11, 11)]), [0, 0])
 
@@ -84,6 +110,15 @@ class Land(unittest.TestCase):
             feature({'shapeName': 'East', 'shapeGroup': 'EST'}, box(2, 0, 4, 2)),
             feature({'shapeName': 'Orphan', 'shapeGroup': 'ZZZ'}, box(5, 5, 6, 6)),
         ])
+        write_one_per_line(self.src / 'adm2.geojson', [
+            feature({'shapeName': 'Upper', 'shapeGroup': 'WST'}, box(0, 1, 1, 2)),
+            # mostly in North, a sliver over the line into São Sul
+            feature({'shapeName': 'Mostly North', 'shapeGroup': 'WST'}, box(1, 0.9, 2, 2)),
+            # on the border with Eastland: Eastland's state, not Westland's
+            feature({'shapeName': 'Borderland', 'shapeGroup': 'EST'}, box(1.9, 0, 3, 2)),
+            # an island off the simplified coast
+            feature({'shapeName': 'Isle', 'shapeGroup': 'EST'}, box(4.1, 0.5, 4.2, 0.6)),
+        ])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -93,11 +128,19 @@ class Land(unittest.TestCase):
         self.assertEqual([p['name'] for p in layers['countries']], ['Westland', 'Eastland', 'Farland'])
         self.assertEqual(set(layers['countries'][0]), {'name', 'color', 'iso'})
         regions = {p['name']: p for p in layers['regions']}
+        self.assertEqual(set(layers['regions'][0]), {'name', 'color', 'country', 'iso', 'bbox'})
+        self.assertEqual(regions['North']['bbox'], '-0.01,0.99,2.01,2.01', 'a little bigger, for the site to pick tiles by')
         self.assertEqual(regions['North']['country'], 'Westland')
         self.assertEqual(regions['São Sul']['country'], 'Westland', 'name fixed')
         self.assertEqual(regions['Orphan']['country'], 'ZZZ', 'no such country: its code')
         self.assertNotEqual(regions['North']['color'], regions['São Sul']['color'])
         self.assertNotEqual(regions['North']['color'], regions['East']['color'])
+        districts = {p['name']: p for p in layers['districts']}
+        self.assertEqual(set(districts['Upper']), {'name', 'color', 'region', 'country', 'iso', 'bbox'})
+        self.assertEqual(districts['Upper']['region'], 'North')
+        self.assertEqual(districts['Mostly North']['region'], 'North', 'the state it overlaps most')
+        self.assertEqual((districts['Borderland']['region'], districts['Borderland']['country']), ('East', 'Eastland'), 'in its own country')
+        self.assertEqual(districts['Isle']['region'], 'East', 'the nearest state')
 
     def test_bbox_keeps_only_shapes_touching_it(self):
         layers = world.land_layers(self.src, bbox=(-1, -1, 3, 3))
@@ -107,6 +150,31 @@ class Land(unittest.TestCase):
             rows = [json.loads(line) for line in files['countries'].read_text().splitlines()]
         self.assertEqual([r['properties'] for r in rows], layers['countries'])
         self.assertEqual(shape(rows[0]['geometry']), box(0, 0, 2, 2), 'full detail: tippecanoe simplifies per zoom')
+
+
+class UsCounties(unittest.TestCase):
+    def names(self, rows):
+        props = [{'name': n, 'region': r, 'iso': 'USA'} for n, r, _ in rows]
+        world.us_county_names(props, [a for _, _, a in rows])
+        return [p['name'] for p in props]
+
+    def test_county_parish_and_the_rest(self):
+        self.assertEqual(self.names([
+            ('Oldham', 'Texas', 1), ('Orleans', 'Louisiana', 1), ('Juneau', 'Alaska', 1),
+            ('James City', 'Virginia', 1), ('District of Columbia', 'District of Columbia', 1),
+            ('San Juan', 'Puerto Rico', 1), ('Dona Ana County', 'New Mexico', 1),
+        ]), ['Oldham County', 'Orleans Parish', 'Juneau', 'James City County', 'District of Columbia', 'San Juan', 'Dona Ana County'])
+
+    def test_independent_cities(self):
+        self.assertEqual(self.names([
+            ('Richmond', 'Virginia', 0.02), ('Richmond', 'Virginia', 0.5), ('Norfolk', 'Virginia', 0.1),
+            ('Baltimore', 'Maryland', 0.6), ('Baltimore', 'Maryland', 0.02), ('Richmond', 'Georgia', 0.1),
+        ]), ['Richmond', 'Richmond County', 'Norfolk', 'Baltimore County', 'Baltimore', 'Richmond County'])
+
+    def test_other_countries_as_they_are(self):
+        props = [{'name': 'Eure-et-Loir', 'region': 'Centre-Val de Loire', 'iso': 'FRA'}]
+        world.us_county_names(props, [1])
+        self.assertEqual(props[0]['name'], 'Eure-et-Loir')
 
 
 class Seas(unittest.TestCase):
@@ -143,6 +211,10 @@ class WholeBuild(unittest.TestCase):
                 feature({'shapeName': 'Big State', 'shapeGroup': 'BIG'}, big),
                 feature({'shapeName': 'Small State', 'shapeGroup': 'BIG'}, box(-110, 20, -106, 26)),
             ])
+            write_one_per_line(tmp / 'adm2.geojson', [
+                feature({'shapeName': 'Big County', 'shapeGroup': 'BIG'}, big),
+                feature({'shapeName': 'Small County', 'shapeGroup': 'BIG'}, box(-110, 20, -106, 26)),
+            ])
             write_one_per_line(tmp / 'ocean.geojson', [feature({}, box(-94, 20, -80, 30))])
             (tmp / 'seas.json').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
                 feature({'name': 'Gulf'}, box(-98, 20, -82, 30))]}))
@@ -160,7 +232,9 @@ class WholeBuild(unittest.TestCase):
                         for layer in tile['features']}
 
             self.assertEqual(names(3, 1, 3), {'countries': ['Bigland'], 'regions': ['Big State', 'Small State'], 'seas': ['Gulf']})
-            self.assertEqual(names(6, 14, 26), {'regions': ['Big State']}, 'no countries past zoom 3')
+            self.assertEqual(names(5, 7, 13), {'regions': ['Big State'], 'seas': ['Gulf']}, 'no countries past zoom 3, no counties before 6')
+            self.assertEqual(names(6, 14, 26), {'regions': ['Big State'], 'districts': ['Big County']})
+            self.assertEqual(names(8, 56, 105), {'regions': ['Big State'], 'districts': ['Big County']}, 'every layer down to zoom 8')
 
 
 if __name__ == '__main__':

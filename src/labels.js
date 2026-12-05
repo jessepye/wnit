@@ -10,6 +10,8 @@ import { distanceKm, looksLikeAdminCode, sameName } from './hood.js';
 import { defaultLanguages } from './nominatim.js';
 
 export const LABEL_ZOOM = 14; // the only zoom whose tiles carry neighbourhood-level labels
+/** Cities, towns and villages: every one of them is in the zoom 9 tiles (hamlets only from 11, read at 14). */
+export const TOWN_ZOOM = 9;
 const WEIGHT = { neighbourhood: 1, quarter: 0.8, suburb: 0.6 };
 const MAX_KM = { neighbourhood: 1.5, quarter: 2, suburb: 3 };
 const EDGE_KM = 1; // also read the neighboring tile when the pin is this close to an edge
@@ -30,7 +32,7 @@ export function lonLatOf(tx, ty, z) {
 }
 
 /** The tiles to read for a pin: its own, plus neighbors when it sits near an edge. */
-export function tilesFor(lat, lon, z = LABEL_ZOOM) {
+export function tilesFor(lat, lon, z = LABEL_ZOOM, edgeKm = EDGE_KM) {
   const n = 2 ** z;
   const { x, y } = tileOf(lat, lon, z);
   const tx = Math.floor(x);
@@ -38,10 +40,10 @@ export function tilesFor(lat, lon, z = LABEL_ZOOM) {
   const tileKm = (40075 * Math.cos((lat * Math.PI) / 180)) / n;
   const dxs = [0];
   const dys = [0];
-  if ((x - tx) * tileKm < EDGE_KM) dxs.push(-1);
-  if ((tx + 1 - x) * tileKm < EDGE_KM) dxs.push(1);
-  if ((y - ty) * tileKm < EDGE_KM) dys.push(-1);
-  if ((ty + 1 - y) * tileKm < EDGE_KM) dys.push(1);
+  if ((x - tx) * tileKm < edgeKm) dxs.push(-1);
+  if ((tx + 1 - x) * tileKm < edgeKm) dxs.push(1);
+  if ((y - ty) * tileKm < edgeKm) dys.push(-1);
+  if ((ty + 1 - y) * tileKm < edgeKm) dys.push(1);
   return dxs
     .flatMap((dx) => dys.map((dy) => ({ z, x: (tx + dx + n) % n, y: ty + dy })))
     .filter((t) => t.y >= 0 && t.y < n);
@@ -52,8 +54,8 @@ export function tilesFor(lat, lon, z = LABEL_ZOOM) {
 /**
  * Reads one layer of a Mapbox Vector Tile (protobuf): its features' type,
  * properties and point geometry. Just enough for labels. Lines and polygons
- * keep their raw drawing commands in `geometry` (scripts/hoodmap/fetch.py
- * has a Python twin of this reader that decodes those).
+ * keep their raw drawing commands in `geometry` (ringsOf below decodes a
+ * polygon's; scripts/hoodmap/fetch.py has a Python twin of this reader).
  * Spec: https://github.com/mapbox/vector-tile-spec
  */
 export function readLayer(bytes, wanted) {
@@ -180,6 +182,133 @@ export function readLayer(bytes, wanted) {
   return null;
 }
 
+// ------------------------------------------------- shapes in tile coordinates
+
+const unzigzag = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
+
+/** A polygon feature's rings ([[x, y], ...], not repeating the first point), from its drawing commands. */
+export function ringsOf(geometry) {
+  const rings = [];
+  let ring = null;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < geometry.length; ) {
+    const cmd = geometry[i++];
+    const id = cmd & 7;
+    if (id === 7) {
+      // ClosePath
+      if (ring?.length > 2) rings.push(ring);
+      ring = null;
+      continue;
+    }
+    for (let c = cmd >> 3; c > 0; c--) {
+      x += unzigzag(geometry[i++]);
+      y += unzigzag(geometry[i++]);
+      if (id === 1) ring = [[x, y]];
+      else ring?.push([x, y]);
+    }
+  }
+  return rings;
+}
+
+/** Twice the ring's area, by the surveyor's formula: positive for an outer ring in tile coordinates (y down). */
+export function ringArea(ring) {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  return a;
+}
+
+/** Rings grouped into polygons: [[outer, ...holes], ...] (the vector tile spec's rule: each outer ring starts one). */
+export function polygonsOf(rings) {
+  const polygons = [];
+  for (const r of rings) {
+    const a = ringArea(r);
+    if (a > 0) polygons.push([r]);
+    else if (a < 0 && polygons.length) polygons.at(-1).push(r);
+  }
+  return polygons;
+}
+
+/** Is the point inside the rings (holes and all)? */
+export function inRings(rings, x, y) {
+  let inside = false;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i];
+      const [xj, yj] = r[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** How far the point is from the rings' nearest edge, in tile units. */
+export function distanceToRings(rings, x, y) {
+  let best = Infinity;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [ax, ay] = r[j];
+      const [bx, by] = r[i];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = dx || dy ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))) : 0;
+      best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+    }
+  }
+  return best;
+}
+
+/** A ring cut to the tile's square (0..extent): map tiles carry a margin beyond it. */
+export function clipRing(ring, extent) {
+  let pts = ring;
+  for (const [axis, limit, below] of [[0, 0, false], [0, extent, true], [1, 0, false], [1, extent, true]]) {
+    const inside = (p) => (below ? p[axis] <= limit : p[axis] >= limit);
+    const cross = (a, b) => {
+      const t = (limit - a[axis]) / (b[axis] - a[axis]);
+      const q = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+      q[axis] = limit;
+      return q;
+    };
+    const next = [];
+    for (let i = 0; i < pts.length; i++) {
+      const cur = pts[i];
+      const prev = pts[(i + pts.length - 1) % pts.length];
+      if (inside(cur)) {
+        if (!inside(prev)) next.push(cross(prev, cur));
+        next.push(cur);
+      } else if (inside(prev)) next.push(cross(prev, cur));
+    }
+    pts = next;
+    if (pts.length < 3) return [];
+  }
+  return pts;
+}
+
+/**
+ * The lines of a ring cut to the tile's square, leaving out the stretches along the tile's
+ * own edges (where the shape goes on into the next tile): [[[x, y], ...], ...].
+ */
+export function ringLines(ring, extent) {
+  const along = (a, b) =>
+    (a[0] === b[0] && (a[0] === 0 || a[0] === extent)) || (a[1] === b[1] && (a[1] === 0 || a[1] === extent));
+  const n = ring.length;
+  const start = ring.findIndex((p, i) => along(ring[(i + n - 1) % n], p)); // a line can't start mid-way
+  const lines = [];
+  let line = null;
+  for (let k = 0; k < n; k++) {
+    const i = (Math.max(start, 0) + k) % n;
+    const a = ring[i];
+    const b = ring[(i + 1) % n];
+    if (along(a, b)) {
+      line = null;
+      continue;
+    }
+    if (!line) lines.push((line = [a]));
+    line.push(b);
+  }
+  return lines;
+}
+
 /** Place points of a decoded tile as {cls, props, lon, lat}. */
 export function placesInTile(bytes, { x, y, z }) {
   const layer = readLayer(bytes, 'place');
@@ -231,6 +360,46 @@ export function pickLabels(ranked = []) {
   return { primary, broader: around ? [around] : [] };
 }
 
+// ------------------------------------------------------------ towns around
+
+/** Within this distance of where the map marks a town, you're in it (towns are bigger than that, mostly). */
+export const IN_KM = { city: 5, town: 2.5, village: 1.5, hamlet: 0.8 };
+/** Beyond IN_KM but within this, you may or may not be: worth asking OpenStreetMap, which knows the limits. */
+export const UNSURE_KM = { city: 12, town: 4, village: 2.25, hamlet: 0.8 };
+/** "near <town>" up to this far. */
+export const NEAR_KM = 30;
+
+/** Cities, towns, villages and hamlets near a point, nearest first ({name, cls, km}). */
+export function rankTowns(places, lat, lon, lang = 'en') {
+  const seen = new Set();
+  return places
+    .filter((p) => IN_KM[p.cls] !== undefined)
+    .map((p) => ({ name: labelName(p.props, lang), cls: p.cls, km: distanceKm(lat, lon, p.lat, p.lon) }))
+    .filter((p) => p.name && p.km <= NEAR_KM)
+    .sort((a, b) => a.km - b.km)
+    .filter((p) => {
+      const key = `${p.cls}:${p.name.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/**
+ * Is the pin in a town, from where the map marks them? {status: 'in', town} close to
+ * one; 'near' with the nearest town when every one is well away; 'none' when none is
+ * within NEAR_KM; 'unsure' in between (the edge of a town: only its limits can tell).
+ */
+export function settle(towns = []) {
+  const inside = towns
+    .filter((t) => t.km <= IN_KM[t.cls])
+    .sort((a, b) => a.km / IN_KM[a.cls] - b.km / IN_KM[b.cls])[0];
+  if (inside) return { status: 'in', town: inside };
+  if (towns.some((t) => t.km <= UNSURE_KM[t.cls])) return { status: 'unsure', town: null };
+  const near = towns.find((t) => t.cls !== 'hamlet');
+  return near ? { status: 'near', town: near } : { status: 'none', town: null };
+}
+
 // ------------------------------------------------------------------ source
 
 export function createLabelSource({
@@ -273,13 +442,22 @@ export function createLabelSource({
     return tiles.get(key);
   };
 
+  const lang = () => languages().split(',')[0].slice(0, 2).toLowerCase();
   return {
     id: 'labels',
     /** Neighborhood-level labels near the point, best first ({name, cls, km, score}). */
     async nearby(lat, lon) {
-      const lang = languages().split(',')[0].slice(0, 2).toLowerCase();
       const found = await Promise.all(tilesFor(lat, lon).map(places));
-      return rankLabels(found.flat(), lat, lon, lang);
+      return rankLabels(found.flat(), lat, lon, lang());
+    },
+    /**
+     * Cities, towns and villages within NEAR_KM (the zoom 9 tiles around the pin: small
+     * out in the country), and hamlets right by the pin (the zoom 14 tiles nearby() reads).
+     */
+    async towns(lat, lon) {
+      const tiles = [...tilesFor(lat, lon, TOWN_ZOOM, NEAR_KM / 2), ...tilesFor(lat, lon)];
+      const found = await Promise.all(tiles.map(places));
+      return rankTowns(found.flat(), lat, lon, lang());
     },
   };
 }

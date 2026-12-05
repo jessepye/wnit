@@ -5,7 +5,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { createLabelSource, labelName, lonLatOf, pickLabels, placesInTile, rankLabels, readLayer, tileOf, tilesFor } from '../src/labels.js';
+import {
+  clipRing,
+  createLabelSource,
+  inRings,
+  labelName,
+  lonLatOf,
+  pickLabels,
+  placesInTile,
+  polygonsOf,
+  rankLabels,
+  rankTowns,
+  readLayer,
+  ringArea,
+  ringLines,
+  ringsOf,
+  settle,
+  tileOf,
+  tilesFor,
+} from '../src/labels.js';
 import { makeFetch } from './helpers.mjs';
 
 const TILE = { z: 14, x: 3852, y: 6774 }; // Houston: Third Ward, Museum District, MacGregor...
@@ -77,4 +95,78 @@ test('label source: fetches the tiles around the pin (missing tiles are fine)', 
   assert.equal(tiles.length, 4);
   await source.nearby(...THIRD_WARD);
   assert.equal(log.filter((u) => u.endsWith('.pbf')).length, 4, 'tiles are cached');
+});
+
+// ------------------------------------------------------- polygons in tiles
+
+// A 10 x 10 square with a 4 x 4 hole, as a vector tile draws it: MoveTo, LineTo x3, ClosePath (twice).
+const zz = (n) => (n << 1) ^ (n >> 31);
+const SQUARE_WITH_HOLE = [
+  9, zz(0), zz(0), 26, zz(10), zz(0), zz(0), zz(10), zz(-10), zz(0), 15,
+  9, zz(3), zz(-7), 26, zz(0), zz(4), zz(4), zz(0), zz(0), zz(-4), 15,
+];
+
+test('ringsOf / polygonsOf: a polygon with a hole, from its drawing commands', () => {
+  const rings = ringsOf(SQUARE_WITH_HOLE);
+  assert.deepEqual(rings, [
+    [[0, 0], [10, 0], [10, 10], [0, 10]],
+    [[3, 3], [3, 7], [7, 7], [7, 3]],
+  ]);
+  assert.ok(ringArea(rings[0]) > 0 && ringArea(rings[1]) < 0, 'outer rings wind one way, holes the other');
+  assert.deepEqual(polygonsOf(rings), [rings], 'one polygon, with its hole');
+  assert.deepEqual(polygonsOf([...rings, rings[0]]).length, 2, 'another outer ring starts another polygon');
+});
+
+test('inRings: inside, in the hole, outside', () => {
+  const rings = ringsOf(SQUARE_WITH_HOLE);
+  assert.equal(inRings(rings, 1, 1), true);
+  assert.equal(inRings(rings, 5, 5), false, 'in the hole');
+  assert.equal(inRings(rings, 11, 5), false);
+});
+
+test('clipRing: cut to the tile square (tiles carry a margin beyond it)', () => {
+  const big = [[-5, -5], [15, -5], [15, 15], [-5, 15]];
+  const cut = clipRing(big, 10);
+  assert.ok(cut.every(([x, y]) => x >= 0 && x <= 10 && y >= 0 && y <= 10));
+  assert.equal(ringArea(cut), 200);
+  assert.deepEqual(clipRing([[20, 20], [30, 20], [30, 30]], 10), [], 'all outside');
+  const inside = [[2, 2], [8, 2], [8, 8], [2, 8]];
+  assert.deepEqual(clipRing(inside, 10), inside, 'all inside: as it was');
+});
+
+test("ringLines: an outline's lines without the tile's own edges", () => {
+  // a shape that goes on into the next tile on the right
+  assert.deepEqual(ringLines([[2, 2], [10, 2], [10, 8], [2, 8]], 10), [[[10, 8], [2, 8], [2, 2], [10, 2]]]);
+  assert.deepEqual(ringLines([[0, 0], [10, 0], [10, 10], [0, 10]], 10), [], 'all around it: no lines in this tile');
+  assert.deepEqual(ringLines([[2, 2], [8, 2], [8, 8]], 10), [[[2, 2], [8, 2], [8, 8], [2, 2]]], 'inside: the whole ring');
+});
+
+// ------------------------------------------------------------ towns around
+
+test('rankTowns: cities, towns, villages and hamlets within 30 km, nearest first', () => {
+  const place = (cls, name, lat, lon) => ({ cls, props: { name, class: cls }, lat, lon });
+  const towns = rankTowns(
+    [
+      place('town', 'Vega', 35.243, -102.428), // ~21 km from the pin
+      place('city', 'Amarillo', 35.207, -101.834), // ~47 km
+      place('hamlet', 'Tascosa', 35.522, -102.248),
+      place('suburb', 'Not a town', 35.4, -102.3),
+      place('town', 'Vega', 35.243, -102.428), // (the same label in two tiles)
+    ],
+    35.4,
+    -102.3,
+  );
+  assert.deepEqual(towns.map((t) => [t.name, t.cls]), [['Tascosa', 'hamlet'], ['Vega', 'town']]);
+  assert.ok(Math.abs(towns[1].km - 20.6) < 0.5, towns[1].km);
+});
+
+test('settle: in a town, near one, or ask (the edge of a town)', () => {
+  const t = (cls, km, name = cls) => ({ name, cls, km });
+  assert.deepEqual(settle([t('hamlet', 13), t('town', 21, 'Vega')]), { status: 'near', town: t('town', 21, 'Vega') }, 'hamlets are too small to be near');
+  assert.deepEqual(settle([t('village', 1)]), { status: 'in', town: t('village', 1) });
+  assert.equal(settle([t('village', 1.4), t('city', 3)]).town.cls, 'city', 'the one you are most clearly in');
+  assert.deepEqual(settle([t('town', 3)]), { status: 'unsure', town: null }, 'just past where a town usually ends');
+  assert.deepEqual(settle([t('city', 9)]), { status: 'unsure', town: null }, 'cities reach further');
+  assert.deepEqual(settle([t('hamlet', 2)]), { status: 'none', town: null });
+  assert.deepEqual(settle([]), { status: 'none', town: null });
 });
