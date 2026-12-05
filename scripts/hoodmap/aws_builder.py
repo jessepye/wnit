@@ -6,15 +6,17 @@ Jobs come from the build queue (SQS), one per message:
       a visitor's map has no neighborhood map there: GET /hoods/at invokes the builder with this
       directly (not through the queue), so it starts at once
   {"lat": 35.69, "lon": 139.69, "name": "Tokyo", "wikidata": "Q1490"}
-      a city from the big-city list (cities.json + cities-extra.json), matched to its map by Wikidata id
+      a city from the lists (cities.json, cities-extra.json, cities-us.json), matched to its map by
+      Wikidata id
 
 and daily, on a schedule, {"seed": true}: queue a few listed cities that have no map yet, or a
-year-old one ({"seed": true, "batch": 500} by hand: all of them).
+year-old one ({"seed": true, "batch": 1000} by hand: all of them).
 
 One job: work out which city it is (fetch.city_at), download its data into /tmp, build it
 (build.py), upload hoods/<id>.json to S3 and add it to hoods/index.json, which CloudFront
 serves to the site. The job's map cell in DynamoDB ("build#<cell>") tells GET /hoods/at how
-it went: building, ready, none (nothing to map there) or failed.
+it went: building, ready, none (nothing to map there) or failed. A listed city that came out
+with no map gets "listed#<Wikidata id>" instead, so the seed passes it over for a while.
 """
 import datetime
 import json
@@ -112,6 +114,26 @@ def change_index(change):
         table.delete_item(Key=key)
 
 
+# How long the seed passes over a listed city that came out with no map: too few neighborhood
+# names on the map (Plano, Texas) waits for the next yearly round; an error, a month.
+MISS_DAYS = {'none': REBUILD_DAYS, 'failed': 30}
+
+
+def remember_miss(job, status):
+    """A city from the lists that came out with no map. Without this the seed would queue it
+    again the next day, first in line, and a few such cities would block the rest for good.
+    A listed build starts out 'failed', so one that Lambda stops (15 minutes) counts too; a map
+    makes it moot (the seed only looks at cities with no map, or a year-old one)."""
+    if job.get('wikidata') and not job.get('cell'):
+        Aws.ready().table.put_item(Item={'pk': f'listed#{job["wikidata"]}', 'status': status, 'at': now_iso(),
+                                         'expiresAt': int(time.time() + MISS_DAYS[status] * DAY)})
+
+
+def missed_lately(c):
+    item = Aws.ready().table.get_item(Key={'pk': f'listed#{c["wikidata"]}'}).get('Item')
+    return bool(item) and int(item['expiresAt']) > time.time()
+
+
 def mark(cell, status, ttl, **extra):
     """What GET /hoods/at answers for this map cell from now on."""
     if cell:
@@ -166,13 +188,20 @@ def plan(job, city, limits, cities, coverage_of=coverage):
         ("greater-london-gb" vs "london-gb") is replaced by it.
       * On demand, a city that already has a map covering the point is done. A very big city
         whose map was cropped around another point gets another map for the rest
-        ("<id>-part2"); two cities with one name ("Springfield") get the region in the id.
+        ("<id>-part2").
+      * Two cities with one name ("Springfield") get the region in the second one's id, listed
+        or not, so neither replaces the other's map.
       * Either way, other maps' areas are left out, so maps never overlap."""
     here = Point(float(job['lon']), float(job['lat']))
     osm = city.get('osm')
     notes = {}
+    taken = {c['id'] for c in cities}
     if job.get('wikidata'):
-        city['id'] = next((c['id'] for c in cities if c.get('wikidata') == job['wikidata']), city['id'])
+        mine = next((c['id'] for c in cities if c.get('wikidata') == job['wikidata']), None)
+        if mine:
+            city['id'] = mine
+        elif any(c['id'] == city['id'] and osm and c.get('osm') and c['osm'] != osm for c in cities):
+            city['id'] = another_id(city, taken)   # Richmond, Virginia, after Richmond, California
         notes['replaces'] = [c['id'] for c in cities if c['id'] != city['id'] and osm and c.get('osm') == osm
                              and not PART.search(c['id'])]
         skip = {city['id'], *notes['replaces']}
@@ -182,17 +211,13 @@ def plan(job, city, limits, cities, coverage_of=coverage):
             if coverage_of(c).intersects(here):
                 notes['ready'] = c
                 return None, notes
-        taken = {c['id'] for c in cities}
         if same:
             n = 2
             while f'{city["id"]}-part{n}' in taken:
                 n += 1
             city['id'] = f'{city["id"]}-part{n}'
         elif city['id'] in taken:   # another city with the same name
-            region = fetch.slug(city.get('region') or '')
-            city['id'] = f'{fetch.slug(city["name"])}-{region}-{city.get("countryCode") or "x"}' if region else city['id']
-            if city['id'] in taken:
-                city['id'] = f'{city["id"]}-{(osm or {}).get("id", int(time.time()))}'
+            city['id'] = another_id(city, taken)
         skip = {city['id']}
     parts = [coverage_of(c) for c in fetch.overlapping(cities, limits, skip=skip)]
     if parts:
@@ -203,6 +228,15 @@ def plan(job, city, limits, cities, coverage_of=coverage):
     return limits, notes
 
 
+def another_id(city, taken):
+    """An id for a city whose name another map has: "springfield-missouri-us"."""
+    region = fetch.slug(city.get('region') or '')
+    out = f'{fetch.slug(city["name"])}-{region}-{city.get("countryCode") or "x"}' if region else city['id']
+    if out in taken:
+        out = f'{out}-{(city.get("osm") or {}).get("id", int(time.time()))}'
+    return out
+
+
 # ------------------------------------------------------------------ jobs
 
 def run(job):
@@ -210,6 +244,7 @@ def run(job):
     cell = job.get('cell')
     lat, lon = float(job['lat']), float(job['lon'])
     mark(cell, 'building', 2 * HOUR)
+    remember_miss(job, 'failed')   # until it's done
     shutil.rmtree(WORK, ignore_errors=True)
     build.T0 = time.time()
     cities = read_index()
@@ -227,11 +262,13 @@ def run(job):
         return notes['ready']
     if city is None:
         mark(cell, 'none', 30 * DAY)
+        remember_miss(job, 'none')
         return None
     out = WORK / f'{city["id"]}.json'
     entry = build.build(str(WORK / 'in'), str(out))
     if entry is None:
         mark(cell, 'none', 30 * DAY, name=city['name'])
+        remember_miss(job, 'none')
         return None
     put_json(PREFIX + entry['file'], out.read_bytes(), HOUR)
     gone = set(notes.get('replaces', ()))
@@ -244,24 +281,28 @@ def run(job):
     return entry
 
 
+LISTS = ('cities.json', 'cities-extra.json', 'cities-us.json')   # in the order they're built
+
+
 def listed_cities():
-    """The cities built ahead of time: cities.json (made by make-city-list.py) plus the ones picked
-    by hand in cities-extra.json (the Bay Area, Houston). For a city in both, the hand-picked
-    entry's settings win (Houston reaches 40 km)."""
+    """The cities built ahead of time: the world's big cities (cities.json, made by
+    make-city-list.py), the ones picked by hand (cities-extra.json: the Bay Area, Houston), then
+    every US town of 100,000 people (cities-us.json, made by make-us-list.py). For a city on
+    more than one list, the hand-picked entry's settings win (Houston reaches 40 km)."""
+    lists = {name: json.loads((HERE / name).read_text())['cities'] if (HERE / name).exists() else [] for name in LISTS}
     out = {}
-    for name in ('cities.json', 'cities-extra.json'):
-        path = HERE / name
-        if path.exists():
-            for c in json.loads(path.read_text())['cities']:
-                out[c['wikidata']] = {**out.get(c['wikidata'], {}), **c}
-    return list(out.values())
+    for name in ('cities-us.json', 'cities.json', 'cities-extra.json'):   # later ones win
+        for c in lists[name]:
+            out[c['wikidata']] = {**out.get(c['wikidata'], {}), **c}
+    return [out[q] for q in dict.fromkeys(c['wikidata'] for name in LISTS for c in lists[name])]
 
 
 def seed(today=None, batch=None):
-    """Queues a few cities from the big-city list that have no map, or one older than
-    REBUILD_DAYS: missing ones first, then the oldest. The schedule runs this daily, so the
-    queue only ever holds a few minutes of work and a visitor's new city never waits behind
-    a backlog. batch=500 (by hand: {"seed": true, "batch": 500}) queues everything that's due."""
+    """Queues a few cities from the lists that have no map, or one older than REBUILD_DAYS:
+    missing ones first, then the oldest, passing over the ones that came out with no map lately
+    (remember_miss). The schedule runs this daily, so the queue only ever holds a few minutes
+    of work and a visitor's new city never waits behind a backlog. batch=1000 (by hand:
+    {"seed": true, "batch": 1000}) queues everything that's due."""
     today = today or datetime.date.today()
     batch = int(batch or SEED_BATCH)
     have = {c['wikidata']: c for c in read_index() if c.get('wikidata')}
@@ -272,13 +313,19 @@ def seed(today=None, batch=None):
     due = [c for c in listed_cities()
            if not built(c) or (today - datetime.date.fromisoformat(built(c))).days >= REBUILD_DAYS]
     due.sort(key=lambda c: built(c) or '')   # no map yet ('') first, then the oldest
-    jobs = [{'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
-             'population': c.get('population'), **({'radius_km': c['radius_km']} if c.get('radius_km') else {})}
-            for c in due[:batch]]
+    jobs, passed = [], 0
+    for c in due:
+        if len(jobs) == batch:
+            break
+        if missed_lately(c):
+            passed += 1
+            continue
+        jobs.append({'lat': c['lat'], 'lon': c['lon'], 'name': c['name'], 'wikidata': c['wikidata'],
+                     'population': c.get('population'), **({'radius_km': c['radius_km']} if c.get('radius_km') else {})})
     for k in range(0, len(jobs), 10):
         Aws.ready().sqs.send_message_batch(QueueUrl=os.environ['QUEUE_URL'], Entries=[
             {'Id': str(i), 'MessageBody': json.dumps(j, ensure_ascii=False)} for i, j in enumerate(jobs[k:k + 10])])
-    print(json.dumps({'seed': len(jobs), 'due': len(due)}))
+    print(json.dumps({'seed': len(jobs), 'due': len(due), 'passed_over': passed}))
     return {'queued': len(jobs), 'due': len(due)}
 
 

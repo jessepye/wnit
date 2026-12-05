@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -205,6 +206,9 @@ class FakeTable:
     def delete_item(self, Key):
         self.items.pop(Key['pk'], None)
 
+    def get_item(self, Key):
+        return {'Item': self.items[Key['pk']]} if Key['pk'] in self.items else {}
+
 
 class FakeSQS:
     def __init__(self):
@@ -278,6 +282,36 @@ class Builder(unittest.TestCase):
                 'region': 'Missouri', 'countryCode': 'us'}
         self.plan({'lat': 37.2, 'lon': -93.3}, city, box(-93.4, 37.1, -93.2, 37.3), cities)
         self.assertEqual(city['id'], 'springfield-missouri-us')
+
+    def test_a_listed_city_whose_name_another_map_has(self):
+        # Richmond, California has "richmond-us"; Richmond, Virginia (from the US list) must not replace it
+        cities = self.publish((entry('richmond-us', [[-122.44, 37.88], [-122.24, 38.03]], osm={'type': 'relation', 'id': 1},
+                                     wikidata='Q495377'), box(-122.44, 37.88, -122.24, 38.03)))
+        city = {'id': 'richmond-us', 'name': 'Richmond', 'osm': {'type': 'relation', 'id': 2},
+                'region': 'Virginia', 'countryCode': 'us'}
+        limits, notes = self.plan({'lat': 37.54, 'lon': -77.43, 'name': 'Richmond', 'wikidata': 'Q43421'}, city,
+                                  box(-77.6, 37.45, -77.38, 37.61), cities)
+        self.assertEqual(city['id'], 'richmond-virginia-us')
+        self.assertEqual(notes['replaces'], [])
+        # rebuilt a year later, it keeps that id
+        cities = self.publish(*[(c, box(*c['bbox'][0], *c['bbox'][1])) for c in cities],
+                              (entry('richmond-virginia-us', [[-77.6, 37.45], [-77.38, 37.61]],
+                                     osm={'type': 'relation', 'id': 2}, wikidata='Q43421'), box(-77.6, 37.45, -77.38, 37.61)))
+        city = {'id': 'richmond-us', 'name': 'Richmond', 'osm': {'type': 'relation', 'id': 2},
+                'region': 'Virginia', 'countryCode': 'us'}
+        self.plan({'lat': 37.54, 'lon': -77.43, 'name': 'Richmond', 'wikidata': 'Q43421'}, city,
+                  box(-77.6, 37.45, -77.38, 37.61), cities)
+        self.assertEqual(city['id'], 'richmond-virginia-us')
+
+    def test_a_listed_city_takes_over_its_own_on_demand_map(self):
+        # a visitor's lookup built "plano-us" before the list got to Plano: same boundary, same id
+        plano = {'type': 'relation', 'id': 7}
+        cities = self.publish((entry('plano-us', [[-96.83, 32.99], [-96.61, 33.12]], osm=plano), box(-96.83, 32.99, -96.61, 33.12)))
+        city = {'id': 'plano-us', 'name': 'Plano', 'osm': plano, 'region': 'Texas', 'countryCode': 'us'}
+        limits, notes = self.plan({'lat': 33.05, 'lon': -96.75, 'name': 'Plano', 'wikidata': 'Q51689'}, city,
+                                  box(-96.83, 32.99, -96.61, 33.12), cities)
+        self.assertEqual((city['id'], notes['replaces']), ('plano-us', []))
+        self.assertAlmostEqual(limits.area, box(-96.83, 32.99, -96.61, 33.12).area)
 
     def test_nothing_left_to_map(self):
         cities = self.publish((entry('a-xx', [[0, 0], [1, 1]], osm={'type': 'relation', 'id': 1}), box(0, 0, 1, 1)))
@@ -380,6 +414,57 @@ class Builder(unittest.TestCase):
         aws_builder.Aws.sqs.sent.clear()
         self.assertEqual(aws_builder.seed(today=today, batch=500), {'queued': 3, 'due': 3})
 
+    def test_seed_passes_over_cities_that_came_out_with_no_map(self):
+        # Plano has too few neighborhood names on OpenStreetMap for a map: without a note of
+        # that, it would be first in line again every day, and a few such cities would block the list
+        listed = [{'name': n, 'lat': k, 'lon': k, 'wikidata': f'Q{k}'} for k, n in enumerate(['Plano', 'Irvine', 'Gilbert'], 1)]
+        real = aws_builder.listed_cities
+        aws_builder.listed_cities = lambda: listed
+        self.addCleanup(lambda: setattr(aws_builder, 'listed_cities', real))
+        real_fetch = fetch.fetch
+        fetch.fetch = lambda *a, **kw: None   # nothing to map
+        self.addCleanup(lambda: setattr(fetch, 'fetch', real_fetch))
+        aws_builder.handler({'Records': [{'body': json.dumps({'lat': 1, 'lon': 1, 'name': 'Plano', 'wikidata': 'Q1'})}]})
+        miss = aws_builder.Aws.table.items['listed#Q1']
+        self.assertEqual(miss['status'], 'none')
+        self.assertAlmostEqual(miss['expiresAt'] - time.time(), aws_builder.REBUILD_DAYS * aws_builder.DAY, delta=60)
+
+        self.assertEqual(aws_builder.seed(batch=1), {'queued': 1, 'due': 3})
+        self.assertEqual([j['name'] for j in aws_builder.Aws.sqs.sent], ['Irvine'])
+        # a year later, it gets another try (DynamoDB deletes expired items, but not right away)
+        aws_builder.Aws.sqs.sent.clear()
+        miss['expiresAt'] = int(time.time()) - 1
+        aws_builder.seed(batch=1)
+        self.assertEqual([j['name'] for j in aws_builder.Aws.sqs.sent], ['Plano'])
+
+    def test_a_listed_city_that_fails_waits_a_month(self):
+        def boom(*a, **kw):
+            raise RuntimeError('Nominatim is down')
+        real = fetch.fetch
+        fetch.fetch = boom
+        self.addCleanup(lambda: setattr(fetch, 'fetch', real))
+        with self.assertRaises(RuntimeError):
+            aws_builder.handler({'Records': [{'body': json.dumps({'lat': 1, 'lon': 1, 'name': 'Plano', 'wikidata': 'Q1'})}]})
+        miss = aws_builder.Aws.table.items['listed#Q1']
+        self.assertEqual(miss['status'], 'failed')
+        self.assertAlmostEqual(miss['expiresAt'] - time.time(), 30 * aws_builder.DAY, delta=60)
+        # a visitor's city isn't on a list: its cell says how it went, as before
+        with self.assertRaises(RuntimeError):
+            aws_builder.handler({'Records': [{'body': json.dumps({'lat': 1, 'lon': 1, 'cell': '10_10'})}]})
+        self.assertEqual(sorted(aws_builder.Aws.table.items), ['build#10_10', 'listed#Q1'])
+
+    def test_a_listed_build_that_lambda_stops_counts_as_failed(self):
+        # Lambda's time limit ends the process: no exception handler runs
+        def stopped(*a, **kw):
+            self.assertEqual(aws_builder.Aws.table.items['listed#Q1']['status'], 'failed')
+            raise SystemExit
+        real = fetch.fetch
+        fetch.fetch = stopped
+        self.addCleanup(lambda: setattr(fetch, 'fetch', real))
+        with self.assertRaises(SystemExit):
+            aws_builder.run({'lat': 1, 'lon': 1, 'name': 'Plano', 'wikidata': 'Q1'})
+        self.assertEqual(aws_builder.Aws.table.items['listed#Q1']['status'], 'failed')
+
     def test_a_scheduled_seed_is_a_trickle(self):
         listed = [{'name': f'City {k}', 'lat': k, 'lon': k, 'wikidata': f'Q{k}'} for k in range(1, 40)]
         real = aws_builder.listed_cities
@@ -401,6 +486,32 @@ class Builder(unittest.TestCase):
             self.assertIn(qid, qids)
         houston = next(c for c in cities if c['wikidata'] == 'Q16555')
         self.assertEqual(houston['radius_km'], 40)
+        # every US town of 100,000 (cities-us.json), after the other lists
+        us = json.loads((ROOT / 'scripts/hoodmap/cities-us.json').read_text())['cities']
+        self.assertGreater(len(us), 300)
+        for qid in ('Q51689', 'Q984542', 'Q187805'):   # Plano; Paradise, Nevada (unincorporated); Spokane
+            self.assertIn(qid, qids)
+        self.assertEqual(qids[-len(us):], [c['wikidata'] for c in us])
+        self.assertNotIn('Q18419', qids)   # Brooklyn: New York City's map has it
+
+    def test_listed_cities_merge_the_lists(self):
+        folder = Path(self.tmp.name)
+        lists = {'cities.json': [{'name': 'A', 'lat': 1, 'lon': 1, 'wikidata': 'Q1'},
+                                 {'name': 'B', 'lat': 2, 'lon': 2, 'wikidata': 'Q2'}],
+                 'cities-extra.json': [{'name': 'B (by hand)', 'lat': 2.5, 'lon': 2.5, 'wikidata': 'Q2', 'radius_km': 40}],
+                 'cities-us.json': [{'name': 'B (US list)', 'lat': 9, 'lon': 9, 'wikidata': 'Q2', 'population': 5},
+                                    {'name': 'C', 'lat': 3, 'lon': 3, 'wikidata': 'Q3'}]}
+        for name, cities in lists.items():
+            (folder / name).write_text(json.dumps({'cities': cities}))
+        real = aws_builder.HERE
+        aws_builder.HERE = folder
+        self.addCleanup(lambda: setattr(aws_builder, 'HERE', real))
+        self.assertEqual(aws_builder.listed_cities(), [
+            {'name': 'A', 'lat': 1, 'lon': 1, 'wikidata': 'Q1'},
+            {'name': 'B (by hand)', 'lat': 2.5, 'lon': 2.5, 'wikidata': 'Q2', 'radius_km': 40, 'population': 5},
+            {'name': 'C', 'lat': 3, 'lon': 3, 'wikidata': 'Q3'}])
+        (folder / 'cities-us.json').unlink()   # a list that isn't there is empty
+        self.assertEqual([c['wikidata'] for c in aws_builder.listed_cities()], ['Q1', 'Q2'])
 
     def test_seed_passes_a_hand_picked_radius(self):
         real = aws_builder.listed_cities
