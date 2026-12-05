@@ -12,6 +12,8 @@ WNIT is a web page. When you open it, your browser downloads a handful of files 
 
 ## 1. The big picture
 
+(Every box on one page, the AWS side included: [ARCHITECTURE.md](ARCHITECTURE.md).)
+
 ```mermaid
 flowchart LR
   you["Your browser<br/>(phone or laptop)"]
@@ -203,6 +205,8 @@ Two neat details:
 
 The site uses the cache only if you put its URL in `index.html` (`<meta name="wnit-api">`). Otherwise it talks to the free services directly.
 
+**A circuit breaker for the bill.** AWS charges for whatever gets used, and the cache's address is public, so someone could hammer it. Like the breaker in a fuse box, a small function (`server/src/breaker.mjs`) checks the usage meters every 5 minutes and cuts the power when they run too fast: past about $1 in an hour or $5 in a day, it switches the cache, the map builder and CloudFront off and sends an email. The site keeps working from its own files, just without new OpenStreetMap lookups or the colored maps. Flipping it back on is a button in GitHub (**Actions → AWS breaker**). How it works and what to do when it trips: [server/README.md](../server/README.md#the-cost-breaker).
+
 ### How fresh is it?
 
 WNIT leans on its own stored copies (the maps on S3, the answers in DynamoDB) and checks the sources now and then:
@@ -237,11 +241,11 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/worldmap.js` | The world map: a faint color for every country, state and county, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
-| `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`) and `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`) |
+| `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`), `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`), and the cost breaker (`src/breaker.mjs`) |
 | `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
 | `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 1.3 GB), `build.py` (colors, which state each county is in, sea names for answers, then tiles) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
-| `docs/` | This walkthrough, research, roadmap, hosting options |
+| `docs/` | This walkthrough, the architecture on one page (`ARCHITECTURE.md`), research, roadmap, hosting options |
 
 Most of `src/` is **pure functions**: give them data and they return data, without touching the screen or the network. That makes them easy to test and lets the same code run in the browser, in tests, and on the server.
 
@@ -251,7 +255,7 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 129 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **Unit tests** (`npm test`, 143 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
 - **End-to-end tests** (`npm run e2e`, 30 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.
@@ -264,6 +268,7 @@ There's also a "live" mode (`npm run e2e:live`) that uses the real services, use
 - A **branch** is a line of work. `main` is the official version. Claude works on `ccr-c978b714-fpli2j` and proposes changes through **pull requests** (PRs), which you review and merge into `main`.
 - **GitHub Pages** publishes `main` as a website. Every merge redeploys it within a minute or so, at `https://whatneighborhoodisthis.com/` (the `CNAME` file in the repo tells GitHub Pages which domain to answer for; the old `www.jessepye.com/wnit/` address redirects there). The short `wnit.app` is a separate tiny site that forwards to it (`scripts/redirect-site/`).
 - The AWS side (the cache, and the map builder with its S3 bucket and CloudFront) deploys separately: GitHub Actions runs `server/deploy.sh` after every merge to `main` that changes `server/` or `scripts/hoodmap/` (`.github/workflows/deploy-aws.yml`). No AWS keys are stored in GitHub; each run borrows an AWS role for an hour. It also runs by hand, from GitHub or from a computer signed in to AWS (see `server/README.md`).
+- The cost breaker's switch is a GitHub Action too: **Actions → AWS breaker → Run workflow** shows what the last hour and day cost, or switches the AWS side off or back on (`.github/workflows/aws-breaker.yml`).
 - The world map is built by another GitHub Action (`.github/workflows/world-map.yml`) after a merge that changes `scripts/worldmap/`, and uploaded next to the city maps. It takes about fifteen minutes. Until it's there, the site asks Nominatim as before.
 
 ---

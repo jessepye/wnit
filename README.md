@@ -22,7 +22,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🪧 One small banner below the map (never over it). **Hide ads** turns it off for free, no account needed; so does a link with `?ads=off`. See [Ads](#ads).
 - 🧩 **WNIT's own neighborhood map (Austin, Houston, Seattle, the Bay Area, Berlin and Paris here; any city once the AWS side is deployed):** nested shapes that follow the streets. You see areas when zoomed out, neighborhoods as you zoom in, then every label up close. A small switcher picks the level or turns it off. See **[docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)**.
 
-**New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+**New here? Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**, a plain-language walkthrough of the whole thing. Every piece and how they connect, on one page with a diagram: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Research behind it (similar sites, data sources, coverage tests, domains): **[docs/RESEARCH.md](docs/RESEARCH.md)**. What's next, including phone apps and Garmin / Galaxy Watch: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
 ## Neighborhood map
 
@@ -75,7 +75,7 @@ To check: search Google for `site:whatneighborhoodisthis.com`. To test a link pr
 
 ## Lookup cache (optional, AWS)
 
-`server/` is a small AWS app (deployed by GitHub Actions after every merge to `main` that changes it, or with `server/deploy.sh`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
+`server/` is a small AWS app (deployed by GitHub Actions after every merge to `main` that changes it, or with `server/deploy.sh`). Every visitor's OpenStreetMap lookups go through one shared cache and one polite 1-request-per-second limit, as Nominatim's policy asks, and repeat lookups come back in milliseconds (Lambda + DynamoDB). It also builds neighborhood maps for any city and serves them through CloudFront (SQS + a Python Lambda + S3), and has a cost breaker that switches it all off if it ever costs more than $1 an hour or $5 a day (**Actions → AWS breaker** switches it back on). To use it, deploy it ([server/README.md](server/README.md)) and paste its two URLs into `<meta name="wnit-api">` and `<meta name="wnit-hoods">` in `index.html`. Left empty, the site talks to the free services directly. To try it locally: `npm run api` and open `http://localhost:8000/?api=http://localhost:8787`.
 
 ## Ads
 
@@ -99,10 +99,10 @@ To try it locally without an account: `http://localhost:8000/?adClient=ca-pub-12
 ## Test it
 
 ```sh
-npm test           # 129 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch
+npm test           # 143 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch
 npm run e2e        # 30 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 46 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map
+npm run test:py    # 47 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`
