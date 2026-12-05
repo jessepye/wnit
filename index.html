@@ -3,8 +3,44 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>What Neighborhood Is This?</title>
-    <meta name="description" content="Open the map, see a pin where you are and the name of the neighborhood you're in. Works anywhere OpenStreetMap knows the neighborhood names." />
+    <title>What Neighborhood Is This? Find what neighborhood you're in</title>
+    <meta name="description" content="What neighborhood am I in? Open the map to see the name and outline of the neighborhood you're standing in, anywhere in the world. Free, no sign-up." />
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="What Neighborhood Is This?" />
+    <meta property="og:description" content="See the name and outline of the neighborhood you're standing in, anywhere in the world." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
     <meta name="theme-color" content="#e8590c" />
     <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
     <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
@@ -55,6 +91,7 @@
         </div>
       </div>
       <h1 id="hood">Finding you…</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
       <p id="broader" class="broader" hidden></p>
       <p id="where" class="where" hidden></p>
       <p id="note" class="note" hidden></p>

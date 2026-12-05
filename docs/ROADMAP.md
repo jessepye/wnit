@@ -41,6 +41,7 @@
   - Overpass `is_in`, which lists *every* OSM area containing the pin, not just the nearest point
   - the 2017 Zillow set, once its license is clear
 - **"Best guess" tuning:** use the "?" comparisons you collect to decide which source should win where. A small "this one's right" button could log your vote locally.
+- **City pages, for search:** one page per city with a WNIT map (`/austin/`), with its neighborhoods listed in plain text, the map, and links to the neighbors. People search for "Austin neighborhoods map" far more than for "what neighborhood is this", and one map page alone won't rank. Generated from `data/hoods/` and the AWS builds, listed in `sitemap.xml`. Written pages also help an ad network approve the site.
 
 ## Phase 3: a tiny API (when traffic or the apps need it)
 

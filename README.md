@@ -2,6 +2,8 @@
 
 Open the page and get a map with a pin where you are and the **name of the neighborhood you're standing in**. Out in the countryside it names the county instead, and at sea the ocean or sea. You can compare what five different data sources say about the same spot.
 
+**Try it: [whatneighborhoodisthis.com](https://whatneighborhoodisthis.com/)** (also [wnit.app](https://wnit.app/))
+
 <p>
   <img src="docs/screenshots/phone-seattle-why.jpg" width="250" alt="Seattle: the sources disagree. OpenStreetMap says Madison Valley, Zillow and the best guess say Capitol Hill">
   <img src="docs/screenshots/phone-panhandle.jpg" width="250" alt="Texas panhandle: You're in Oldham County, near Tascosa, with the county outlined">
@@ -52,6 +54,20 @@ npm start          # serves http://localhost:8000 (location works on localhost)
 Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs/HOSTING.md)**.
 
 **On a phone, with no developer tools:** add `?debug` to the address (e.g. `https://whatneighborhoodisthis.com/?debug`). A panel at the bottom shows which city lists and maps loaded, the downloads, and any errors; **Copy** puts it on the clipboard. Nothing is sent anywhere. When the map is slow to fill in, its `tiles` line tells the network from the phone: slow tiles (seconds each) mean the connection; quick tiles but a late "map filled in … s after the last move" mean the phone is slow to draw.
+
+## Getting found (search engines and link previews)
+
+`index.html` carries what search engines and chat apps read: the title and description, a canonical address (so `wnit.app` and `?source=` links count as the same page), link-preview tags with a picture (`icons/share-card.jpg`, remade by `node scripts/make-share-card.mjs`), and structured data naming the site. `robots.txt` lets everything be crawled and points to `sitemap.xml`. The first card says in a sentence what the site does, since search engines can't share a location and only ever see that card.
+
+A new site waits days to weeks for Google to find it on its own. To speed that up (once, from any browser):
+
+1. **Google Search Console** ([search.google.com/search-console](https://search.google.com/search-console)): **Add property → Domain**, `whatneighborhoodisthis.com`. Prove you own it with the TXT record it shows, added in the domain's DNS settings at the registrar (it can take an hour to be seen).
+2. **URL Inspection**: paste `https://whatneighborhoodisthis.com/`, then **Request indexing**.
+3. **Sitemaps**: submit `sitemap.xml`.
+4. **Bing Webmaster Tools** ([bing.com/webmasters](https://www.bing.com/webmasters)) can import the site from Search Console. Bing also answers for DuckDuckGo and others.
+5. Put the address in the GitHub repository's **About → Website**, and link to it wherever you talk about it: links are how search engines find and rank a site.
+
+To check: search Google for `site:whatneighborhoodisthis.com`. To test a link preview, paste the address into a chat. Some apps keep an old preview for a while.
 
 ## Lookup cache (optional, AWS)
 
