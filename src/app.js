@@ -754,6 +754,7 @@ function showAdsSetting(on) {
 
 ads.onChange((on) => {
   showAdsSetting(on);
+  document.body.toggleAttribute('data-ads-off', !on); // shows the "Show ads" links
   // An ad network's code is about to load: take the pin out of the address first. With ads
   // off (and none loaded), put it back.
   if (ads.privateUrl) history.replaceState(null, '', location.pathname + location.search);
@@ -761,7 +762,8 @@ ads.onChange((on) => {
   map.resize(); // the banner took (or gave back) the bottom strip
 });
 els.adsToggle.addEventListener('click', () => ads.set(ads.on ? 'off' : 'on'));
-els.adHide.addEventListener('click', () => toast('Ads are off on this device. The ? button turns them back on.'));
+for (const button of document.querySelectorAll('[data-show-ads]')) button.addEventListener('click', () => ads.set('on'));
+els.adHide.addEventListener('click', () => toast('Ads are off on this device. "Show ads" turns them back on.'));
 
 // ---------------------------------------------------------------- share
 

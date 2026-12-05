@@ -698,6 +698,52 @@ body[data-ad='leaderboard'] {
   font-size: 17px;
 }
 
+/* With ads off: "Show ads" in the card's credits on phones, and in the map's bottom-left
+   corner on wide screens (or on phones once the card is closed). <body data-ads-off> is set by src/app.js. */
+.ads-back {
+  display: none;
+}
+
+body[data-ads-off] .credits .ads-back {
+  display: inline;
+}
+
+.credits .link-btn {
+  color: inherit;
+}
+
+body[data-ads-off] .ads-corner {
+  display: block;
+}
+
+.ads-corner {
+  position: fixed;
+  z-index: 1;
+  left: calc(env(safe-area-inset-left) + var(--gap));
+  bottom: calc(env(safe-area-inset-bottom) + var(--gap));
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ads-corner:hover,
+.ads-corner:focus-visible {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+@media (max-width: 719px) {
+  /* the card's credits have it while the card is up */
+  body[data-ads-off] .card:not([hidden]) ~ .ads-corner {
+    display: none;
+  }
+}
+
 .ads-setting {
   margin-top: 10px;
 }

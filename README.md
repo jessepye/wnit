@@ -61,7 +61,7 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 A banner along the bottom of the screen helps pay for the servers. The map shrinks to make room, so the banner never covers the map or the card: 50 px tall on phones (a 320×50 ad from 390 px wide), a 728×90 leaderboard on big screens. Code: `src/ads.js`.
 
-- **The off switch is free and needs no account:** **Hide ads** next to the banner, the switch at the bottom of the "?" panel, or a link with `?ads=off` (`?ads=on` undoes it). It's remembered on the device (`localStorage`, `wnit.ads`). With ads off, no ad code loads at all.
+- **The off switch is free and needs no account:** **Hide ads** next to the banner, the switch at the bottom of the "?" panel, or a link with `?ads=off`. It's remembered on the device (`localStorage`, `wnit.ads`). With ads off, no ad code loads at all, and a small **Show ads** link (in the card's credits, or the map's bottom-left corner) turns them back on, as do the "?" panel and `?ads=on`.
 - **Until an ad network is set up,** the banner is WNIT's own ("Support OpenStreetMap") and loads nothing from anyone else.
 - **Privacy:** ad networks send the page's address along when they ask for an ad, and WNIT normally keeps the pin there (`#30.30600,-97.72900`). So while an ad network's code is on the page, the pin stays out of the address, and **Share** builds its link from the spot itself. [privacy.html](privacy.html) explains what goes where in plain language (AdSense requires a privacy page).
 

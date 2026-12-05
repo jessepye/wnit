@@ -490,7 +490,7 @@ if (!LIVE) {
   const box = (page, sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().toJSON(), sel);
   const AD_CLIENT = 'ca-pub-1234567890123456/1234567890';
 
-  await scenario('ads: a banner below the map on a phone; "Hide ads" is remembered, and "?" turns them back on', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+  await scenario('ads: a banner below the map on a phone; "Hide ads" is remembered; "Show ads" and "?" turn them back on', { ...devices['Pixel 7'], ...GPS }, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
     await page.locator('#ad .house-ad').waitFor();
@@ -502,6 +502,7 @@ if (!LIVE) {
     assert.ok((await box(page, '#card')).bottom <= ad.top, 'the card sits above the banner');
     assert.equal(await page.evaluate(() => location.hash), '#30.30600,-97.72900', 'no ad network: the pin stays in the address');
 
+    assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'no "Show ads" while they show');
     await page.click('#ad-hide');
     await page.locator('#toast', { hasText: 'Ads are off on this device' }).waitFor();
     assert.equal(await page.isHidden('#ad'), true);
@@ -512,12 +513,31 @@ if (!LIVE) {
     await page.reload();
     await hood(page, /^Hyde Park$/);
     assert.equal(await page.isHidden('#ad'), true, 'still off after a reload');
+    // the way back: "Show ads" in the card's credits...
+    assert.equal(await page.isVisible('.credits [data-show-ads]'), true);
+    assert.equal(await page.isVisible('.ads-corner'), false, 'the card has it');
+    await page.click('.credits [data-show-ads]');
+    assert.equal(await page.isVisible('#ad'), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null);
+    assert.equal(await page.isVisible('.credits [data-show-ads]'), false);
+    // ...the switch in "?"...
     await page.click('#why');
+    assert.equal(await text(page, '#ads-state'), 'Ads are on.');
+    await page.click('#ads-toggle');
     assert.equal(await text(page, '#ads-state'), 'Ads are off on this device.');
+    assert.equal(await text(page, '#ads-toggle'), 'Show ads');
+    assert.equal(await page.isHidden('#ad'), true);
     await page.click('#ads-toggle');
     assert.equal(await text(page, '#ads-toggle'), 'Hide ads');
     assert.equal(await page.isVisible('#ad'), true);
-    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null);
+    await page.keyboard.press('Escape');
+    // ...and in the map's corner once the card is closed
+    await page.click('#ad-hide');
+    await page.click('#close');
+    assert.equal(await page.isHidden('#card'), true);
+    await page.click('.ads-corner');
+    assert.equal(await page.isVisible('#ad'), true);
+    assert.equal(await page.isVisible('.ads-corner'), false);
   });
 
   await scenario('ads: a link with ?ads=off loads no ad network and drops the switch from the address', {}, async (page) => {
@@ -529,6 +549,7 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), 'off');
     assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('ads')), false);
     assert.equal(await page.evaluate(() => location.hash), '#30.30600,-97.72900', 'nothing to hide it from');
+    assert.equal(await page.isVisible('.ads-corner'), true, 'wide screen: "Show ads" in the corner');
     await page.waitForTimeout(500);
     assert.deepEqual(adRequests, []);
   });
