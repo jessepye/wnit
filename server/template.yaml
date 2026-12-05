@@ -97,7 +97,7 @@ Resources:
       Description: WNIT lookup cache (Nominatim + Photon)
       CodeUri: src/
       Handler: handler.handler
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x   # Node 22 leaves Lambda support on 2027-05-30; 24 is supported to 2028-04-30
       Architectures: [arm64]
       MemorySize: 256
       Timeout: 25
