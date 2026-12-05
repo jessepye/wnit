@@ -152,9 +152,39 @@ function paintFor(layer, P, known) {
   }
 }
 
+/**
+ * State and province lines at every zoom, like Google Maps. Positron draws admin
+ * levels 3-6 only from zoom 8 (dashed), but the tiles carry level 4 (US states,
+ * Canadian provinces, Mexican states…) from zoom 3. States get a thin solid line
+ * of their own; counties and the like keep Positron's dashed one from zoom 8.
+ * Returns a new style (the input is not modified); unchanged if Positron changes.
+ */
+export function withStateLines(style) {
+  const at = style.layers.findIndex((l) => l.id === 'boundary_3');
+  if (at < 0) return style;
+  const lower = style.layers[at];
+  const level4 = ['==', ['get', 'admin_level'], 4];
+  const states = {
+    id: 'boundary_state',
+    type: 'line',
+    source: lower.source,
+    'source-layer': 'boundary',
+    minzoom: 3,
+    filter: ['all', level4, ['!=', ['get', 'maritime'], 1], ['!=', ['get', 'disputed'], 1], ['!', ['has', 'claimed_by']]],
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: {
+      'line-color': lower.paint?.['line-color'] ?? '#b3b3b3',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 6, 1, 10, 1.5, 14, 2.2],
+      'line-opacity': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 6, 1],
+    },
+  };
+  const rest = { ...lower, filter: ['all', lower.filter, ['!', level4]] };
+  return { ...style, layers: [...style.layers.slice(0, at), states, rest, ...style.layers.slice(at + 1)] };
+}
+
 /** A copy of a Positron-like style, recolored with a palette (the input is not modified). */
 export function recolor(style, palette) {
-  const next = structuredClone(style);
+  const next = structuredClone(withStateLines(style));
   const known = byId(palette);
   for (const layer of next.layers) {
     const change = paintFor(layer, palette, known);

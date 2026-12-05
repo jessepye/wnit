@@ -162,13 +162,20 @@ The settings it deploys with are in `server/deploy.sh`. `ContactEmail`, `BudgetE
 
 One-time setup, about 5 minutes. All of it works from a phone:
 
-1. **Create the role.** In the AWS console or the AWS Console app, switch to **us-east-1** and open **CloudShell** (the `>_` icon; in the app it's in the bottom bar). Paste:
+1. **Create the role.** Sign in to the AWS console or the AWS Console app with an **administrator** role. PowerUserAccess can't create IAM roles, and the stack fails. With IAM Identity Center, pick `AdministratorAccess` on your access portal. Switch to **us-east-1** and open **CloudShell** (the `>_` icon; in the app it's in the bottom bar). Paste:
    ```sh
    curl -sO https://raw.githubusercontent.com/jessepye/wnit/main/server/github-deploy-role.yaml && aws cloudformation deploy --template-file github-deploy-role.yaml --stack-name wnit-github-deploy --capabilities CAPABILITY_NAMED_IAM && aws cloudformation describe-stacks --stack-name wnit-github-deploy --query 'Stacks[0].Outputs[0].OutputValue' --output text
    ```
    - The last line it prints is the role's ARN: `arn:aws:iam::<account>:role/wnit-github-deploy`.
-   - If it fails because the GitHub identity provider already exists, run the same `aws cloudformation deploy` command again with `--parameter-overrides CreateGitHubProvider=false`.
-2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. It isn't a secret, so a plain variable is fine.
+   - If it fails ("Failed to create/update the stack"), see why:
+     ```sh
+     aws cloudformation describe-stack-events --stack-name wnit-github-deploy --query "StackEvents[?contains(ResourceStatus,'FAILED')].[LogicalResourceId,ResourceStatusReason]" --output text
+     ```
+     If `GitHubProvider` already exists (the account already trusts GitHub, from another project), delete the failed stack (a stack whose creation failed can't be updated), then create it again without the provider:
+     ```sh
+     aws cloudformation delete-stack --stack-name wnit-github-deploy && aws cloudformation wait stack-delete-complete --stack-name wnit-github-deploy && aws cloudformation deploy --template-file github-deploy-role.yaml --stack-name wnit-github-deploy --capabilities CAPABILITY_NAMED_IAM --parameter-overrides CreateGitHubProvider=false && aws cloudformation describe-stacks --stack-name wnit-github-deploy --query 'Stacks[0].Outputs[0].OutputValue' --output text
+     ```
+2. **Tell GitHub the role.** Go to the repository's **Settings → Secrets and variables → Actions → Secrets → New repository secret** (straight there: `https://github.com/<you>/wnit/settings/secrets/actions/new`). Name: `AWS_DEPLOY_ROLE_ARN`. Value: the ARN. Make it a secret, not a variable: the repository is public, and so are its Actions logs, which would show a variable's value and with it your AWS account ID.
 3. **Deploy once by hand** to check: **Actions → Deploy AWS → Run workflow**. It takes about 5 minutes, and the run's summary lists the stack's outputs.
 
 **Who can deploy:** anyone who can push or merge to `main`. The stack creates its own IAM roles, so in practice that means they can change anything in the AWS account. Keep write access to the repository to yourself.

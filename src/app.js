@@ -142,6 +142,32 @@ map.addControl(
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 map.on('error', (e) => console.warn('[map]', e?.error?.message || e));
 
+// A compass, like Google Maps': it shows up only once the map is turned or tilted
+// (two-finger twist or drag, right-drag with a mouse), points north, and a tap
+// turns the map back to north-up and flat. It sits at the right, below the top bar
+// and the neighborhood switcher, so phones show it too (their zoom buttons are hidden).
+map.addControl(new maplibregl.NavigationControl({ showZoom: false, visualizePitch: true }), 'top-right');
+const compassCorner = map.getContainer().querySelector('.maplibregl-ctrl-top-right');
+const compass = compassCorner?.querySelector('.maplibregl-ctrl-compass')?.parentElement;
+compass?.classList.add('compass');
+function syncCompass() {
+  if (compass) compass.hidden = Math.abs(map.getBearing()) < 0.5 && map.getPitch() < 0.5;
+}
+function placeCompass() {
+  if (!compassCorner) return;
+  // the lowest bottom edge among the top-of-screen panels that reach the right side
+  const right = innerWidth - 80;
+  let top = 0;
+  for (const el of document.querySelectorAll('.topbar, .hoodbar')) {
+    const box = el.getBoundingClientRect();
+    if (box.height && box.right > right) top = Math.max(top, box.bottom);
+  }
+  compassCorner.style.top = `${Math.round(top + 8 - map.getContainer().getBoundingClientRect().top)}px`;
+}
+map.on('rotate', syncCompass);
+map.on('pitch', syncCompass);
+syncCompass();
+
 let boundaryData = EMPTY;
 
 // (Re)add our boundary layers whenever a style loads, e.g. on dark-mode switch.
@@ -174,6 +200,13 @@ switcher = mountSwitcher(hoodLayers, {
   storage,
 });
 map.on('moveend', switcher.sync);
+// The compass follows the switcher as it shows, hides, folds and unfolds.
+if (globalThis.ResizeObserver) {
+  const watch = new ResizeObserver(placeCompass);
+  for (const el of document.querySelectorAll('.topbar, .hoodbar')) watch.observe(el);
+}
+addEventListener('resize', placeCompass);
+placeCompass();
 map.on('zoomend', () => relevel());
 hoodLayers
   .setMode(initialMode(storage))
@@ -204,9 +237,46 @@ function placeMarker(lon, lat) {
   el.addEventListener('click', (e) => e.stopPropagation());
 }
 
+// A tap moves the pin, but only once it's clear the tap isn't the first half of a
+// double tap: double-tap zooms in, and double-tap-hold-and-drag zooms with one
+// finger, and the browser reports the first tap of both as a click. So wait a
+// moment (Android's double-tap window) and drop the tap if a second one lands next to
+// it. Same for a double-click with a mouse. 30 px is MapLibre's own double-tap reach.
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
+let pendingTap = null; // { x, y, timer }: a tap waiting out the double-tap window
+let secondTap = null; // { x, y, until }: the second tap of a double, whose own click to ignore
+const near = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) <= DOUBLE_TAP_PX;
+function pressed(x, y) {
+  if (!near(pendingTap, x, y)) return;
+  clearTimeout(pendingTap.timer);
+  pendingTap = null;
+  secondTap = { x, y, until: performance.now() + 1000 };
+}
+const canvasBox = map.getCanvasContainer();
+canvasBox.addEventListener('touchstart', (e) => e.touches.length === 1 && pressed(e.touches[0].clientX, e.touches[0].clientY), {
+  capture: true,
+  passive: true,
+});
+canvasBox.addEventListener('mousedown', (e) => pressed(e.clientX, e.clientY), { capture: true });
+
 map.on('click', (e) => {
-  hideResults();
-  go({ lat: e.lngLat.lat, lon: e.lngLat.lng }, { move: false });
+  const { clientX: x, clientY: y } = e.originalEvent;
+  if (near(secondTap, x, y) && performance.now() < secondTap.until) {
+    secondTap = null;
+    return;
+  }
+  clearTimeout(pendingTap?.timer);
+  const { lat, lng } = e.lngLat;
+  pendingTap = {
+    x,
+    y,
+    timer: setTimeout(() => {
+      pendingTap = null;
+      hideResults();
+      go({ lat, lon: lng }, { move: false });
+    }, DOUBLE_TAP_MS),
+  };
 });
 
 // Zoom to an outline when it arrives, unless the user has started

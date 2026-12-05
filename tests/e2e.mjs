@@ -172,6 +172,71 @@ if (!LIVE) {
     assert.equal(new URL(page.url()).hash, before);
   });
 
+  // These two use reduced motion: offline the map has no style, and MapLibre then never
+  // finishes an animated zoom or turn (it does with the real basemap).
+  const STILL = { reducedMotion: 'reduce' };
+
+  await scenario('a click moves the pin; a double-click zooms and leaves it', { ...GPS, ...STILL }, async (page) => {
+    await page.goto(BASE);
+    await hood(page, 'Hyde Park');
+    await page.waitForTimeout(2600); // let the map settle
+    const pin = await page.evaluate(() => window.wnit.pin());
+    const zoom = await page.evaluate(() => window.wnit.map.getZoom());
+    await page.mouse.dblclick(900, 400); // right of the card, away from the pin
+    await page.waitForFunction((z) => window.wnit.map.getZoom() > z + 0.5, zoom, { timeout: 8000 });
+    await page.waitForTimeout(600);
+    assert.deepEqual(await page.evaluate(() => window.wnit.pin()), pin, 'the pin is where it was');
+    await page.mouse.click(900, 550);
+    await page.waitForFunction((p) => JSON.stringify(window.wnit.pin()) !== JSON.stringify(p), pin, { timeout: 3000 });
+  });
+
+  await scenario('phone: double-tap-and-drag zooms with one finger and leaves the pin', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.goto(BASE);
+    await hood(page, 'Hyde Park');
+    await page.waitForTimeout(2600);
+    const pin = await page.evaluate(() => window.wnit.pin());
+    const zoom = await page.evaluate(() => window.wnit.map.getZoom());
+    // Real touch events, as a finger makes them: tap, then tap again, hold and drag down.
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, x, y) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const [x, y] = [320, 220];
+    await touch('touchStart', x, y);
+    await touch('touchEnd');
+    await page.waitForTimeout(100);
+    await touch('touchStart', x, y);
+    for (let dy = 10; dy <= 150; dy += 10) {
+      await touch('touchMove', x, y + dy);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(900);
+    assert.deepEqual(await page.evaluate(() => window.wnit.pin()), pin, 'the pin is where it was');
+    const zoomed = await page.evaluate(() => window.wnit.map.getZoom());
+    assert.ok(Math.abs(zoomed - zoom) > 0.3, `the map zoomed (${zoom.toFixed(2)} -> ${zoomed.toFixed(2)})`);
+    // ...and a plain tap still moves it
+    await page.touchscreen.tap(x, y + 40);
+    await page.waitForFunction((p) => JSON.stringify(window.wnit.pin()) !== JSON.stringify(p), pin, { timeout: 3000 });
+  });
+
+  await scenario('compass: appears once the map is turned, and a tap turns it back north', { ...devices['Pixel 7'], ...STILL }, async (page) => {
+    await page.goto(BASE);
+    await page.waitForFunction(() => window.wnit?.map);
+    const compass = page.locator('.compass');
+    assert.equal(await compass.isVisible(), false, 'hidden while the map faces north');
+    await page.evaluate(() => window.wnit.map.jumpTo({ bearing: 40, pitch: 30 }));
+    await compass.waitFor();
+    const box = await compass.boundingBox();
+    const bar = await page.locator('.topbar').boundingBox();
+    assert.ok(box.y >= bar.y + bar.height, `below the top bar (${box.y} vs ${bar.y + bar.height})`);
+    assert.ok(box.x + box.width > page.viewportSize().width - 30, 'at the right edge');
+    await compass.locator('button').click();
+    await page.waitForFunction(() => Math.abs(window.wnit.map.getBearing()) < 0.01 && window.wnit.map.getPitch() < 0.01, null, {
+      timeout: 8000,
+    });
+    await compass.waitFor({ state: 'hidden' });
+  });
+
   await scenario('a city with no map gets one the first time someone looks at it', {}, async (page) => {
     // (the AWS side, faked: GET /hoods/at on the local API, maps "published" in tests/fixtures/hoods-remote/)
     await page.addInitScript(() => {
