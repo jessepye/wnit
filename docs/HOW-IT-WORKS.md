@@ -63,7 +63,7 @@ These are **vector tiles**: instead of a picture, each tile holds *data* (shapes
 
 How the data looks (colors, line widths, fonts) comes from a separate **style** file. We use OpenFreeMap's "Positron" style, and `src/mapstyle.js` recolors it as it loads with a day or a night palette modeled on Google Maps. In both, streets are *lighter* than the land, highways are warm, water is blue and parks are green, because those are the cues people find their way by. The tests check that every label passes the standard readability bar (WCAG contrast 4.5:1).
 
-On top of the basemap, WNIT draws faint colors of its own, under the streets: each city's neighborhood map ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) and, everywhere else, the **world map**, a color for every country, state or province, and sea. The world map is a single **PMTiles** file: all its tiles packed into one 35 MB file on CloudFront. The browser never downloads the whole file; it asks for just the bytes of the tiles on screen ("bytes 1,204,000 to 1,260,000, please"), a standard web feature called a *range request*.
+On top of the basemap, WNIT draws faint colors of its own, under the streets: each city's neighborhood map ([NEIGHBORHOOD-MAP.md](NEIGHBORHOOD-MAP.md)) and, everywhere else, the **world map**, a color for every country and every state or province (water stays plain). The world map is a single **PMTiles** file: all its tiles packed into one 35 MB file on CloudFront. The browser never downloads the whole file; it asks for just the bytes of the tiles on screen ("bytes 1,204,000 to 1,260,000, please"), a standard web feature called a *range request*.
 
 ### Step 4: what is this place called?
 
@@ -214,12 +214,12 @@ The site uses the cache only if you put its URL in `index.html` (`<meta name="wn
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
-| `src/worldmap.js` | The world map: a faint color for every country, state and sea, from one PMTiles file on CloudFront |
+| `src/worldmap.js` | The world map: a faint color for every country and state, from one PMTiles file on CloudFront |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
 | `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`) and `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`) |
 | `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
-| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 800 MB), `build.py` (colors, seas trimmed to the coast, then tiles) |
+| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 800 MB), `build.py` (colors, sea names for answers, then tiles) |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
 | `docs/` | This walkthrough, research, roadmap, hosting options |
 

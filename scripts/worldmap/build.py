@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Builds the world map: one PMTiles file with the whole earth's countries, states and
-provinces, and named seas, for the site to tint faintly wherever WNIT has no
-neighborhood map (src/worldmap.js).
+provinces, for the site to tint faintly wherever WNIT has no neighborhood map
+(src/worldmap.js), and the named seas, to name the water a pin lands in (not drawn).
 
   scripts/worldmap/fetch.sh                      # the inputs, once (about 800 MB)
   python3 scripts/worldmap/build.py              # -> scripts/worldmap/out/world.pmtiles
   python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
 
 Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps,
-and a state knows its country. Seas are trimmed to the coast, so their tint stays on the
-water. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
+and a state knows its country. Seas are trimmed to the coast, so a pin on land is never
+"in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
 data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
@@ -145,7 +145,7 @@ def write_land(src, layers, work, bbox=None):
 
 
 def sea_features(seas_path, ocean_path, bbox=None):
-    """The named seas, trimmed to the ocean (no tint on land), colored."""
+    """The named seas, trimmed to the ocean (so they never cover land)."""
     ocean = shapely.union_all([shape(f['geometry']) for f in read_features(ocean_path)])
     shapely.prepare(ocean)
     names, geoms = [], []

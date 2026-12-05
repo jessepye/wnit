@@ -1,14 +1,15 @@
-// The world map: faint tints for every country, state or province, and named sea,
-// so the map is colored everywhere, not only in cities with a neighborhood map.
+// The world map: faint tints for every country and state or province, so the land
+// is colored everywhere, not only in cities with a neighborhood map. Water stays
+// the basemap's plain blue.
 //
-// It's one file of map tiles (PMTiles, about 20 MB, of which the map reads only
+// It's one file of map tiles (PMTiles, about 35 MB, of which the map reads only
 // the few tiles on screen) built from geoBoundaries and the IHO sea areas by
 // scripts/worldmap/ and served next to the city maps on CloudFront:
 //
 //   countries   zoomed far out (below zoom 4)
 //   regions     states, provinces, oblasts… closer in, until a city's own
 //               neighborhood map takes over (from zoom 8 to 9)
-//   seas        the named seas, bays and gulfs, trimmed to the coast
+//   seas        not drawn: the named seas, to name the water a pin lands in
 //
 // Same palette as the city maps (src/hoodmap.js), a little fainter. Each shape
 // has a color slot no neighbor shares. The basemap's water is drawn again on
@@ -21,10 +22,10 @@ import { THEME } from './hoodmap.js';
 
 const PMTILES_SCRIPT = new URL('../vendor/pmtiles-4.5.0/pmtiles.js', import.meta.url).href;
 const SOURCE = 'world';
-export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-water', 'world-seas'];
-const TINTS = ['world-countries', 'world-regions', 'world-seas'];
-/** How strong the tints are: land a little fainter than the city maps, the sea fainter still. */
-export const WORLD_FILL = { light: { land: 0.14, sea: 0.1 }, dark: { land: 0.1, sea: 0.08 } };
+export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-water'];
+const TINTS = ['world-countries', 'world-regions'];
+/** How strong the tints are: a little fainter than the city maps. */
+export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
 /** Countries until zoom 3, states and provinces from 4 (fading over the zoom between). */
 const SWAP = [3, 4];
 /** Where a city's neighborhood map is in view, the state tint fades out over these zooms. */
@@ -55,15 +56,13 @@ export function opacities(t, { dimmed = false } = {}) {
     'world-regions': dimmed
       ? [...zoom, SWAP[0], 0, SWAP[1], t.land, HAND_OVER[0], t.land, HAND_OVER[1], 0]
       : [...zoom, SWAP[0], 0, SWAP[1], t.land],
-    'world-seas': t.sea,
   };
 }
 
-/** The name the tint under a point stands for at a zoom: a country far out, a state closer in, else a sea. */
+/** The name the tint under a point stands for at a zoom: a country far out, a state closer in. */
 export function pickName(features, zoom) {
   const of = (layer) => features.find((f) => f.layer?.id === layer)?.properties;
-  const land = zoom < (SWAP[0] + SWAP[1]) / 2 ? of('world-countries') || of('world-regions') : of('world-regions') || of('world-countries');
-  const p = land || of('world-seas');
+  const p = zoom < (SWAP[0] + SWAP[1]) / 2 ? of('world-countries') || of('world-regions') : of('world-regions') || of('world-countries');
   return p?.name ? { name: p.name, country: p.country || null } : null;
 }
 
@@ -142,7 +141,6 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       const { id: _id, ...copy } = water;
       map.addLayer({ ...structuredClone(copy), id: 'world-water' }, before);
     }
-    map.addLayer(fill('world-seas', 'seas'), before);
     apply();
   }
 
@@ -185,7 +183,7 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       dimmed = Boolean(on);
       apply();
     },
-    /** The country, state or sea in the middle of the map, as tinted at this zoom: {name, country}, or null. */
+    /** The country or state in the middle of the map, as tinted at this zoom: {name, country}, or null. */
     nameInView() {
       if (!ready || !visible || !map.getLayer('world-regions')) return null;
       const layers = TINTS.filter((id) => map.getLayer(id));

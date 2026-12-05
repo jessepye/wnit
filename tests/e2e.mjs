@@ -426,9 +426,10 @@ if (!LIVE) {
     await page.locator('.hoodbar [data-mode="auto"]').click();
     await page.waitForFunction(() => window.wnit.hoods.mode === 'auto' && window.wnit.world.visible);
 
-    // the Gulf: its sea
+    // the Gulf: water stays plain, so no color and no name
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-94, 26], zoom: 6 }));
-    await page.locator('.hoodbar-title', { hasText: 'Map colors · Gulf of Mexico' }).waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('.hoodbar-title').textContent.trim() === 'Map colors', null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.wnit.map.getLayer('world-seas')), undefined);
 
     // Austin up close: the city's own map and all its levels; the state's tint fades out
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-97.74, 30.3], zoom: 11 }));

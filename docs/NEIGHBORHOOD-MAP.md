@@ -202,7 +202,7 @@ Things that still matter at world scale:
 
 ## The rest of the world
 
-Outside the cities with a neighborhood map, the map still gets color: every country, state or province, and named sea has a faint tint of its own. It's the same idea one level up: nested shapes, each with a color none of its neighbors has, drawn under the streets, with the city maps on top.
+Outside the cities with a neighborhood map, the map still gets color: every country and every state or province has a faint tint of its own. Water stays the basemap's plain blue. It's the same idea one level up: nested shapes, each with a color none of its neighbors has, drawn under the streets, with the city maps on top.
 
 | Zoom | Shows |
 |---|---|
@@ -210,14 +210,13 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 | 3 to 4 | countries fading into states and provinces |
 | 4 and closer | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) |
 | 8 to 9, near a city with a map | the state's tint fades out and the city's neighborhoods take over |
-| any | the named seas, a little fainter (the Gulf of Mexico, the Ceram Sea…) |
 
 The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
 
 **Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 35 MB) with three layers:
 
 - `countries` and `regions` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country with no gaps or overlaps along shared borders. 218 countries and 3,223 states and provinces.
-- `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean so the tint stays off the land. 101 seas.
+- `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in without a lookup (next step, below). 101 seas.
 
 Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. A state's properties carry its country's name, for answers (next step, below).
 

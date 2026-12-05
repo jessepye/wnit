@@ -1,7 +1,7 @@
-# Builds the world map (scripts/worldmap/: every country, state or province, and named sea,
-# as one PMTiles file of about 35 MB) and puts it next to the city maps on CloudFront, at
-# world/world.pmtiles, where the site looks for it (src/worldmap.js). Until it's there the
-# site simply shows no world map.
+# Builds the world map (scripts/worldmap/: every country and state or province, plus the
+# named seas for naming water, as one PMTiles file of about 35 MB) and puts it next to the
+# city maps on CloudFront, at world/world.pmtiles, where the site looks for it
+# (src/worldmap.js). Until it's there the site simply shows no world map.
 #
 # Runs after a merge to main that changes the build, and by hand: Actions -> World map ->
 # Run workflow. About 10 minutes.

@@ -32,19 +32,18 @@ test('opacities: countries far out, states closer in, handed over to a city map 
   const stops = (expr) => expr.slice(3); // ['interpolate', ['linear'], ['zoom'], z, v, z, v...]
   assert.deepEqual(stops(o['world-countries']), [3, t.land, 4, 0]);
   assert.deepEqual(stops(o['world-regions']), [3, 0, 4, t.land], 'states stay at every zoom');
-  assert.equal(o['world-seas'], t.sea);
+  assert.equal(o['world-seas'], undefined, 'water stays plain');
   const dimmed = opacities(t, { dimmed: true });
   assert.deepEqual(stops(dimmed['world-regions']), [3, 0, 4, t.land, 8, t.land, 9, 0]);
   // a city map takes over only from zoom 8 (when its data loads), so nothing jumps at 8
   assert.ok(WORLD_FILL.dark.land < THEME.dark.fill && WORLD_FILL.light.land < THEME.light.fill, 'fainter than the city maps');
 });
 
-test('pickName: the level tinted at this zoom, else the sea', () => {
+test('pickName: the level tinted at this zoom', () => {
   const f = (layer, properties) => ({ layer: { id: layer }, properties });
   const here = [f('world-regions', { name: 'Texas', country: 'United States' }), f('world-countries', { name: 'United States', iso: 'USA' })];
   assert.deepEqual(pickName(here, 2), { name: 'United States', country: null });
   assert.deepEqual(pickName(here, 6), { name: 'Texas', country: 'United States' });
-  assert.deepEqual(pickName([f('world-seas', { name: 'Gulf of Mexico' })], 6), { name: 'Gulf of Mexico', country: null });
   assert.equal(pickName([], 6), null);
 });
 
@@ -130,14 +129,14 @@ test('createWorldLayers: under the city maps, water drawn again over the land ti
   assert.deepEqual(map.getSource('world'), { type: 'vector', url: 'pmtiles://https://cdn.test/world/world.pmtiles' });
   assert.deepEqual(map.ids(), [
     'background', 'park', 'water', 'landuse_residential', 'waterway',
-    'world-countries', 'world-regions', 'world-water', 'world-seas', 'hoods-fill-1', 'building',
+    'world-countries', 'world-regions', 'world-water', 'hoods-fill-1', 'building',
   ]);
   assert.equal(map.getLayer('world-water')['source-layer'], 'water');
   assert.deepEqual(map.getLayer('world-water').paint, { 'fill-color': '#9ecdf3' });
   assert.equal(map.layout['world-regions'].visibility, 'visible');
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-water', 'world-seas']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of ['world-countries', 'world-regions', 'world-water']) assert.equal(map.layout[id].visibility, 'none');
   world.setVisible(true);
   world.setDimmed(true);
   assert.equal(map.paint['world-regions']['fill-opacity'].at(-1), 0, 'faded out up close');
@@ -145,7 +144,7 @@ test('createWorldLayers: under the city maps, water drawn again over the land ti
   // a new style (light/dark switch): drawn again, as it was (dimmed, here)
   map.paint = {};
   map.newStyle(['background', 'water', 'waterway', 'building']);
-  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-water', 'world-seas', 'waterway', 'building']);
+  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-water', 'waterway', 'building']);
   assert.equal(map.paint['world-regions']['fill-opacity'].at(-1), 0);
 });
 
