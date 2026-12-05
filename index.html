@@ -9,6 +9,8 @@
     <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
     <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
     <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -67,9 +69,13 @@
         <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
         <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
         Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
-        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a><span class="ads-back"> ·
+        <button type="button" class="link-btn" data-show-ads>Show ads</button></span>
       </p>
     </section>
+
+    <!-- With ads off: a way back that's always there (style.css, "ad banner") -->
+    <button type="button" class="ads-back ads-corner" data-show-ads>Show ads</button>
 
     <dialog id="about" class="about" aria-labelledby="about-title">
       <form method="dialog" class="about-close">
@@ -97,9 +103,20 @@
       </p>
       <p class="small links">
         <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
-        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a>
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+      <p class="small ads-setting">
+        <span id="ads-state">Ads are on.</span>
+        <button id="ads-toggle" type="button" class="link-btn">Hide ads</button>
+        <span class="hint">Free, no account needed. The choice stays on this device.</span>
       </p>
     </dialog>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+      <button id="ad-hide" type="button" class="ad-hide" title="Turn ads off on this device. Free, no account needed.">Hide ads</button>
+    </aside>
 
     <div id="toast" class="toast" role="status" hidden></div>
 

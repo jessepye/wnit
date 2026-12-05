@@ -16,6 +16,8 @@
 
 **v0.6, the whole US, and deploys from a phone:** every US city, town and suburb of 100,000 people (336 more, Phoenix to Roanoke, suburbs and unincorporated places included) is built ahead of time, 10 a day. Merging a pull request deploys the AWS side (GitHub Actions; no AWS keys stored in GitHub). On the map: a compass when it's turned or tilted (tap it for north-up), state lines at every zoom, and a double-tap zoom that leaves the pin where it was. `?debug` times the map's tiles. The API runs on Node.js 24.
 
+**v0.7, a banner with a free off switch:** a small banner below the map (never over it) helps pay for the servers. **Hide ads**, the "?" panel or `?ads=off` turns it off on the device, free and with no account; with ads off, no ad code loads. It's WNIT's own banner ("Support OpenStreetMap") until Google AdSense is set up (README, "Ads"). While an ad network is on the page, the pin stays out of the page's address. Plain-language privacy page: `privacy.html`.
+
 ## Phase 1: put it online (an evening, about $10–15)
 
 1. Merge this branch into `main`.
@@ -105,3 +107,18 @@ Cheapest first:
 | Google Play (Android + Wear OS) | $25 once |
 | Apple Developer Program | $99/yr, only to ship on the App Store |
 | Garmin Connect IQ Store | $0 |
+
+## If it goes viral: what breaks first, and the fixes
+
+Nothing crashes, and AWS stays cheap. These are the limits millions of visitors would hit, in order:
+
+1. **Address lookups: about 86,000 new ones a day, for everyone.** Nominatim allows one request a second per app, and the lookup cache (`server/`) holds the whole site to that. A lookup that would wait more than 10 seconds gets a quick "busy", and the card says it couldn't look that up. The site never goes around the cache, so WNIT fails politely instead of getting banned. Spots within about 11 m share a cached answer. In a city with a WNIT neighborhood map (about 500 ahead of time), the answer comes from the map in the browser with no lookup at all, so big cities keep working and suburbs and small towns mostly don't.
+   - **Fix:** a Nominatim-compatible paid geocoder (LocationIQ, Geoapify, OpenCage…), or our own Nominatim server. Roughly $100–300 a month either way; check current prices. More pre-built cities also help, since each one removes its lookups entirely.
+2. **GitHub Pages: about 100 GB a month.** That's a soft limit, and each new visitor downloads roughly 0.5–1 MB of app and data from Pages, so it arrives around 100,000–200,000 visitors a month. GitHub emails first and may throttle.
+   - **Fix:** Cloudflare Pages (free, no bandwidth limit) or S3 + CloudFront ([HOSTING.md](HOSTING.md), Option 3). A few hours.
+3. **Map tiles: about 1–3 MB per visitor from OpenFreeMap.** It's free, needs no key, runs on donations, and holds up, but WNIT would be one of its biggest users.
+   - **Fix:** sponsor it, or host the tiles ourselves: one planet PMTiles file on Cloudflare R2 costs a few dollars a month, with free egress.
+4. **Abuse, not popularity, is the AWS risk.** The API is a public URL, and CORS only stops other websites' pages, not scripts. AWS itself costs about $1–2 per million lookups (Lambda + DynamoDB). At most about 10 uncached lookups wait at once, so a flood of new spots is refused cheaply. Neighborhood maps through CloudFront are free up to 1 TB a month (a few million visitors), then about $85 a TB. The map builder is capped at 40 on-demand builds a day, so it doesn't grow with traffic. Someone scripting 100 million requests would cost $100–200, and the $5 budget alert only emails.
+   - **Fix:** set `MaxConcurrency` on the API, and add AWS WAF rate limits (about $6 a month, with CloudFront in front of the API) if it's ever attacked.
+
+With all four fixes, a few million visitors a month would cost roughly $150–400 a month, almost all of it the geocoder.

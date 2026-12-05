@@ -4,6 +4,7 @@
 // in the browser: OpenFreeMap tiles, OpenStreetMap (Nominatim / Photon), Esri,
 // and static files shipped with the site (Zillow boundaries, IHO sea areas).
 import { startDebug } from './debug.js'; // first: with ?debug it starts listening before anything loads
+import { adNetwork, createAds } from './ads.js';
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase, hoodsBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
@@ -35,6 +36,7 @@ const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 const ids = [
   'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
   'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
+  'ad', 'ad-slot', 'ad-hide', 'ads-state', 'ads-toggle',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
 
@@ -46,6 +48,10 @@ const storage = (() => {
     return null; // blocked: choices just aren't remembered
   }
 })();
+
+// Banner ads along the bottom, with a free off switch (src/ads.js). Shown once the page has
+// started, below. With an ad network's code on the page, the pin stays out of the address bar.
+const ads = createAds({ bar: els.ad, slot: els.adSlot, hide: els.adHide, storage, network: adNetwork() });
 
 // Light/dark: the system's setting, unless the top-bar button picked the other one.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -329,8 +335,13 @@ function go({ lat, lon }, { move = true, zoom, bbox, instant, accuracy } = {}) {
   placeMarker(lon, lat);
   autoFit = move;
   if (move) moveCamera({ lat, lon }, { zoom, bbox, instant });
-  history.replaceState(null, '', `#${lat.toFixed(5)},${lon.toFixed(5)}`);
+  if (!ads.privateUrl) history.replaceState(null, '', pinHash(lat, lon));
   return lookup(lat, lon, { accuracy });
+}
+
+/** The pin as the page's address keeps it: #30.30600,-97.72900. */
+function pinHash(lat, lon) {
+  return `#${lat.toFixed(5)},${lon.toFixed(5)}`;
 }
 
 function lookup(lat, lon, { accuracy } = {}) {
@@ -734,10 +745,37 @@ document.addEventListener('keydown', (e) => {
   else clearSpot();
 });
 
+// ------------------------------------------------------------------ ads
+
+function showAdsSetting(on) {
+  els.adsState.textContent = on ? 'Ads are on.' : 'Ads are off on this device.';
+  els.adsToggle.textContent = on ? 'Hide ads' : 'Show ads';
+}
+
+ads.onChange((on) => {
+  showAdsSetting(on);
+  document.body.toggleAttribute('data-ads-off', !on); // shows the "Show ads" links
+  // An ad network's code is about to load: take the pin out of the address first. With ads
+  // off (and none loaded), put it back.
+  if (ads.privateUrl) history.replaceState(null, '', location.pathname + location.search);
+  else if (spot) history.replaceState(null, '', pinHash(spot.lat, spot.lon));
+  map.resize(); // the banner took (or gave back) the bottom strip
+});
+els.adsToggle.addEventListener('click', () => ads.set(ads.on ? 'off' : 'on'));
+for (const button of document.querySelectorAll('[data-show-ads]')) button.addEventListener('click', () => ads.set('on'));
+els.adHide.addEventListener('click', () => toast('Ads are off on this device. "Show ads" turns them back on.'));
+
 // ---------------------------------------------------------------- share
 
+/** A link to the pin. Built from the spot, not the address bar, which may leave it out (ads). */
+function shareUrl() {
+  const url = new URL(location.href);
+  url.hash = spot ? pinHash(spot.lat, spot.lon) : '';
+  return url.href;
+}
+
 els.share.addEventListener('click', async () => {
-  const url = location.href;
+  const url = shareUrl();
   const a = spot?.shown?.answer;
   const text = a?.title ? `I'm in ${a.title}${a.kind === 'neighborhood' && spot.shown.report.settlement ? `, ${spot.shown.report.settlement.name}` : ''}` : 'What neighborhood is this?';
   try {
@@ -756,10 +794,20 @@ els.share.addEventListener('click', async () => {
 
 window.addEventListener('hashchange', () => {
   const ll = parseLatLon(location.hash);
+  if (ads.privateUrl) history.replaceState(null, '', location.pathname + location.search);
   if (ll) go(ll);
 });
 
 const start = parseLatLon(location.hash);
+{
+  // ?ads=on|off has been remembered (src/ads.js); keep it out of links people share. And with
+  // an ad network about to load, the pin comes out of the address before its code can read it.
+  const url = new URL(location.href);
+  url.searchParams.delete('ads');
+  if (ads.privateUrl) url.hash = '';
+  history.replaceState(null, '', url);
+}
+ads.start();
 if (start) go(start, { zoom: LOOKUP_ZOOM, instant: true });
 else locate({ initial: true });
 
