@@ -12,6 +12,11 @@
 //               own neighborhood map takes over (from zoom 8 to 9)
 //   seas        not drawn: the named seas, to name the water a pin lands in
 //
+// Counties get their names written on the map too (one point each, from the
+// 'district-labels' layer), from zoom 8 on: small, pale and thin, and under the
+// basemap's town names, so towns always read first and win a tight spot. The
+// basemap already names countries and states.
+//
 // The same file answers "where is this?" without asking anyone (createWorldLookup):
 // the shapes under the pin name its county, state and country, or its sea, and
 // they outline a county or state on the map.
@@ -39,7 +44,7 @@ import {
 
 const PMTILES_SCRIPT = new URL('../vendor/pmtiles-4.5.0/pmtiles.js', import.meta.url).href;
 const SOURCE = 'world';
-export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-districts', 'world-water'];
+export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-districts', 'world-water', 'world-district-labels'];
 const TINTS = ['world-countries', 'world-regions', 'world-districts'];
 /** How strong the tints are: a little fainter than the city maps. */
 export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
@@ -49,6 +54,15 @@ const SWAP = [3, 4];
 const DOWN = [6, 7];
 /** Where a city's neighborhood map is in view, the county tint fades out over these zooms. */
 const HAND_OVER = [8, 9];
+/** County names fade in over these zooms (the tiles carry them from 7), once the counties are big enough to name. */
+const NAMES = [7.8, 8.1];
+/** County names: the quietest text on the map, so town and city names (src/mapstyle.js placeText:
+ * near-black by day, warm orange at night) always read first. Thin, pale, small, spaced out. */
+export const WORLD_TEXT = {
+  light: { color: 'rgba(95, 99, 104, 0.62)', halo: 'rgba(255, 255, 255, 0.85)' },
+  dark: { color: 'rgba(170, 179, 193, 0.55)', halo: 'rgba(27, 35, 48, 0.85)' },
+};
+const NAME_SIZE = ['interpolate', ['linear'], ['zoom'], 7.5, 9, 10, 10.5, 13, 12];
 /** The zooms each layer's tiles carry (scripts/worldmap/build.py). */
 const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], seas: [0, 8] };
 
@@ -69,10 +83,14 @@ export function worldUrl(hoodsBase = '', loc = globalThis.location) {
   }
 }
 
-/** fill-opacity for each layer: which level shows at which zoom, and the hand-over to a city map. */
+/** fill-opacity for each layer (text-opacity for the county names): which level shows at which
+ * zoom, and the hand-over to a city map. */
 export function opacities(t, { dimmed = false } = {}) {
   const zoom = ['interpolate', ['linear'], ['zoom']];
   return {
+    'world-district-labels': dimmed
+      ? [...zoom, NAMES[0], 0, NAMES[1], 1, HAND_OVER[1], 0]
+      : [...zoom, NAMES[0], 0, NAMES[1], 1],
     'world-countries': [...zoom, SWAP[0], t.land, SWAP[1], 0],
     'world-regions': [...zoom, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
     'world-districts': dimmed
@@ -182,6 +200,33 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       const { id: _id, ...copy } = water;
       map.addLayer({ ...structuredClone(copy), id: 'world-water' }, before);
     }
+    // names under the city maps' names and the basemap's town names, so those win a tight spot
+    const names = layers.find((l) => l.id.startsWith('hoods-label-'))?.id
+      || layers.find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.id;
+    const text = WORLD_TEXT[theme()];
+    map.addLayer(
+      {
+        id: 'world-district-labels',
+        type: 'symbol',
+        source: SOURCE,
+        'source-layer': 'district-labels',
+        minzoom: NAMES[0],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': NAME_SIZE,
+          'text-transform': 'uppercase',
+          'text-letter-spacing': 0.14,
+          'text-max-width': 7,
+          'text-padding': 14, // room around each name: fewer of them, an uncluttered map
+          // a town's name on the county's point: try just above or below it, then beside it
+          'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+          'text-radial-offset': 1.4,
+        },
+        paint: { 'text-color': text.color, 'text-halo-color': text.halo, 'text-halo-width': 1, 'text-halo-blur': 0.5 },
+      },
+      names,
+    );
     apply();
   }
 
@@ -189,9 +234,10 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
     if (!map.getSource(SOURCE)) return;
     const o = opacities(WORLD_FILL[theme()], { dimmed });
     for (const id of WORLD_LAYERS) {
-      if (!map.getLayer(id)) continue;
+      const layer = map.getLayer(id);
+      if (!layer) continue;
       map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-      if (o[id] !== undefined) map.setPaintProperty(id, 'fill-opacity', o[id]);
+      if (o[id] !== undefined) map.setPaintProperty(id, layer.type === 'symbol' ? 'text-opacity' : 'fill-opacity', o[id]);
     }
   }
 

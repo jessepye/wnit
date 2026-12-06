@@ -32,7 +32,7 @@ Every spot in a covered city (Austin, Houston, Seattle, 16 Bay Area cities, Berl
 
 <img src="docs/screenshots/worldmap-states.jpg" width="640" alt="The US with a faint color for each state">
 
-**Everywhere else, the world map:** every country, every state or province, and every county or district gets a faint color of its own (countries when zoomed far out, then states and provinces, then counties), so the land is colored all over the earth, the middle of the desert included. Water stays plain blue. Up close, a city's own neighborhood map takes over. Outside the cities the switcher becomes "Map colors" with On and Off (the same setting as the neighborhood map's). It's one file of map tiles (PMTiles, about 80 MB, of which the map reads only the tiles on screen) built from geoBoundaries and the IHO sea areas by `scripts/worldmap/`; a GitHub Action puts it next to the city maps on CloudFront. The same file answers the card out of town and at sea, with the towns printed on the map, so those spots need no OpenStreetMap lookup at all: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md#the-rest-of-the-world).
+**Everywhere else, the world map:** every country, every state or province, and every county or district gets a faint color of its own (countries when zoomed far out, then states and provinces, then counties), so the land is colored all over the earth, the middle of the desert included, and the counties have their names written on them. Water stays plain blue. Up close, a city's own neighborhood map takes over. Outside the cities the switcher becomes "Map colors" with On and Off (the same setting as the neighborhood map's). It's one file of map tiles (PMTiles, about 80 MB, of which the map reads only the tiles on screen) built from geoBoundaries and the IHO sea areas by `scripts/worldmap/`; a GitHub Action puts it next to the city maps on CloudFront. The same file answers the card out of town and at sea, with the towns printed on the map, so those spots need no OpenStreetMap lookup at all: [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md#the-rest-of-the-world).
 
 ## Data sources
 
@@ -102,7 +102,7 @@ To try it locally without an account: `http://localhost:8000/?adClient=ca-pub-12
 npm test           # 143 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch
 npm run e2e        # 30 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 47 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map
+npm run test:py    # 48 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`

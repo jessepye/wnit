@@ -238,7 +238,7 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/ads.js` | The banner below the map, and its free off switch ("Hide ads", the "?" panel, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, the switcher, lookups |
-| `src/worldmap.js` | The world map: a faint color for every country, state and county, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
+| `src/worldmap.js` | The world map: a faint color for every country, state and county, and each county's name, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
 | `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`), `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`), and the cost breaker (`src/breaker.mjs`) |
