@@ -455,6 +455,18 @@ if (!LIVE) {
     assert.ok(at('world-districts') >= 0 && at('world-districts') < at('hoods-mask') && at('hoods-mask') < at('hoods-fill-1'), order.join(' '));
     assert.ok(at('world-district-labels') < at('hoods-label-1'), "the city's names win a tight spot");
     await page.waitForFunction(() => JSON.stringify(window.wnit.map.getFilter('world-district-labels') || '').startsWith('["!",["within"'));
+
+    // zoomed back out, the city's map (downloaded now) stays out of the way: no city names over
+    // the whole country, in any mode
+    for (const mode of ['auto', 'areas']) {
+      await page.locator(`.hoodbar [data-mode="${mode}"]`).click();
+      await page.waitForFunction((m) => window.wnit.hoods.mode === m, mode);
+      const floors = await page.evaluate(() =>
+        window.wnit.map.getStyle().layers.filter((l) => l.id.startsWith('hoods-')).map((l) => [l.id, l.minzoom ?? 0]),
+      );
+      assert.ok(floors.length >= 10 && floors.every(([, z]) => z >= 8), `${mode}: ${JSON.stringify(floors)}`);
+    }
+    await page.locator('.hoodbar [data-mode="auto"]').click();
   });
 
   // Out of town and at sea, the world map answers alone: no OpenStreetMap lookup at all.

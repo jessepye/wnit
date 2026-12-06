@@ -504,13 +504,17 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
   function apply() {
     if (!map.getSource('hoods')) return;
     map.setLayoutProperty('hoods-mask', 'visibility', mode === 'off' ? 'none' : 'visible');
+    // Nothing of a city's map below MIN_ZOOM, even once it's downloaded: zoomed out to a
+    // continent, all of a city's names sit on one spot and the top one would stand for the
+    // whole country (Austin's "Del Valle" over the US). The world map has the names there.
+    map.setLayerZoomRange('hoods-mask', MIN_ZOOM, 24);
     const fixed = MODE_INFO[mode]?.level;
     for (const l of LEVELS) {
       const visible = mode === 'auto' || fixed === l;
       const [from, to] = mode === 'auto' ? AUTO_ZOOM[l] : [0, 24];
       for (const id of Object.values(ids(l))) {
         map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-        map.setLayerZoomRange(id, from, to);
+        map.setLayerZoomRange(id, Math.max(from, MIN_ZOOM), to);
       }
     }
     basemapLabels(mode !== 'off');
