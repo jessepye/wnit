@@ -22,9 +22,10 @@
 // the basemap's own state names are hidden while ours show. Countries keep the
 // basemap's names.
 //
-// Inside a city with a neighborhood map, that map is the only one: src/hoodmap.js
-// cuts the city out of these tints ('hoods-mask') and the names here leave it out.
-// Around the city, the counties and towns stay, at every zoom.
+// Inside a city with a neighborhood map, that map is the only one from zoom 10.5
+// (it fades in over 10-10.5, src/hoodmap.js CITY_ZOOM): it cuts the city out of these
+// tints ('hoods-mask') and the names here leave it out. Further out the city is one
+// of the towns, among its suburbs. Around the city, the counties and towns stay.
 //
 // The same file answers "where is this?" without asking anyone (createWorldLookup):
 // the shapes under the pin name its town, county, state and country, or its sea,
@@ -40,7 +41,7 @@
 //
 // The switcher's "Off" turns it off too (src/hoodmap.js shows "Map colors" with
 // just On and Off where there's no city map in view).
-import { THEME } from './hoodmap.js';
+import { CITY_ZOOM, THEME } from './hoodmap.js';
 import { isGround } from './mapstyle.js';
 import {
   clipRing,
@@ -385,10 +386,11 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
     basemapStates();
   }
 
-  /** Our names stay out of the cities with a neighborhood map: theirs are the names there. */
+  /** Our names stay out of the cities with a neighborhood map from the zoom it comes in at: theirs
+   * are the names there. */
   function applyCoverage() {
     if (!map.getSource(SOURCE)) return;
-    const outside = coverage?.coordinates?.length ? ['!', ['within', coverage]] : null;
+    const outside = coverage?.coordinates?.length ? ['any', ['<', ['zoom'], CITY_ZOOM[0]], ['!', ['within', coverage]]] : null;
     for (const id of NAME_LAYERS) if (map.getLayer(id)) map.setFilter(id, outside);
   }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { THEME } from '../src/hoodmap.js';
+import { CITY_ZOOM, THEME } from '../src/hoodmap.js';
 import { openPmtilesFile } from './helpers.mjs';
 import {
   ANY_WAY,
@@ -65,7 +65,10 @@ test('opacities: countries far out, then states, counties closer in, each level 
     assert.deepEqual(z, [...z].sort((a, b) => a - b), JSON.stringify(expr));
     assert.equal(new Set(z).size, z.length);
   }
-  // a city map takes over only from zoom 8 (when its data loads), so nothing jumps at 8
+  // a city map fades in over 10-10.5 (CITY_ZOOM), over its town: the towns are in well before,
+  // so the city shows as one of them for a while; and from a whole zoom (filters read whole steps)
+  assert.ok(CITY_ZOOM[0] - TOWNS[1] >= 0.4);
+  assert.equal(CITY_ZOOM[0], Math.round(CITY_ZOOM[0]));
   assert.ok(WORLD_FILL.dark.land < THEME.dark.fill && WORLD_FILL.light.land < THEME.light.fill, 'fainter than the city maps');
 });
 
@@ -222,11 +225,13 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   assert.equal(map.layout.label_state.visibility, 'none', "ours instead of the basemap's state names");
   assert.equal(map.layout.place, undefined, 'town names untouched');
 
-  // the cities with a map: no names of ours there
+  // the cities with a map: no names of ours there once the city's map comes in (zoom 10); further
+  // out, the city is a town on the world map and the counties keep their names
   const austin = { type: 'MultiPolygon', coordinates: [[[[-98, 30], [-97, 30], [-97, 31], [-98, 30]]]] };
+  const outside = ['any', ['<', ['zoom'], 10], ['!', ['within', austin]]];
   world.setCoverage(austin);
-  assert.deepEqual(map.filters['world-district-labels'], ['!', ['within', austin]]);
-  assert.deepEqual(map.filters['world-region-labels'], ['!', ['within', austin]]);
+  assert.deepEqual(map.filters['world-district-labels'], outside);
+  assert.deepEqual(map.filters['world-region-labels'], outside);
   world.setCoverage({ type: 'MultiPolygon', coordinates: [] });
   assert.equal(map.filters['world-district-labels'], null, 'none loaded: no filter');
   world.setCoverage(austin);
@@ -242,7 +247,7 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   map.newStyle(['background', 'water', 'waterway', 'building', 'place']);
   assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
   assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), WORLD_FILL.light.land);
-  assert.deepEqual(map.filters['world-district-labels'], ['!', ['within', austin]], 'the cities still left out');
+  assert.deepEqual(map.filters['world-district-labels'], outside, 'the cities still left out');
 });
 
 test("createWorldLayers: an older file with no state names keeps the basemap's", async () => {

@@ -41,6 +41,8 @@ Neighborhoods overlap in people's heads. Clarksville is part of Old West Austin,
 
 Auto switches at zoom 11.8 and 13.4 (`AUTO_ZOOM` in `src/hoodmap.js`). Phones and desktops use the same numbers.
 
+A city's map fades in over zooms 10 to 10.5 (`CITY_ZOOM`). Further out the city is one shape on the world map, a town among its suburbs (Austin next to Round Rock and Pflugerville): at zoom 8, where it used to start, Austin is about 150 pixels across and its 90 areas were specks. Inside the city, the basemap's suburb and village names and the world map's county names leave from zoom 10, as the city's own come in.
+
 ## Keeping the normal map in charge
 
 People find their way by the usual landmarks (streets, the river, parks, highway shields), so the neighborhood layer stays quiet:
@@ -131,7 +133,7 @@ Two Python scripts do it: `scripts/hoodmap/fetch.py` works out the city's area a
 
 The only hand-written part is Austin's spelling table for the City's names ("Saint Edwards" → "St. Edward's", "Mlk" → "MLK"), in `scripts/hoodmap/cities/austin-us.json`. Every *decision* comes from the rules above.
 
-**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. A city's file is 0.3 to 2.5 MB (a quarter of that compressed) and downloads only once the map shows that city up close (zoom 8 or more), so visitors elsewhere never download it.
+**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. A city's file is 0.3 to 2.5 MB (a quarter of that compressed) and downloads only once the map shows that city up close (zoom 9 or more, a step before it shows at 10), so visitors elsewhere never download it.
 
 ## Known issues (good candidates for a follow-up)
 
@@ -211,8 +213,8 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 | 4 to 6 | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) | states' |
 | 6 to 7 | states fading into counties and districts | states', until 7 |
 | 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…) | counties' |
-| 9 and closer | towns over their counties (Leander, Cedar Park, Round Rock; Montreuil; every commune in France), each in a color of its own | counties', and the basemap's town names |
-| inside a city with a map | the city's neighborhoods instead (with the counties and towns all around it) | the neighborhoods' |
+| 9 and closer | towns over their counties (Leander, Cedar Park, Round Rock; Montreuil; every commune in France), each in a color of its own; a city with a map too (Austin, Paris), as one shape | counties', and the basemap's town names |
+| 10.5 and closer, inside a city with a map | the city's neighborhoods instead, fading in from 10 (with the counties and towns all around it) | the neighborhoods' |
 
 **Towns.** From zoom 9, every city, town and village with limits on OpenStreetMap gets a color of its own over its county's, so the suburbs around Austin read as Leander, Cedar Park, Round Rock and Pflugerville rather than one Williamson County. A town's color is none of its neighbors' and not its county's. It's drawn solid, its tint mixed with the land's color ahead of time (`mixColors`), so it covers the county's tint instead of mixing with it, and where two towns' limits overlap (a village inside a bigger place's), the smaller is drawn on top. Towns aren't named by us: the basemap's town names are right on them. The file's tiles from zoom 9 hold only towns, so the map reads the towns as a source of their own and the rest no deeper than zoom 8, stretched past it (`SHAPES_MAXZOOM`): from the deeper tiles, the counties would vanish between the towns. Unincorporated suburbs get a color only where OpenStreetMap has their limits (Wells Branch, Texas, does; many US "census-designated places" don't), and countries where mappers drew few limits get few towns.
 
