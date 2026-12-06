@@ -9,9 +9,9 @@ and the named seas, to name the water (not drawn).
   python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
 
 Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps;
-a state knows its country, and a county its state and country. Each county also gets a point
-for its name, inside it and as far from its edges as can be (the basemap already names
-countries and states). Seas are trimmed to the coast, so a pin on land is never "in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
+a state knows its country, and a county its state and country. Each state and county also
+gets a point for its name, inside it and as far from its edges as can be, with its size (the
+basemap already names countries). Seas are trimmed to the coast, so a pin on land is never "in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
 data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
@@ -42,8 +42,12 @@ LAND = {
     'districts': {'file': 'adm2.geojson', 'minzoom': 6, 'maxzoom': 8, 'simplify': 0.005},
 }
 SEAS = {'minzoom': 0, 'maxzoom': 8}
-# One point per county, where the map writes its name (src/worldmap.js shows them from zoom 8).
-LABELS = {'minzoom': 7, 'maxzoom': 8}
+# One point per state and per county, where the map writes its name: states' while the map
+# tints states (src/worldmap.js, zooms 3 to 7), counties' from zoom 7 on.
+LABELS = {
+    'region-labels': {'of': 'regions', 'minzoom': 3, 'maxzoom': 6},
+    'district-labels': {'of': 'districts', 'minzoom': 7, 'maxzoom': 8},
+}
 COLORS = 5   # slots 0-4: the city maps' first five tints; 5 (gray) only if a shape has no slot left
 ATTRIBUTION = ('<a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> (CC BY), '
                '<a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a> (CC BY), '
@@ -225,6 +229,22 @@ def bbox_text(geom):
     return ','.join(f'{v:g}' for v in (max(down(w), -180), max(down(s), -90), min(up(e), 180), min(up(n), 90)))
 
 
+def area_km2(g):
+    """A shape's rough size in km² (degrees² shrunk by the cosine of its latitude): bigger places
+    get their names written first when two don't fit."""
+    if g.is_empty:
+        return 0
+    lat = (g.bounds[1] + g.bounds[3]) / 2
+    return round(g.area * 111.32 ** 2 * math.cos(math.radians(lat)))
+
+
+def label_points(props, geoms):
+    """A GeoJSON point for each named shape: where its name goes, with its size."""
+    return [{'type': 'Feature', 'properties': {'name': q['name'], 'area': area_km2(g)},
+             'geometry': {'type': 'Point', 'coordinates': label_point(g)}}
+            for q, g in zip(props, geoms) if q['name']]
+
+
 def label_point(g):
     """Where a shape's name goes: inside its biggest part, as far from the edges as can be
     (so a long, thin or C-shaped county still gets its name inside). [lon, lat]."""
@@ -241,7 +261,7 @@ def label_point(g):
 def land_layers(src, bbox=None):
     """{layer: [properties]} in input order, colored: every shape with its country's name and
     code, a county with its state's name too, states and counties with their bounding box.
-    Plus 'district-labels': a GeoJSON point for each county's name."""
+    Plus 'region-labels' and 'district-labels': a GeoJSON point for each state's and county's name."""
     layers = {}
     countries = {}
     above = None  # the states: shapes and codes, to put each county in one
@@ -269,9 +289,9 @@ def land_layers(src, bbox=None):
             above = (geoms, isos)
         if layer == 'districts':
             us_county_names(props, [g.area for g in geoms])
-            layers['district-labels'] = [
-                {'type': 'Feature', 'properties': {'name': q['name']}, 'geometry': {'type': 'Point', 'coordinates': label_point(g)}}
-                for q, g in zip(props, geoms) if q['name']]
+        for name, cfg in LABELS.items():
+            if cfg['of'] == layer:
+                layers[name] = label_points(props, geoms)
         layers[layer] = props
         log(f'{layer}: {len(props)} shapes, colored in {time.time() - t:.0f} s')
     return layers
@@ -293,8 +313,9 @@ def write_land(src, layers, work, bbox=None):
                     for f in read_features(src / cfg['file'])
                     if not (g := shape(f['geometry'])).is_empty and in_bbox(g, bbox))
         files[layer] = write_lines(work / f'{layer}.geojsonl', features)
-    if layers.get('district-labels'):
-        files['district-labels'] = write_lines(work / 'district-labels.geojsonl', layers['district-labels'])
+    for name in LABELS:
+        if layers.get(name):
+            files[name] = write_lines(work / f'{name}.geojsonl', layers[name])
     return files
 
 
@@ -369,7 +390,7 @@ def main(argv=None):
     seas = sea_features(Path(a.seas), src / 'ocean.geojson', bbox)
     log(f'seas: {len(seas)} shapes')
     files['seas'] = write_lines(work / 'seas.geojsonl', seas)
-    zooms = {**LAND, 'seas': SEAS, 'district-labels': LABELS}
+    zooms = {**LAND, 'seas': SEAS, **LABELS}
     tile({layer: (path, zooms[layer]['minzoom'], zooms[layer]['maxzoom']) for layer, path in files.items()},
          Path(a.out), bbox=bbox)
     shutil.rmtree(work)

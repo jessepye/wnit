@@ -1,30 +1,35 @@
 // The world map: faint tints for every country, state or province, and county or
 // district, so the land is colored everywhere, not only in cities with a
-// neighborhood map. Water stays the basemap's plain blue.
+// neighborhood map. Water stays the basemap's plain blue. It works like a city's
+// neighborhood map one level up: colored shapes for the level that suits the zoom,
+// each named on the map in the same capitals as a city's neighborhoods.
 //
 // It's one file of map tiles (PMTiles, of which the map reads only the few tiles
 // on screen) built from geoBoundaries and the IHO sea areas by scripts/worldmap/
 // and served next to the city maps on CloudFront:
 //
 //   countries   zoomed far out (below zoom 4)
-//   regions     states, provinces, oblasts… (zooms 4 to 6)
-//   districts   counties, districts, départements… closer in, until a city's
-//               own neighborhood map takes over (from zoom 8 to 9)
+//   regions     states, provinces, oblasts… (zooms 4 to 6), named from zoom 3
+//   districts   counties, districts, départements… from zoom 7 on, named from 7
 //   seas        not drawn: the named seas, to name the water a pin lands in
 //
-// Counties get their names written on the map too (one point each, from the
-// 'district-labels' layer), from zoom 8 on: small, pale and thin, and under the
-// basemap's town names, so towns always read first and win a tight spot. The
-// basemap already names countries and states.
+// The names come from one point per shape ('region-labels', 'district-labels').
+// They're drawn under the basemap's town names, so a town wins a tight spot, and
+// the basemap's own state names are hidden while ours show. Countries keep the
+// basemap's names.
+//
+// Inside a city with a neighborhood map, that map is the only one: src/hoodmap.js
+// cuts the city out of these tints ('hoods-mask') and the names here leave it out.
+// Around the city, the counties stay, at every zoom.
 //
 // The same file answers "where is this?" without asking anyone (createWorldLookup):
 // the shapes under the pin name its county, state and country, or its sea, and
 // they outline a county or state on the map.
 //
 // Same palette as the city maps (src/hoodmap.js), a little fainter. Each shape
-// has a color slot no neighbor shares. The basemap's water is drawn again on
-// top of the land tints (a state's shape can reach into a lake or the sea), and
-// the city maps' tints go on top of everything here.
+// has a color slot no neighbor shares. The tints sit right on the land, under the
+// basemap's water, parks and woods (a state's shape can reach into a lake or the
+// sea, and those keep their own colors), the city cut-outs and the city maps.
 //
 // The switcher's "Off" turns it off too (src/hoodmap.js shows "Map colors" with
 // just On and Off where there's no city map in view).
@@ -44,25 +49,24 @@ import {
 
 const PMTILES_SCRIPT = new URL('../vendor/pmtiles-4.5.0/pmtiles.js', import.meta.url).href;
 const SOURCE = 'world';
-export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-districts', 'world-water', 'world-district-labels'];
+export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-districts', 'world-district-labels', 'world-region-labels'];
 const TINTS = ['world-countries', 'world-regions', 'world-districts'];
+const NAME_LAYERS = ['world-district-labels', 'world-region-labels'];
 /** How strong the tints are: a little fainter than the city maps. */
 export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
 /** Countries until zoom 3, states and provinces from 4 (fading over the zoom between). */
 const SWAP = [3, 4];
 /** States until zoom 6, counties and districts from 7. */
 const DOWN = [6, 7];
-/** Where a city's neighborhood map is in view, the county tint fades out over these zooms. */
-const HAND_OVER = [8, 9];
-/** County names fade in over these zooms (the tiles carry them from 7), once the counties are big enough to name. */
-const NAMES = [7.8, 8.1];
-/** County names: the quietest text on the map, so town and city names (src/mapstyle.js placeText:
- * near-black by day, warm orange at night) always read first. Thin, pale, small, spaced out. */
-export const WORLD_TEXT = {
-  light: { color: 'rgba(95, 99, 104, 0.62)', halo: 'rgba(255, 255, 255, 0.85)' },
-  dark: { color: 'rgba(170, 179, 193, 0.55)', halo: 'rgba(27, 35, 48, 0.85)' },
-};
-const NAME_SIZE = ['interpolate', ['linear'], ['zoom'], 7.5, 9, 10, 10.5, 13, 12];
+/** State names fade in over 3.3-3.7 and out over 6.6-7, then county names fade in over 7-7.3:
+ * one level's names at a time, like a city map's. (The tiles carry state names to zoom 6,
+ * county names from 7.) */
+const REGION_NAMES = [3.3, 3.7, 6.6, 7];
+const DISTRICT_NAMES = [7, 7.3];
+const ZOOM = ['interpolate', ['linear'], ['zoom']];
+/** Name sizes: states a little bigger than counties; counties like a city map's biggest areas. */
+const REGION_SIZE = [...ZOOM, 3, 10, 5, 12, 7, 13];
+const DISTRICT_SIZE = [...ZOOM, 7, 9.5, 10, 11, 12, 12.5];
 /** The zooms each layer's tiles carry (scripts/worldmap/build.py). */
 const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], seas: [0, 8] };
 
@@ -83,19 +87,44 @@ export function worldUrl(hoodsBase = '', loc = globalThis.location) {
   }
 }
 
-/** fill-opacity for each layer (text-opacity for the county names): which level shows at which
- * zoom, and the hand-over to a city map. */
-export function opacities(t, { dimmed = false } = {}) {
-  const zoom = ['interpolate', ['linear'], ['zoom']];
+/** fill-opacity for each tint and text-opacity for each level's names: which level shows at which zoom. */
+export function opacities(t) {
+  const [a, b, c, d] = REGION_NAMES;
   return {
-    'world-district-labels': dimmed
-      ? [...zoom, NAMES[0], 0, NAMES[1], 1, HAND_OVER[1], 0]
-      : [...zoom, NAMES[0], 0, NAMES[1], 1],
-    'world-countries': [...zoom, SWAP[0], t.land, SWAP[1], 0],
-    'world-regions': [...zoom, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
-    'world-districts': dimmed
-      ? [...zoom, DOWN[0], 0, DOWN[1], t.land, HAND_OVER[0], t.land, HAND_OVER[1], 0]
-      : [...zoom, DOWN[0], 0, DOWN[1], t.land],
+    'world-countries': [...ZOOM, SWAP[0], t.land, SWAP[1], 0],
+    'world-regions': [...ZOOM, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
+    'world-districts': [...ZOOM, DOWN[0], 0, DOWN[1], t.land],
+    'world-region-labels': [...ZOOM, a, 0, b, 1, c, 1, d, 0],
+    'world-district-labels': [...ZOOM, DISTRICT_NAMES[0], 0, DISTRICT_NAMES[1], 1],
+  };
+}
+
+/**
+ * A level's names (states' or counties'), styled like a city map's (src/hoodmap.js): bold
+ * capitals in the same colors. Bigger places get theirs first where two don't fit.
+ */
+export function nameLayer(id, sourceLayer, { minzoom, maxzoom, size, spacing, padding }, t) {
+  return {
+    id,
+    type: 'symbol',
+    source: SOURCE,
+    'source-layer': sourceLayer,
+    minzoom,
+    ...(maxzoom ? { maxzoom } : {}),
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': size,
+      'text-transform': 'uppercase',
+      'text-letter-spacing': spacing,
+      'text-max-width': 8,
+      'text-padding': padding,
+      'symbol-sort-key': ['-', ['to-number', ['get', 'area']]],
+      // a town's name on the point: try just above or below it, then beside it
+      'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+      'text-radial-offset': 1.2,
+    },
+    paint: { 'text-color': t.text, 'text-halo-color': t.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5 },
   };
 }
 
@@ -130,12 +159,15 @@ function loadPmtiles(doc = globalThis.document) {
 }
 
 const opened = new Map();
-/** The world map file, opened once per address: {pm, archive, header}. Rejects when it isn't there (yet). */
+/** The world map file, opened once per address: {pm, archive, header, layers}. Rejects when it isn't there (yet). */
 export function openWorld(url) {
   if (!opened.has(url)) {
     const job = loadPmtiles().then(async (pm) => {
       const archive = new pm.PMTiles(url);
-      return { pm, archive, header: await archive.getHeader() };
+      const header = await archive.getHeader();
+      // which layers it has (an older file has no state names: the basemap's stay then)
+      const meta = await Promise.resolve(archive.getMetadata?.()).catch(() => null);
+      return { pm, archive, header, layers: new Set((meta?.vector_layers || []).map((l) => l.id)) };
     });
     opened.set(url, job);
     job.catch(() => opened.delete(url)); // try again next time
@@ -154,11 +186,13 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
   let ready = false; // the file answered
   let styleReady = false; // (false while a new style loads, e.g. on a light/dark switch)
   let visible = true;
-  let dimmed = false;
+  let coverage = null; // where the city maps are (src/hoodmap.js): no names of ours there
+  let fileLayers = new Set();
 
   const start = url
     ? openWorld(url)
-        .then(({ pm, archive }) => {
+        .then(({ pm, archive, layers }) => {
+          fileLayers = layers || new Set();
           if (!protocol) {
             protocol = new pm.Protocol({ metadata: true });
             lib.addProtocol('pmtiles', protocol.tile);
@@ -176,12 +210,10 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
   function install() {
     if (!ready || !styleReady || map.getSource(SOURCE)) return;
     const layers = map.getStyle().layers;
-    const water = layers.find((l) => l.type === 'fill' && l['source-layer'] === 'water');
-    // under the city maps' tints, water lines, buildings and roads (like the city maps)
-    const before = layers.find((l) => l.id.startsWith('hoods-fill-'))?.id
-      || layers.find((l) => l['source-layer'] === 'waterway')?.id
-      || layers.find((l) => l['source-layer'] === 'building')?.id
-      || layers.find((l) => l.type === 'line')?.id;
+    // right on the land: under the basemap's water, parks and woods, a city's cut-out
+    // ('hoods-mask', src/hoodmap.js) and everything else
+    const land = layers.findIndex((l) => l.type === 'background');
+    const before = layers.find((l) => l.id === 'hoods-mask')?.id || layers[land + 1]?.id;
     const t = THEME[theme()];
     const palette = ['match', ['%', ['get', 'color'], t.colors.length], ...t.colors.flatMap((c, i) => [i, c]), t.colors[0]];
     const fill = (id, sourceLayer, extra = {}) => ({
@@ -196,49 +228,45 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
     map.addLayer(fill('world-countries', 'countries', { maxzoom: SWAP[1] }), before);
     map.addLayer(fill('world-regions', 'regions', { minzoom: SWAP[0], maxzoom: DOWN[1] }), before);
     map.addLayer(fill('world-districts', 'districts', { minzoom: DOWN[0] }), before);
-    if (water) {
-      const { id: _id, ...copy } = water;
-      map.addLayer({ ...structuredClone(copy), id: 'world-water' }, before);
-    }
-    // names under the city maps' names and the basemap's town names, so those win a tight spot
+    // names under the city maps' names and the basemap's town names, so those win a tight spot;
+    // states' over counties' (placed first while both show)
     const names = layers.find((l) => l.id.startsWith('hoods-label-'))?.id
       || layers.find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.id;
-    const text = WORLD_TEXT[theme()];
-    map.addLayer(
-      {
-        id: 'world-district-labels',
-        type: 'symbol',
-        source: SOURCE,
-        'source-layer': 'district-labels',
-        minzoom: NAMES[0],
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-font': ['Noto Sans Regular'],
-          'text-size': NAME_SIZE,
-          'text-transform': 'uppercase',
-          'text-letter-spacing': 0.14,
-          'text-max-width': 7,
-          'text-padding': 14, // room around each name: fewer of them, an uncluttered map
-          // a town's name on the county's point: try just above or below it, then beside it
-          'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
-          'text-radial-offset': 1.4,
-        },
-        paint: { 'text-color': text.color, 'text-halo-color': text.halo, 'text-halo-width': 1, 'text-halo-blur': 0.5 },
-      },
-      names,
-    );
+    const district = { minzoom: DISTRICT_NAMES[0], size: DISTRICT_SIZE, spacing: 0.08, padding: 6 };
+    const region = { minzoom: REGION_NAMES[0], maxzoom: REGION_NAMES[3], size: REGION_SIZE, spacing: 0.12, padding: 8 };
+    map.addLayer(nameLayer('world-district-labels', 'district-labels', district, t), names);
+    map.addLayer(nameLayer('world-region-labels', 'region-labels', region, t), names);
     apply();
+    applyCoverage();
+  }
+
+  /** The basemap's state names: hidden while ours show (the file has them), back when ours are off. */
+  function basemapStates() {
+    const ours = visible && map.getLayer('world-region-labels') && fileLayers.has('region-labels');
+    for (const l of map.getStyle().layers) {
+      if (l.type === 'symbol' && l['source-layer'] === 'place' && /state/.test(l.id)) {
+        map.setLayoutProperty(l.id, 'visibility', ours ? 'none' : 'visible');
+      }
+    }
   }
 
   function apply() {
     if (!map.getSource(SOURCE)) return;
-    const o = opacities(WORLD_FILL[theme()], { dimmed });
+    const o = opacities(WORLD_FILL[theme()]);
     for (const id of WORLD_LAYERS) {
       const layer = map.getLayer(id);
       if (!layer) continue;
       map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
       if (o[id] !== undefined) map.setPaintProperty(id, layer.type === 'symbol' ? 'text-opacity' : 'fill-opacity', o[id]);
     }
+    basemapStates();
+  }
+
+  /** Our names stay out of the cities with a neighborhood map: theirs are the names there. */
+  function applyCoverage() {
+    if (!map.getSource(SOURCE)) return;
+    const outside = coverage?.coordinates?.length ? ['!', ['within', coverage]] : null;
+    for (const id of NAME_LAYERS) if (map.getLayer(id)) map.setFilter(id, outside);
   }
 
   map.on('styledataloading', () => {
@@ -264,11 +292,11 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       visible = Boolean(on);
       apply();
     },
-    /** Fade the county tints out up close (a city's neighborhood map is in view). */
-    setDimmed(on) {
-      if (dimmed === Boolean(on)) return;
-      dimmed = Boolean(on);
-      apply();
+    /** Where the city maps are (a MultiPolygon, src/hoodmap.js `coverage`): our names leave those parts out. */
+    setCoverage(geometry) {
+      if (coverage === (geometry || null)) return;
+      coverage = geometry || null;
+      applyCoverage();
     },
     /** The country, state or county in the middle of the map, as tinted at this zoom: {name, country}, or null. */
     nameInView() {
