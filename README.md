@@ -102,10 +102,10 @@ To try it locally without an account: `http://localhost:8000/?adClient=ca-pub-12
 ## Test it
 
 ```sh
-npm test           # 169 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch, search as you type and its index
+npm test           # 170 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch, search as you type and its index
 npm run e2e        # 35 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 57 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map and the places search finds
+npm run test:py    # 60 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map and the places search finds
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`
