@@ -213,13 +213,13 @@ const requestMap = API
     }
   : null;
 const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => syncMaps(), requestMap });
-// Everywhere else, faint colors for countries, states and seas (src/worldmap.js), under the
-// city maps and fading out where one is in view. The switcher's Off turns off both.
+// Everywhere else, faint colors and names for countries, states and counties (src/worldmap.js),
+// with the cities that have a map cut out of them. The switcher's Off turns off both.
 const world = createWorldLayers(map, { url: WORLD_FILE, isDark, onReady: () => syncMaps() });
 world.setVisible(initialMode(storage) !== 'off');
 function syncMaps() {
   world.setVisible(hoodLayers.mode !== 'off');
-  world.setDimmed(hoodLayers.nearby());
+  world.setCoverage(hoodData.coverage);
   switcher?.sync();
 }
 switcher = mountSwitcher(hoodLayers, {

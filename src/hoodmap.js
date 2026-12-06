@@ -13,8 +13,8 @@
 // place of the basemap's own neighborhood labels. "auto" shows the level that
 // suits the zoom.
 //
-// It's on by default. A small switcher (shown only when the map is near a
-// city that has a map) picks a level or turns it off, and the choice is
+// It's on by default. Settings (the pill in the corner; its map section shows
+// when the map is near a city that has a map) picks a level or turns it off, and the choice is
 // remembered on the device. A city's data downloads only once the map shows
 // it up close.
 //
@@ -416,6 +416,8 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     const at = (pred) => layers.find(pred)?.id;
     const lastRoad = layers.findLastIndex((l) => l['source-layer'] === 'transportation' && l.type === 'line');
     return {
+      // the city's cut-out: right over the world map's tints (src/worldmap.js), under all of the basemap but the land
+      mask: at((l) => l.type !== 'background' && l.source !== 'world'),
       // under water lines, buildings and roads: only land gets tinted
       fill: at((l) => l['source-layer'] === 'waterway') || at((l) => l['source-layer'] === 'building') || at((l) => l.type === 'line'),
       // edges just above the roads, so an edge that follows a street stays visible
@@ -444,6 +446,11 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     const shape = (l) => ['all', ['==', ['get', 'level'], l], ['!=', ['geometry-type'], 'Point']];
     const point = (l) => ['all', ['==', ['get', 'level'], l], ['==', ['geometry-type'], 'Point']];
     const palette = ['match', ['%', ['get', 'color'], t.colors.length], ...t.colors.flatMap((c, i) => [i, c]), t.colors[0]];
+    // The city cut out of the world map's county tints, in the land's own color: inside the
+    // city, its neighborhoods are the only colors (the basemap's parks, water and streets are
+    // drawn over it as usual). (No antialiasing: it would let the tint through along the seams.)
+    const land = map.getStyle().layers.find((l) => l.type === 'background')?.paint?.['background-color'] ?? '#000000';
+    map.addLayer({ id: 'hoods-mask', type: 'fill', source: 'hoods', filter: shape(1), paint: { 'fill-color': land, 'fill-antialias': false } }, where.mask);
     for (const l of LEVELS) {
       const id = ids(l);
       map.addLayer({ id: id.fill, type: 'fill', source: 'hoods', filter: shape(l), paint: { 'fill-color': palette, 'fill-opacity': t.fill } }, where.fill);
@@ -496,6 +503,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
   function apply() {
     if (!map.getSource('hoods')) return;
+    map.setLayoutProperty('hoods-mask', 'visibility', mode === 'off' ? 'none' : 'visible');
     const fixed = MODE_INFO[mode]?.level;
     for (const l of LEVELS) {
       const visible = mode === 'auto' || fixed === l;

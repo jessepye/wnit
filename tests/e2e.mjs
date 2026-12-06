@@ -447,6 +447,14 @@ if (!LIVE) {
     assert.equal(await page.locator('.hoodbar-modes button:visible').count(), 5);
     assert.equal(await page.locator('.hoodbar [data-mode="auto"] .long').textContent(), 'Auto');
     assert.equal(await page.evaluate(() => window.wnit.map.getPaintProperty('world-regions', 'fill-opacity').at(-1)), 0);
+    // around the city the counties stay, with their names; the city is cut out of them, so its
+    // neighborhoods are the only colors and names there
+    assert.ok((await page.evaluate(() => window.wnit.map.getPaintProperty('world-districts', 'fill-opacity').at(-1))) > 0);
+    const order = await page.evaluate(() => window.wnit.map.getStyle().layers.map((l) => l.id));
+    const at = (id) => order.indexOf(id);
+    assert.ok(at('world-districts') >= 0 && at('world-districts') < at('hoods-mask') && at('hoods-mask') < at('hoods-fill-1'), order.join(' '));
+    assert.ok(at('world-district-labels') < at('hoods-label-1'), "the city's names win a tight spot");
+    await page.waitForFunction(() => JSON.stringify(window.wnit.map.getFilter('world-district-labels') || '').startsWith('["!",["within"'));
   });
 
   // Out of town and at sea, the world map answers alone: no OpenStreetMap lookup at all.

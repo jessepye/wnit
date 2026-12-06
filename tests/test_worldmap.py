@@ -142,12 +142,21 @@ class Land(unittest.TestCase):
         self.assertEqual(districts['Mostly North']['region'], 'North', 'the state it overlaps most')
         self.assertEqual((districts['Borderland']['region'], districts['Borderland']['country']), ('East', 'Eastland'), 'in its own country')
         self.assertEqual(districts['Isle']['region'], 'East', 'the nearest state')
-        # a point for each county's name, inside it
+        # a point for each county's name, inside it, with the county's size (bigger ones are named first)
         labels = {f['properties']['name']: f['geometry']['coordinates'] for f in layers['district-labels']}
         self.assertEqual(set(labels), set(districts))
-        self.assertEqual(set(layers['district-labels'][0]['properties']), {'name'})
+        self.assertEqual(set(layers['district-labels'][0]['properties']), {'name', 'area'})
         self.assertEqual(labels['Upper'], [0.5, 1.5], 'the middle of a square')
         self.assertTrue(box(4.1, 0.5, 4.2, 0.6).contains(shapely.Point(labels['Isle'])))
+        # and one for each state's
+        states = {f['properties']['name']: f['properties']['area'] for f in layers['region-labels']}
+        self.assertEqual(set(states), set(regions))
+        self.assertGreater(states['North'], states['Orphan'])
+
+    def test_area_km2(self):
+        self.assertEqual(world.area_km2(box(0, 0, 1, 1)), 12392, 'a square degree at the equator')
+        self.assertAlmostEqual(world.area_km2(box(0, 59.5, 1, 60.5)), 12392 / 2, delta=5, msg='half that at 60°')
+        self.assertEqual(world.area_km2(shapely.Polygon()), 0)
 
     def test_label_point_is_inside_odd_shapes(self):
         # a C shape: its middle is outside it
@@ -247,9 +256,12 @@ class WholeBuild(unittest.TestCase):
                 return {layer['properties']['layer']: sorted(f['properties']['name'] for f in layer['features'])
                         for layer in tile['features']}
 
-            self.assertEqual(names(3, 1, 3), {'countries': ['Bigland'], 'regions': ['Big State', 'Small State'], 'seas': ['Gulf']})
-            self.assertEqual(names(5, 7, 13), {'regions': ['Big State'], 'seas': ['Gulf']}, 'no countries past zoom 3, no counties before 6')
-            self.assertEqual(names(6, 14, 26), {'regions': ['Big State'], 'districts': ['Big County']})
+            self.assertEqual(names(3, 1, 3), {'countries': ['Bigland'], 'regions': ['Big State', 'Small State'], 'seas': ['Gulf'],
+                                              'region-labels': ['Big State', 'Small State']})
+            self.assertEqual(names(5, 7, 13), {'regions': ['Big State'], 'seas': ['Gulf'], 'region-labels': ['Big State']},
+                             'no countries past zoom 3, no counties before 6')
+            self.assertEqual(names(6, 14, 26), {'regions': ['Big State'], 'districts': ['Big County'], 'region-labels': ['Big State']},
+                             "the state's name point (-100, 31), to zoom 6")
             self.assertEqual(names(8, 56, 105), {'regions': ['Big State'], 'districts': ['Big County']}, 'every layer down to zoom 8')
             # the county's name point (-100, 31): from zoom 7, in the tile it's in
             self.assertEqual(names(7, 28, 52), {'regions': ['Big State'], 'districts': ['Big County'], 'district-labels': ['Big County']})

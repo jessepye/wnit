@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { THEME } from '../src/hoodmap.js';
 import { openPmtilesFile } from './helpers.mjs';
-import { WORLD_FILL, createWorldLayers, createWorldLookup, opacities, pickName, tilesOver, worldUrl } from '../src/worldmap.js';
+import { WORLD_FILL, createWorldLayers, createWorldLookup, nameLayer, opacities, pickName, tilesOver, worldUrl } from '../src/worldmap.js';
 
 const at = (href) => new URL(href);
 
@@ -27,21 +27,19 @@ test('worldUrl: ?world= on localhost, relative to the page; empty turns it off',
   assert.equal(worldUrl('https://d123.cloudfront.net/hoods/', at('http://127.0.0.1:8000/?world=')), '');
 });
 
-test('opacities: countries far out, then states, counties closer in, handed over to a city map up close', () => {
+test('opacities: countries far out, then states, counties closer in, each level named while it shows', () => {
   const t = WORLD_FILL.light;
   const o = opacities(t);
   const stops = (expr) => expr.slice(3); // ['interpolate', ['linear'], ['zoom'], z, v, z, v...]
   assert.deepEqual(stops(o['world-countries']), [3, t.land, 4, 0]);
   assert.deepEqual(stops(o['world-regions']), [3, 0, 4, t.land, 6, t.land, 7, 0]);
-  assert.deepEqual(stops(o['world-districts']), [6, 0, 7, t.land], 'counties stay at every zoom');
+  assert.deepEqual(stops(o['world-districts']), [6, 0, 7, t.land], 'counties stay at every zoom (a city is cut out of them, not faded)');
   assert.equal(o['world-seas'], undefined, 'water stays plain');
-  const dimmed = opacities(t, { dimmed: true });
-  assert.deepEqual(stops(dimmed['world-districts']), [6, 0, 7, t.land, 8, t.land, 9, 0]);
-  // county names come in with the county tints, and leave with them where a city map takes over
-  assert.deepEqual(stops(o['world-district-labels']), [7.8, 0, 8.1, 1]);
-  assert.deepEqual(stops(dimmed['world-district-labels']), [7.8, 0, 8.1, 1, 9, 0], 'gone by 9, with the county tints');
+  // state names while states show, county names once counties do: one level's names at a time
+  assert.deepEqual(stops(o['world-region-labels']), [3.3, 0, 3.7, 1, 6.6, 1, 7, 0]);
+  assert.deepEqual(stops(o['world-district-labels']), [7, 0, 7.3, 1]);
   // every fade's zooms go up (MapLibre rejects them otherwise)
-  for (const expr of [...Object.values(o), ...Object.values(dimmed)]) {
+  for (const expr of Object.values(o)) {
     const z = stops(expr).filter((_, i) => i % 2 === 0);
     assert.deepEqual(z, [...z].sort((a, b) => a - b), JSON.stringify(expr));
     assert.equal(new Set(z).size, z.length);
@@ -76,9 +74,9 @@ function fakeMap(layerIds) {
   const handlers = {};
   const styleLayers = (ids) => ids.map((id) => ({
     id,
-    type: id === 'waterway' ? 'line' : id === 'place' || id.startsWith('hoods-label') ? 'symbol' : 'fill',
-    source: 'openmaptiles',
-    'source-layer': id.startsWith('hoods-') ? undefined : id,
+    type: id === 'background' ? 'background' : id === 'waterway' ? 'line' : /place|label/.test(id) ? 'symbol' : 'fill',
+    source: id.startsWith('hoods-') ? 'hoods' : 'openmaptiles',
+    'source-layer': id.startsWith('hoods-') ? undefined : id.startsWith('label_') ? 'place' : id,
     paint: id === 'water' ? { 'fill-color': '#9ecdf3' } : {},
   }));
   let layers = styleLayers(layerIds);
@@ -93,6 +91,7 @@ function fakeMap(layerIds) {
     },
     layout: {},
     paint: {},
+    filters: {},
     on(name, fn) {
       (handlers[name] ||= []).push(fn);
     },
@@ -115,11 +114,14 @@ function fakeMap(layerIds) {
     setPaintProperty(id, k, v) {
       this.paint[id] = { ...this.paint[id], [k]: v };
     },
+    setFilter(id, f) {
+      this.filters[id] = f;
+    },
     ids: () => layers.map((l) => l.id),
   };
 }
 
-function fakePmtiles({ missing = false } = {}) {
+function fakePmtiles({ missing = false, layers = ['countries', 'regions', 'districts', 'seas', 'region-labels', 'district-labels'] } = {}) {
   const added = [];
   globalThis.pmtiles = {
     Protocol: class {
@@ -136,14 +138,17 @@ function fakePmtiles({ missing = false } = {}) {
         if (missing) throw new Error('HTTP 404');
         return { maxZoom: 8 };
       }
+      async getMetadata() {
+        return { vector_layers: layers.map((id) => ({ id })) };
+      }
     },
   };
   return added;
 }
 
-test('createWorldLayers: under the city maps, water drawn again over the land tints, county names under the town names', async () => {
+test('createWorldLayers: tints right on the land (under water, parks and a city cut-out), names under the town names', async () => {
   fakePmtiles();
-  const map = fakeMap(['background', 'park', 'water', 'landuse_residential', 'waterway', 'hoods-fill-1', 'building', 'hoods-label-1', 'place']);
+  const map = fakeMap(['background', 'hoods-mask', 'park', 'water', 'landuse_residential', 'waterway', 'hoods-fill-1', 'building', 'hoods-label-1', 'label_state', 'place']);
   let ready = 0;
   const world = createWorldLayers(map, { url: 'https://cdn.test/world/world.pmtiles', lib: { addProtocol() {} }, onReady: () => ready++ });
   map.fire('style.load');
@@ -152,30 +157,62 @@ test('createWorldLayers: under the city maps, water drawn again over the land ti
   assert.equal(ready, 1);
   assert.deepEqual(map.getSource('world'), { type: 'vector', url: 'pmtiles://https://cdn.test/world/world.pmtiles' });
   assert.deepEqual(map.ids(), [
-    'background', 'park', 'water', 'landuse_residential', 'waterway',
-    'world-countries', 'world-regions', 'world-districts', 'world-water', 'hoods-fill-1', 'building',
-    'world-district-labels', 'hoods-label-1', 'place',
+    'background', 'world-countries', 'world-regions', 'world-districts', 'hoods-mask', 'park', 'water', 'landuse_residential',
+    'waterway', 'hoods-fill-1', 'building', 'world-district-labels', 'world-region-labels', 'hoods-label-1', 'label_state', 'place',
   ]);
-  const names = map.getLayer('world-district-labels');
-  assert.equal(names['source-layer'], 'district-labels');
-  assert.deepEqual(names.layout['text-field'], ['get', 'name']);
+  const counties = map.getLayer('world-district-labels');
+  assert.equal(counties['source-layer'], 'district-labels');
+  assert.deepEqual(counties.layout['text-field'], ['get', 'name']);
+  assert.equal(counties.minzoom, 7);
   assert.equal(map.paint['world-district-labels']['text-opacity'].at(-1), 1);
-  assert.equal(map.getLayer('world-water')['source-layer'], 'water');
-  assert.deepEqual(map.getLayer('world-water').paint, { 'fill-color': '#9ecdf3' });
+  const states = map.getLayer('world-region-labels');
+  assert.equal(states['source-layer'], 'region-labels');
+  assert.deepEqual([states.minzoom, states.maxzoom], [3.3, 7]);
   assert.equal(map.layout['world-regions'].visibility, 'visible');
+  assert.equal(map.layout.label_state.visibility, 'none', "ours instead of the basemap's state names");
+  assert.equal(map.layout.place, undefined, 'town names untouched');
+
+  // the cities with a map: no names of ours there
+  const austin = { type: 'MultiPolygon', coordinates: [[[[-98, 30], [-97, 30], [-97, 31], [-98, 30]]]] };
+  world.setCoverage(austin);
+  assert.deepEqual(map.filters['world-district-labels'], ['!', ['within', austin]]);
+  assert.deepEqual(map.filters['world-region-labels'], ['!', ['within', austin]]);
+  world.setCoverage({ type: 'MultiPolygon', coordinates: [] });
+  assert.equal(map.filters['world-district-labels'], null, 'none loaded: no filter');
+  world.setCoverage(austin);
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-water', 'world-district-labels']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-district-labels', 'world-region-labels']) assert.equal(map.layout[id].visibility, 'none');
+  assert.equal(map.layout.label_state.visibility, 'visible', "Off: the basemap's state names are back");
   world.setVisible(true);
-  world.setDimmed(true);
-  assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0, 'faded out up close');
-  assert.equal(map.paint['world-district-labels']['text-opacity'].at(-1), 0, 'names too');
 
-  // a new style (light/dark switch): drawn again, as it was (dimmed, here)
+  // a new style (light/dark switch): drawn again, as it was
   map.paint = {};
+  map.filters = {};
   map.newStyle(['background', 'water', 'waterway', 'building', 'place']);
-  assert.deepEqual(map.ids(), ['background', 'water', 'world-countries', 'world-regions', 'world-districts', 'world-water', 'waterway', 'building', 'world-district-labels', 'place']);
-  assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), 0);
+  assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
+  assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), WORLD_FILL.light.land);
+  assert.deepEqual(map.filters['world-district-labels'], ['!', ['within', austin]], 'the cities still left out');
+});
+
+test("createWorldLayers: an older file with no state names keeps the basemap's", async () => {
+  fakePmtiles({ layers: ['countries', 'regions', 'districts', 'seas', 'district-labels'] });
+  const map = fakeMap(['background', 'water', 'label_state', 'place']);
+  const world = createWorldLayers(map, { url: 'https://cdn.test/world/old.pmtiles', lib: { addProtocol() {} } });
+  map.fire('style.load');
+  await world.loaded;
+  assert.equal(world.available, true);
+  assert.equal(map.layout.label_state.visibility, 'visible');
+});
+
+test('nameLayer: states and counties written like a city map\'s names', () => {
+  const t = THEME.dark;
+  const l = nameLayer('x', 'district-labels', { minzoom: 7, size: 10, spacing: 0.08, padding: 6 }, t);
+  assert.equal(l.maxzoom, undefined);
+  assert.deepEqual(l.layout['text-font'], ['Noto Sans Bold']);
+  assert.equal(l.layout['text-transform'], 'uppercase');
+  assert.deepEqual([l.paint['text-color'], l.paint['text-halo-color']], [t.text, t.halo], "the city maps' colors");
+  assert.deepEqual(l.layout['symbol-sort-key'], ['-', ['to-number', ['get', 'area']]], 'bigger places first');
 });
 
 test('createWorldLayers: no file (yet) -> nothing drawn, not available', async () => {
