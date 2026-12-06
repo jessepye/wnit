@@ -14,7 +14,8 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🪜 **Always an answer:** neighborhood → the town you're in → the county (with the nearest town) → state → country → ocean/sea
 - ❓ The **?** button explains *why* that name, lists every level the spot belongs to, and **compares the sources** side by side. Pick one to switch.
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
-- ✋ Tap anywhere to move the pin (dragging always moves the map); search an address, or paste `lat, lon`. The × on the card (or Esc) clears it
+- ✋ Tap anywhere to move the pin (dragging always moves the map), or paste `lat, lon` in the search box. The × on the card (or Esc) clears it
+- 🔎 **Search as you type:** neighborhoods, towns, counties, states and countries show up with the first letters, nearby ones first, from WNIT's own index (no server to wait for); addresses and streets join in from Photon a moment later. Arrow keys and Enter, or tap; the box remembers your last five places
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
@@ -41,7 +42,8 @@ Every spot in a covered city (Austin, Houston, Seattle, 16 Bay Area cities, Berl
 | **Best guess** (default) | Everywhere | Yes | WNIT's own neighborhood map where it has one (a few cities), naming the shape you see at that zoom; elsewhere the map label nearest the pin; outlines from OSM or Zillow boundaries with that name; without a label, OSM's address lookup (Zillow breaks ties); sea names at sea |
 | Map labels (OpenStreetMap) | Cities worldwide | No (points) | Read from the same vector tiles the map draws, so usually no extra download |
 | OpenStreetMap · Nominatim | Everywhere | Where mappers drew them | Public API, ≤ 1 request/s |
-| OpenStreetMap · Photon (komoot) | Everywhere | No | Public API |
+| OpenStreetMap · Photon (komoot) | Everywhere | No | Public API; also addresses and streets in search as you type |
+| GeoNames | Towns of 1,000+ people worldwide | No | In WNIT's search index (`scripts/search/`), with the world map's countries, states and counties and the city maps' neighborhoods |
 | Zillow neighborhoods (2015) | 6,957 neighborhoods in 151 US cities | Yes | Static files in `data/zillow/`, no API |
 | Esri World Geocoder | Everywhere | No | Public endpoint without a key; experimental |
 | IHO Sea Areas (Marine Regions) | All oceans and seas | (not drawn) | Static file `data/seas.json`, only used when nothing on land fits |
@@ -100,10 +102,10 @@ To try it locally without an account: `http://localhost:8000/?adClient=ca-pub-12
 ## Test it
 
 ```sh
-npm test           # 150 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch
-npm run e2e        # 30 browser scenarios with recorded answers (needs Playwright, see below)
+npm test           # 169 unit tests (Node 18+, no installs): naming rules, every source, map labels, the fallback ladder, the cache, the cost breaker, the neighborhood map, the world map and its answers, map colors and contrast, the ads switch, search as you type and its index
+npm run e2e        # 35 browser scenarios with recorded answers (needs Playwright, see below)
 npm run e2e:live   # a few scenarios against the real services, gently
-npm run test:py    # 48 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map
+npm run test:py    # 57 tests of the map builders (Python with shapely + numpy): tiles, the city rule, the AWS builder, the world map and the places search finds
 ```
 
 Playwright, once per machine: `npm i -D playwright && npx playwright install chromium`
@@ -124,6 +126,7 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 - **`src/hood.js`**: reads OSM's address levels, demotes admin codes ("Manhattan Community Board 7", "RW 05", "Kitazawa 2"), and does point-in-polygon geometry.
 - **`src/nominatim.js`**: polite fetching: one request at a time, spaced out, cached, stale requests dropped.
 - **`src/app.js`**: the map, card, "?" panel, search and share. **`src/ads.js`**: the banner and its off switch.
+- **`src/search.js`**: search as you type: reads WNIT's search index a small file at a time (named by the first letters typed), ranks what matches by how well known and how near the map it is, asks Photon for addresses after a pause, and merges the two. The index is built by **`scripts/search/build.mjs`** from the world map's places (`scripts/worldmap/build.py --places`: countries, states, counties and GeoNames' towns) and every city map's neighborhoods; a daily GitHub Action (`search-index.yml`) puts it on CloudFront. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#search-as-you-type) has the details.
 - **`src/mapstyle.js`**: the basemap style and its day and night palettes. **`src/theme.js`**: light/dark, following the system unless the top-bar button says otherwise.
 - **`src/hoodmap.js`**: the neighborhood map: draws the cities in `data/hoods/` (listed in `index.json`) under the streets, picks the level by zoom, and answers "which shapes is this spot in?". Built by **`scripts/hoodmap/`** (`fetch.py` picks the city's area and downloads the inputs, `build.py` makes the shapes, `add-city.sh` does both for a new city; see [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md)).
 - **`scripts/build-data.mjs`**: rebuilds `data/` from npm packages:
@@ -135,10 +138,10 @@ pin ──► chosen source ──► Report {neighborhoods, town (in / near), c
 
 ## Rules of the free services (please keep them)
 
-- **Nominatim** ([policy](https://operations.osmfoundation.org/policies/nominatim/)): at most 1 request/second **for the whole app**, attribution shown, no search-as-you-type. A lookup uses 1–3 requests, triggered by the user; the "?" comparison reuses them. If WNIT gets real traffic, put a caching API in front (Roadmap, Phase 3).
-- **Photon / Esri** are only queried when you pick them or open the "?" comparison. Esri's keyless endpoint is undocumented territory for public apps, so it's labeled experimental.
+- **Nominatim** ([policy](https://operations.osmfoundation.org/policies/nominatim/)): at most 1 request/second **for the whole app**, attribution shown, no search-as-you-type (suggestions come from WNIT's own index and Photon; Nominatim only answers Enter when no suggestion was picked). A lookup uses 1–3 requests, triggered by the user; the "?" comparison reuses them. If WNIT gets real traffic, put a caching API in front (Roadmap, Phase 3).
+- **Photon** is asked for spots when you pick it or open the "?" comparison, and for search suggestions once three letters are typed: after a 150 ms pause in typing, at most one request every 250 ms, older ones cancelled, answers remembered. **Esri** is only queried when you pick it or open the comparison. Esri's keyless endpoint is undocumented territory for public apps, so it's labeled experimental.
 - **Privacy:** no accounts, and no cookies of WNIT's own. The coordinates you look up go to the services above to get names (through the lookup cache, when it's deployed, which keeps answers, not who asked); Zillow, neighborhood-map and sea lookups happen in your browser. In plain language: [privacy.html](privacy.html).
 
 ## Credits and licenses
 
-Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. The neighborhood map (`data/hoods/`) is derived from OpenStreetMap (ODbL), Wikidata (CC0) and, for the US cities, Zillow's neighborhood boundaries (CC BY-SA 3.0); see the licensing note in [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md). Country, state, province, county and district boundaries (the world map): [geoBoundaries](https://www.geoboundaries.org/) CGAZ v6 (Runfola et al. 2020), CC BY 4.0; the ocean that trims its seas: [Natural Earth](https://www.naturalearthdata.com/), public domain. MapLibre GL JS and PMTiles (both BSD-3-Clause) are vendored in `vendor/`. The test fixtures are recorded responses from those services.
+Map data and names © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org/) / [OpenMapTiles](https://openmaptiles.org/). Geocoding by [Nominatim](https://nominatim.org/), [Photon](https://photon.komoot.io/) (komoot) and [Esri](https://www.esri.com/). Towns and cities in search: [GeoNames](https://www.geonames.org/) (cities1000, March 2020), CC BY 4.0. Neighborhood boundaries © Zillow, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (via the [hoods](https://github.com/zeke/hoods) package), so `data/zillow/` is CC BY-SA 3.0 too. Sea areas: IHO Sea Areas v3, Flanders Marine Institute (2018), [marineregions.org](https://www.marineregions.org/), CC BY 4.0. The neighborhood map (`data/hoods/`) is derived from OpenStreetMap (ODbL), Wikidata (CC0) and, for the US cities, Zillow's neighborhood boundaries (CC BY-SA 3.0); see the licensing note in [docs/NEIGHBORHOOD-MAP.md](docs/NEIGHBORHOOD-MAP.md). Country, state, province, county and district boundaries (the world map): [geoBoundaries](https://www.geoboundaries.org/) CGAZ v6 (Runfola et al. 2020), CC BY 4.0; the ocean that trims its seas: [Natural Earth](https://www.naturalearthdata.com/), public domain. MapLibre GL JS and PMTiles (both BSD-3-Clause) are vendored in `vendor/`. The test fixtures are recorded responses from those services.

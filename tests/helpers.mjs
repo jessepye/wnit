@@ -51,6 +51,8 @@ export function mockBody(url) {
     return maybe(zoom === '18' ? `reverse-${area.name}` : `boundary-z${zoom}-${area.name}`) || NOMINATIM_ERROR();
   }
   if (u.hostname === 'photon.komoot.io') {
+    // search as you type (/api): one recorded answer, for an address in Austin
+    if (u.pathname === '/api') return /^1600 congress/i.test(u.searchParams.get('q')) ? maybe('photon-search-1600-congress') : EMPTY_FC;
     const area = areaAt(Number(u.searchParams.get('lat')), Number(u.searchParams.get('lon')));
     return (area && maybe(`photon-${area.name}`)) || EMPTY_FC;
   }

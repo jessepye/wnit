@@ -6,13 +6,25 @@
 import { startDebug } from './debug.js'; // first: with ?debug it starts listening before anything loads
 import { adNetwork, createAds } from './ads.js';
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
-import { apiBase, hoodsBase } from './config.js';
+import { apiBase, hoodsBase, searchBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
 import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
 import { createNominatim } from './nominatim.js';
+import {
+  cameraFor,
+  cityMapEntries,
+  createPhotonSearch,
+  createPlaceIndex,
+  createSuggester,
+  forgetPlaces,
+  kindLabel,
+  normalize,
+  recentPlaces,
+  rememberPlace,
+} from './search.js';
 import { createWorldLayers, createWorldLookup, worldUrl } from './worldmap.js';
 import {
   SOURCE_IDS,
@@ -708,17 +720,203 @@ els.locate.addEventListener('click', () => locate());
 
 // --------------------------------------------------------------- search
 
+// Suggestions as you type (src/search.js): WNIT's own index at once, Photon a moment later.
+// Enter takes the highlighted suggestion (the first, if none); with none, Nominatim, as before.
+const placeIndex = createPlaceIndex({ base: searchBase() });
+const photonSearch = createPhotonSearch();
+let suggestions = []; // what the list shows
+let listText = ''; // what it's for
+let active = -1; // the highlighted one
+let cityMapNames = { maps: null, entries: [] };
+
+/** The names on the city maps on the page (searched with the index: a new city's names show at once). */
+function pageEntries() {
+  const maps = hoodData.maps;
+  if (cityMapNames.maps?.length !== maps.length) cityMapNames = { maps, entries: maps.flatMap(({ meta, data }) => cityMapEntries(data, meta)) };
+  return cityMapNames.entries;
+}
+
+const suggester = createSuggester({
+  index: placeIndex,
+  photon: photonSearch,
+  extra: pageEntries,
+  view: () => {
+    const c = map.getCenter();
+    return { center: { lat: c.lat, lon: c.lng }, zoom: map.getZoom() };
+  },
+  onUpdate: ({ text, items, waiting }) => {
+    if (text !== els.q.value || document.activeElement !== els.q) return;
+    showSuggestions(items, { waiting, text });
+  },
+});
+
+const KIND_ICON = {
+  hood: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z"/><path d="M9 4v13.5M15 6.5V20"/>',
+  city: '<path d="M3 21h18M5 21V9l5-3v15M10 21V4l7 4v13M14 10h0M14 14h0M7 12h0M7 16h0"/>',
+  town: '<path d="M3 21h18M5 21v-8l6-5 6 5v8M10 21v-5h2v5"/>',
+  county: '<path d="M4 5h16v14H4Z" stroke-dasharray="3 2.5"/>',
+  state: '<path d="M4 5h16v14H4Z" stroke-dasharray="3 2.5"/>',
+  country: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  place: '<path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+};
+
+function icon(kind) {
+  const svg = KIND_ICON[kind] || KIND_ICON.place;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`;
+}
+
+/** The list under the box: suggestions, recent places, or a message. */
+function showSuggestions(items, { waiting = false, text = '', recent = false, empty = '' } = {}) {
+  suggestions = items;
+  listText = recent ? '' : text;
+  active = -1;
+  els.results.replaceChildren();
+  els.results.dataset.mode = recent ? 'recent' : 'suggest';
+  if (recent && items.length) {
+    const head = el('li', 'results-head');
+    head.setAttribute('role', 'presentation');
+    head.append(el('span', '', 'Recent'));
+    const clear = el('button', 'link-btn', 'Clear');
+    clear.type = 'button';
+    clear.tabIndex = -1;
+    clear.addEventListener('click', () => {
+      forgetPlaces(storage);
+      hideResults();
+      els.q.focus();
+    });
+    head.append(clear);
+    els.results.append(head);
+  }
+  items.forEach((s, i) => {
+    const li = el('li', 'result');
+    li.id = `result-${i}`;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+    li.dataset.kind = s.kind;
+    li.dataset.from = recent ? 'recent' : s.from || '';
+    const glyph = el('span', 'result-icon');
+    glyph.innerHTML = icon(recent ? 'recent' : s.kind);
+    const words = el('span', 'result-text');
+    const name = el('span', 'result-name');
+    highlight(name, s.name, text);
+    words.append(name, el('span', 'result-where', [kindLabel(s), s.where].filter(Boolean).join(' · ')));
+    li.append(glyph, words);
+    // (pointerdown, so the box keeps focus and the keyboard stays up on phones)
+    li.addEventListener('pointerdown', (e) => e.preventDefault());
+    li.addEventListener('click', () => pick(s));
+    els.results.append(li);
+  });
+  if (waiting && !items.length) els.results.append(el('li', 'empty', 'Searching…'));
+  else if (!items.length && empty) els.results.append(el('li', 'empty', empty));
+  const open = els.results.childElementCount > 0;
+  els.results.hidden = !open;
+  els.q.setAttribute('aria-expanded', String(open));
+  els.q.removeAttribute('aria-activedescendant');
+  els.search.toggleAttribute('data-waiting', waiting);
+}
+
+/** The typed part of a name in normal weight, the rest bold (like most search boxes). */
+function highlight(node, name, text) {
+  const typed = text.trim().length;
+  const same = typed && normalize(name.slice(0, typed)) === normalize(text.trim());
+  if (!same) {
+    node.append(el('b', '', name));
+    return;
+  }
+  node.append(name.slice(0, typed), el('b', '', name.slice(typed)));
+}
+
+function setActive(i) {
+  const rows = els.results.querySelectorAll('[role="option"]');
+  if (!rows.length) return;
+  active = (i + rows.length) % rows.length;
+  rows.forEach((row, j) => row.setAttribute('aria-selected', String(j === active)));
+  rows[active].scrollIntoView({ block: 'nearest' });
+  els.q.setAttribute('aria-activedescendant', rows[active].id);
+}
+
+/** Go to a suggestion: the pin there, the map around it, its name in the box. */
+function pick(s) {
+  suggester.cancel();
+  rememberPlace(storage, s);
+  hideResults();
+  els.q.value = s.name;
+  els.q.blur();
+  go({ lat: s.lat, lon: s.lon }, cameraFor(s));
+}
+
+function showRecent() {
+  const recent = recentPlaces(storage);
+  if (recent.length) showSuggestions(recent, { recent: true });
+  else hideResults();
+}
+
+els.q.setAttribute('role', 'combobox');
+els.q.setAttribute('aria-autocomplete', 'list');
+els.q.setAttribute('aria-controls', 'results');
+els.q.setAttribute('aria-expanded', 'false');
+els.results.setAttribute('role', 'listbox');
+els.results.setAttribute('aria-label', 'Suggestions');
+
+let warmed = false;
+els.q.addEventListener('focus', () => {
+  // Ready for the first letter: the index's list of files, and a connection to Photon.
+  placeIndex.prefetch();
+  if (!warmed) {
+    warmed = true;
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: photonSearch.baseUrl, crossOrigin: 'anonymous' }));
+  }
+  if (!els.q.value.trim()) showRecent();
+  else suggester.input(els.q.value);
+});
+
+els.q.addEventListener('input', () => {
+  const text = els.q.value;
+  if (!text.trim() || parseLatLon(text)) {
+    suggester.cancel();
+    if (!text.trim()) showRecent();
+    else hideResults();
+    return;
+  }
+  suggester.input(text);
+});
+
+els.q.addEventListener('blur', () => {
+  // (a tap on the map or elsewhere: put the list away)
+  setTimeout(() => {
+    if (document.activeElement !== els.q) hideResults();
+  }, 0);
+});
+
+els.q.addEventListener('keydown', (e) => {
+  if (els.results.hidden || !suggestions.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+  }
+});
+
 els.search.addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = els.q.value.trim();
   if (!q) return;
-  hideResults();
   const ll = parseLatLon(q);
   if (ll) {
+    hideResults();
     els.q.blur();
     go(ll);
     return;
   }
+  // Enter: the highlighted suggestion, else the first, from a list for what's typed now
+  // (typed fast? the instant part first: it takes a moment at most)
+  if (listText !== els.q.value) await suggester.input(els.q.value);
+  if (!els.results.hidden && suggestions.length && listText === els.q.value) {
+    pick(suggestions[Math.max(active, 0)]);
+    return;
+  }
+  suggester.cancel();
+  hideResults();
   els.search.setAttribute('aria-busy', 'true');
   try {
     let viewbox;
@@ -726,52 +924,41 @@ els.search.addEventListener('submit', async (e) => {
       const b = map.getBounds();
       viewbox = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].map((n) => n.toFixed(4)).join(',');
     }
-    const results = await nominatim.search(q, { viewbox });
-    if (!results.length) showResults([], `No matches for “${q}”. Try adding a city or country.`);
-    else if (results.length === 1) choose(results[0]);
-    else showResults(results);
+    const results = (await nominatim.search(q, { viewbox })).map(fromNominatim);
+    if (results.length === 1) pick(results[0]);
+    else showSuggestions(results, { text: q, empty: `No matches for “${q}”. Try adding a city or country.` });
   } catch {
-    showResults([], 'Search is unavailable right now. Try again in a moment.');
+    showSuggestions([], { empty: 'Search is unavailable right now. Try again in a moment.' });
   } finally {
     els.search.removeAttribute('aria-busy');
   }
 });
 
-function choose(r) {
-  hideResults();
-  els.q.blur();
-  let bbox;
+/** A Nominatim result as a suggestion. */
+function fromNominatim(r) {
+  const [first, ...rest] = String(r.display_name || '').split(', ');
+  let bbox = null;
   if (r.boundingbox) {
     const [s, n, w, e] = r.boundingbox.map(Number);
-    bbox = [[w, s], [e, n]];
+    bbox = [w, s, e, n];
   }
-  go({ lat: Number(r.lat), lon: Number(r.lon) }, { bbox });
-}
-
-function showResults(results, emptyText) {
-  els.results.replaceChildren();
-  if (!results.length) els.results.append(el('li', 'empty', emptyText));
-  for (const r of results) {
-    const btn = el('button', '', r.display_name);
-    btn.type = 'button';
-    btn.addEventListener('click', () => choose(r));
-    const li = el('li');
-    li.append(btn);
-    els.results.append(li);
-  }
-  els.results.hidden = false;
-  els.results.querySelector('button')?.focus();
+  return { name: first || r.name || 'Here', where: rest.join(', '), kind: 'place', lat: Number(r.lat), lon: Number(r.lon), bbox, from: 'nominatim' };
 }
 
 function hideResults() {
   els.results.hidden = true;
+  els.q.setAttribute('aria-expanded', 'false');
+  els.q.removeAttribute('aria-activedescendant');
+  els.search.removeAttribute('data-waiting');
 }
 
 // Esc: close the search results, else leave the search box, else clear the spot.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || els.about.open) return;
-  if (!els.results.hidden) hideResults();
-  else if (document.activeElement === els.q) els.q.blur();
+  if (!els.results.hidden) {
+    suggester.cancel();
+    hideResults();
+  } else if (document.activeElement === els.q) els.q.blur();
   else clearSpot();
 });
 

@@ -4,9 +4,11 @@ seas trimmed to the coast, and, where tippecanoe is installed, the finished file
   python3 -m unittest discover -s tests -p 'test_*.py'      (needs shapely + numpy)
 """
 import importlib.util
+import io
 import json
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -175,6 +177,87 @@ class Land(unittest.TestCase):
             rows = [json.loads(line) for line in files['countries'].read_text().splitlines()]
         self.assertEqual([r['properties'] for r in rows], layers['countries'])
         self.assertEqual(shape(rows[0]['geometry']), box(0, 0, 2, 2), 'full detail: tippecanoe simplifies per zoom')
+
+
+def geonames_line(gid, name, lon, lat, fc='PPL', cc='WS', pop=5000, ascii_name=None, other=''):
+    """A line of GeoNames' cities1000.txt (19 columns, tab-separated)."""
+    cols = [gid, name, ascii_name or name, other, lat, lon, 'P', fc, cc, '', '', '', '', '', pop, '', '10', 'UTC', '2020-01-01']
+    return '\t'.join(str(c) for c in cols)
+
+
+class Places(Land):
+    """What search finds without asking anyone (build.places): the map's own shapes, and towns."""
+
+    def towns_tgz(self, lines):
+        path = self.src / 'cities1000.tgz'
+        data = ('\n'.join(lines) + '\n').encode()
+        with tarfile.open(path, 'w:gz') as tgz:
+            info = tarfile.TarInfo('package/cities1000.txt')
+            info.size = len(data)
+            tgz.addfile(info, io.BytesIO(data))
+        return path
+
+    def test_read_towns(self):
+        path = self.towns_tgz([
+            geonames_line(1, 'Big Town', 0.5, 1.5, fc='PPLA', pop=2_000_000, other='BT,Bigtown,GRANDE VILLE,Біґ'),
+            geonames_line(2, 'Småby', 0.5, 0.5, ascii_name='Smaby', other='SM'),
+            geonames_line(3, 'Old Fort', 1.5, 1.5, fc='PPLH'),
+            geonames_line(4, 'Far Town', 50.5, 50.5, cc='FA'),
+            'a broken line',
+        ])
+        towns = list(world.read_towns(path))
+        self.assertEqual([t['name'] for t in towns], ['Big Town', 'Småby', 'Far Town'], 'not historical places, not broken lines')
+        self.assertEqual(towns[0], {'id': 1, 'name': 'Big Town', 'ascii': 'Big Town', 'alias': ['BT'], 'fc': 'PPLA', 'cc': 'ws',
+                                    'pop': 2_000_000, 'll': [0.5, 1.5]})
+        self.assertEqual(towns[1]['alias'], [], 'short names only for big cities')
+        self.assertEqual(towns[1]['ascii'], 'Smaby')
+        self.assertEqual([t['name'] for t in world.read_towns(path, bbox=(-1, -1, 3, 3))], ['Big Town', 'Småby'])
+
+    def test_locate_inside_or_nearest(self):
+        geoms = [box(0, 0, 1, 1), box(2, 0, 3, 1)]
+        points = [shapely.Point(0.5, 0.5), shapely.Point(2.5, 0.5), shapely.Point(1.05, 0.5), shapely.Point(1.5, 0.5)]
+        self.assertEqual(world.locate(points, geoms), [0, 1, 0, None], 'just off a coast: the nearest; out at sea: none')
+        self.assertEqual(world.locate([], geoms), [])
+        self.assertEqual(world.locate(points[:1], []), [None])
+
+    def test_place_bbox_leaves_out_specks(self):
+        us = shapely.MultiPolygon([box(-125, 25, -67, 49), box(-160, 19, -155, 22), box(172, 52, 173, 53)])
+        self.assertEqual(world.place_bbox(us), [-125.0, 25.0, -67.0, 49.0], 'the mainland, not islands across the date line')
+        two = shapely.MultiPolygon([box(0, 0, 10, 10), box(20, 0, 24, 4)])
+        self.assertEqual(world.place_bbox(two), [0.0, 0.0, 24.0, 10.0], 'a part a tenth the size or more counts')
+        self.assertIsNone(world.place_bbox(shapely.Polygon()))
+
+    def test_places(self):
+        shapes = {}
+        layers = world.land_layers(self.src, shapes=shapes)
+        self.assertEqual(set(shapes), {'countries', 'regions', 'districts'})
+        self.assertEqual(len(shapes['districts']), len(layers['districts']))
+        path = self.towns_tgz([
+            geonames_line(1, 'Upton', 0.5, 1.5),                       # in Upper, North, Westland
+            geonames_line(2, 'Shore', 4.05, 1.0, cc='ES'),             # just off Eastland's coast
+            geonames_line(3, 'Nowhere', 30, 30, cc='XX'),              # at sea
+            geonames_line(4, 'Méze', 0.5, 0.5, ascii_name='Meze'),     # São Sul, in no county
+        ])
+        out = world.places(layers, shapes, world.read_towns(path))
+        self.assertEqual(out['version'], 1)
+        self.assertEqual([c['name'] for c in out['countries']], ['Westland', 'Eastland', 'Farland'])
+        west = out['countries'][0]
+        self.assertEqual(west['bbox'], [0.0, 0.0, 2.0, 2.0])
+        self.assertTrue(box(0, 0, 2, 2).contains(shapely.Point(west['ll'])))
+        self.assertAlmostEqual(west['km2'], 4 * 12392, delta=200)
+        self.assertEqual([r['name'] for r in out['regions']], ['North', 'São Sul', 'East', 'Orphan'])
+        self.assertEqual(out['regions'][0]['country'], 'Westland')
+        upper = next(d for d in out['districts'] if d['name'] == 'Upper')
+        self.assertEqual((upper['region'], upper['country']), ('North', 'Westland'))
+        self.assertEqual(set(upper), {'name', 'region', 'country', 'll', 'bbox', 'km2'})
+        towns = {t['name']: t for t in out['towns']}
+        self.assertEqual(towns['Upton'], {'id': 1, 'name': 'Upton', 'fc': 'PPL', 'cc': 'ws', 'pop': 5000, 'll': [0.5, 1.5],
+                                          'district': 'Upper', 'region': 'North', 'country': 'Westland'})
+        self.assertEqual((towns['Shore'].get('region'), towns['Shore'].get('country')), ('East', 'Eastland'))
+        self.assertNotIn('region', towns['Nowhere'])
+        self.assertNotIn('country', towns['Nowhere'])
+        self.assertEqual((towns['Méze']['ascii'], towns['Méze']['region']), ('Meze', 'São Sul'))
+        json.dumps(out)  # (all plain data)
 
 
 class UsCounties(unittest.TestCase):

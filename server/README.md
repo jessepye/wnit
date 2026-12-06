@@ -51,6 +51,7 @@ The neighborhood maps add, roughly:
 | S3 | a few hundred MB of maps: a few cents a month |
 | CloudFront | 1 TB a month free; city files are about 4× smaller compressed |
 | SQS, EventBridge | free at this volume |
+| The search index (`search/` in the same bucket, uploaded by GitHub Actions) | about 4 cents of S3 uploads each time it changes (about 7,000 small files), so at most about $1 a month if it changed daily; storing it (24 MB) is a fraction of a cent. Browsers keep its files, so serving it is a sliver of CloudFront's free 1 TB |
 | The cost breaker | free: a tiny Lambda every 5 minutes, and AWS Budgets without actions cost nothing |
 
 ## One-time setup (about 30 minutes)

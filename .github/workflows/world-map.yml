@@ -4,6 +4,11 @@
 # for it (src/worldmap.js). Until it's there the site shows no world map and asks
 # OpenStreetMap, as before.
 #
+# The same shapes name the places search finds (build.py --places: countries, states,
+# counties, and GeoNames' towns with the state and county each is in), uploaded as
+# world/places.json.gz; when this is done, "Search index" (search-index.yml) runs and
+# makes the search index from them.
+#
 # Runs after a merge to main that changes the build, and by hand: Actions -> World map ->
 # Run workflow. About 15 minutes.
 #
@@ -71,7 +76,7 @@ jobs:
         run: python -m unittest tests.test_worldmap
 
       - name: Build
-        run: python scripts/worldmap/build.py
+        run: python scripts/worldmap/build.py --places scripts/worldmap/out/places.json
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -91,5 +96,10 @@ jobs:
           # range notice the change), and CloudFront is told to drop its copy.
           aws s3 cp scripts/worldmap/out/world.pmtiles "s3://$bucket/world/world.pmtiles" \
             --content-type application/vnd.pmtiles --cache-control 'public, max-age=86400' --only-show-errors
+          # The places, for the search index's build (not read by the site)
+          gzip -9 -c scripts/worldmap/out/places.json > scripts/worldmap/out/places.json.gz
+          aws s3 cp scripts/worldmap/out/places.json.gz "s3://$bucket/world/places.json.gz" \
+            --content-type application/gzip --cache-control 'public, max-age=3600' --only-show-errors
           aws cloudfront create-invalidation --distribution-id "$(resource HoodsCdn)" --paths '/world/*' > /dev/null
           echo "World map uploaded ($(du -h scripts/worldmap/out/world.pmtiles | cut -f1)): world/world.pmtiles, next to the city maps" >> "$GITHUB_STEP_SUMMARY"
+          echo "Places for search uploaded ($(du -h scripts/worldmap/out/places.json.gz | cut -f1)): world/places.json.gz" >> "$GITHUB_STEP_SUMMARY"

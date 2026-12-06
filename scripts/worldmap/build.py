@@ -7,6 +7,7 @@ and the named seas, to name the water (not drawn).
   scripts/worldmap/fetch.sh                      # the inputs, once (about 1.3 GB)
   python3 scripts/worldmap/build.py              # -> scripts/worldmap/out/world.pmtiles
   python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
+  python3 scripts/worldmap/build.py --places out/places.json     # also what search finds (below)
 
 Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps;
 a state knows its country, and a county its state and country. Each state and county also
@@ -15,13 +16,20 @@ basemap already names countries). Seas are trimmed to the coast, so a pin on lan
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
 data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
+
+With --places, it also writes the places the site's search finds without asking anyone
+(scripts/search/build.mjs makes the search index from them): every country, state and county
+with the point its name goes on, its bounding box and size, and GeoNames' towns of 1,000 people
+or more (CC BY 4.0), each with the state and county it's in, by the same shapes the map has.
 """
 import argparse
+import io
 import json
 import math
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -258,10 +266,11 @@ def label_point(g):
     return [round(p.x, 4), round(p.y, 4)]
 
 
-def land_layers(src, bbox=None):
+def land_layers(src, bbox=None, shapes=None):
     """{layer: [properties]} in input order, colored: every shape with its country's name and
     code, a county with its state's name too, states and counties with their bounding box.
-    Plus 'region-labels' and 'district-labels': a GeoJSON point for each state's and county's name."""
+    Plus 'region-labels' and 'district-labels': a GeoJSON point for each state's and county's name.
+    `shapes`, a dict, gets each layer's simplified shapes, in the same order ({layer: [shape]})."""
     layers = {}
     countries = {}
     above = None  # the states: shapes and codes, to put each county in one
@@ -293,8 +302,115 @@ def land_layers(src, bbox=None):
             if cfg['of'] == layer:
                 layers[name] = label_points(props, geoms)
         layers[layer] = props
+        if shapes is not None:
+            shapes[layer] = geoms
         log(f'{layer}: {len(props)} shapes, colored in {time.time() - t:.0f} s')
     return layers
+
+
+# ----------------------------------------------------------------- places, for search
+
+# GeoNames' kinds of towns to leave out: abandoned, destroyed, historical, religious sites
+# and the like (https://www.geonames.org/export/codes.html, class P).
+SKIP_TOWNS = {'PPLH', 'PPLQ', 'PPLW', 'PPLCH', 'PPLR', 'PPLF', 'STLMT'}
+ALIAS_MIN_POP = 100_000   # short names people use for big cities ("NYC", "LA")
+
+
+def read_towns(path, bbox=None):
+    """GeoNames' towns of 1,000 people or more, from cities1000.txt in the npm package's .tgz
+    (fetch.sh): dicts with the name, its plain-letters spelling, the short all-caps names
+    of big cities among its other names, kind (feature code), country code, people, [lon, lat]."""
+    with tarfile.open(path) as tgz:
+        member = next(m for m in tgz.getmembers() if m.name.endswith('cities1000.txt'))
+        for line in io.TextIOWrapper(tgz.extractfile(member), encoding='utf-8'):
+            c = line.rstrip('\n').split('\t')
+            if len(c) < 15 or c[7] in SKIP_TOWNS:
+                continue
+            lon, lat = float(c[5]), float(c[4])
+            if bbox and not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]):
+                continue
+            pop = int(c[14] or 0)
+            alias = sorted({a for a in c[3].split(',') if 2 <= len(a) <= 5 and a.isascii() and a.isupper() and a.isalpha()}) \
+                if pop >= ALIAS_MIN_POP else []
+            yield {'id': int(c[0]), 'name': c[1], 'ascii': c[2], 'alias': alias, 'fc': c[7], 'cc': c[8].lower(),
+                   'pop': pop, 'll': [round(lon, 4), round(lat, 4)]}
+
+
+def locate(points, geoms, near=0.1):
+    """For each point, the index of the shape it's in, else of the nearest one within `near`
+    degrees (a town on a coast the simplified shapes cut off), else None."""
+    out = [None] * len(points)
+    if not points or not geoms:
+        return out
+    tree = shapely.STRtree(geoms)
+    for i, j in zip(*(a.tolist() for a in tree.query(points, predicate='intersects'))):
+        if out[i] is None:
+            out[i] = j
+    missing = [i for i, o in enumerate(out) if o is None]
+    if missing:
+        found, nearest = tree.query_nearest([points[i] for i in missing], max_distance=near)
+        for i, j in zip(found.tolist(), nearest.tolist()):
+            if out[missing[i]] is None:
+                out[missing[i]] = j
+    return out
+
+
+def place_bbox(g):
+    """[w, s, e, n] around a place's main parts: those at least a tenth the size of the biggest
+    (the US mainland, without the Aleutians that run it across the date line)."""
+    parts = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if not q.is_empty]
+    if not parts:
+        return None
+    big = max(q.area for q in parts)
+    w, s, e, n = shapely.GeometryCollection([q for q in parts if q.area >= big / 10]).bounds
+    return [round(w, 3), round(s, 3), round(e, 3), round(n, 3)]
+
+
+def places(layers, shapes, towns=()):
+    """What search finds without asking anyone: {'countries', 'regions', 'districts', 'towns'},
+    each a list of dicts with a name, the point it goes on (ll: [lon, lat]), and the places it's in.
+    Countries, states and counties also have a bounding box and size (km²); towns their people,
+    kind and country code, with the state and county they're in by the map's own shapes."""
+    out = {'version': 1}
+    out['countries'] = [{'name': p['name'], 'iso': p['iso'], 'll': label_point(g), 'bbox': place_bbox(g), 'km2': area_km2(g)}
+                        for p, g in zip(layers['countries'], shapes['countries']) if p['name']]
+    for layer, labels in (('regions', 'region-labels'), ('districts', 'district-labels')):
+        names = iter(layers[labels])  # (one per named shape, in the same order)
+        rows = []
+        for p, g in zip(layers[layer], shapes[layer]):
+            if not p['name']:
+                continue
+            label = next(names)
+            row = {'name': p['name']}
+            if layer == 'districts':
+                row['region'] = p['region']
+            row.update({'country': p['country'], 'll': label['geometry']['coordinates'], 'bbox': place_bbox(g),
+                        'km2': label['properties']['area']})
+            rows.append(row)
+        out[layer] = rows
+    towns = list(towns)
+    points = [shapely.Point(t['ll']) for t in towns]
+    district = locate(points, shapes['districts'])
+    region = locate(points, shapes['regions'])
+    country = locate(points, shapes['countries'])
+    for t, d, r, c in zip(towns, district, region, country):
+        # a county knows its state and country, so the three always agree
+        if d is not None:
+            p = layers['districts'][d]
+            t.update(district=p['name'], region=p['region'], country=p['country'])
+        elif r is not None:
+            p = layers['regions'][r]
+            t.update(region=p['name'], country=p['country'])
+        elif c is not None:
+            t['country'] = layers['countries'][c]['name']
+        if t['ascii'] == t['name']:
+            del t['ascii']
+        if not t['alias']:
+            del t['alias']
+    out['towns'] = towns
+    log(f'places: {len(out["countries"])} countries, {len(out["regions"])} states, '
+        f'{len(out["districts"])} counties, {len(towns)} towns')
+    return out
 
 
 def write_lines(path, features):
@@ -380,13 +496,25 @@ def main(argv=None):
     ap.add_argument('--seas', default=str(ROOT / 'data/seas.json'))
     ap.add_argument('--out', default=str(HERE / 'out/world.pmtiles'))
     ap.add_argument('--bbox', help='w,s,e,n: only shapes touching this box (a small file for tests)')
+    ap.add_argument('--places', help='also write the places search finds here (JSON)')
+    ap.add_argument('--places-only', action='store_true', help='just the places: no map tiles')
     a = ap.parse_args(argv)
     src = Path(a.src)
     bbox = tuple(float(v) for v in a.bbox.split(',')) if a.bbox else None
+    shapes = {}
+    layers = land_layers(src, bbox, shapes)
+    if a.places:
+        towns = read_towns(src / 'cities1000.tgz', bbox) if (src / 'cities1000.tgz').exists() else ()
+        out = Path(a.places)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(places(layers, shapes, towns), ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        log(f'{out}: {out.stat().st_size / 1e6:.1f} MB')
+    if a.places_only:
+        return
     work = Path(a.out).with_suffix('.work')
     work.mkdir(parents=True, exist_ok=True)
 
-    files = write_land(src, land_layers(src, bbox), work, bbox)
+    files = write_land(src, layers, work, bbox)
     seas = sea_features(Path(a.seas), src / 'ocean.geojson', bbox)
     log(f'seas: {len(seas)} shapes')
     files['seas'] = write_lines(work / 'seas.geojsonl', seas)

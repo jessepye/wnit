@@ -27,3 +27,14 @@ export function hoodsBase(doc = globalThis.document, loc = globalThis.location) 
   const base = override || meta || '';
   return base && !base.endsWith('/') ? `${base}/` : base;
 }
+
+// WNIT's search index (scripts/search/build.mjs), next to the city maps on CloudFront:
+// ".../search/" beside ".../hoods/". Empty without the AWS side: search then asks Photon
+// only. On localhost, ?searchBase=... overrides it (tests/e2e.mjs builds a small one).
+export function searchBase(doc = globalThis.document, loc = globalThis.location) {
+  const local = /^(localhost|127\.0\.0\.1)$/.test(loc?.hostname || '');
+  const override = local ? new URLSearchParams(loc.search).get('searchBase') : null;
+  if (override) return override.endsWith('/') ? override : `${override}/`;
+  const hoods = hoodsBase(doc, loc);
+  return /\/hoods\/$/.test(hoods) ? hoods.replace(/hoods\/$/, 'search/') : '';
+}
