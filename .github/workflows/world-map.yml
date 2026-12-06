@@ -10,7 +10,7 @@
 # makes the search index from them.
 #
 # Runs after a merge to main that changes the build, and by hand: Actions -> World map ->
-# Run workflow. About 30 minutes.
+# Run workflow. About 40 minutes.
 #
 # Uses the same AWS role as "Deploy AWS" (server/README.md, "Deploy from GitHub"), so it's
 # off until the AWS_DEPLOY_ROLE_ARN repository secret is set, and only runs on main. The
@@ -55,13 +55,20 @@ jobs:
     needs: setup
     if: needs.setup.outputs.ready == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+
+      # The build needs about 12 GB of disk (the inputs, its work files, tippecanoe's), near the
+      # runner's 14: drop toolchains it doesn't use first.
+      - name: Room on disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
 
       - name: Tools
         run: |

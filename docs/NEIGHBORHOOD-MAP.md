@@ -216,6 +216,8 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 
 **Towns.** From zoom 9, every city, town and village with limits on OpenStreetMap gets a color of its own over its county's, so the suburbs around Austin read as Leander, Cedar Park, Round Rock and Pflugerville rather than one Williamson County. A town's color is none of its neighbors' and not its county's. It's drawn solid, its tint mixed with the land's color ahead of time (`mixColors`), so it covers the county's tint instead of mixing with it, and where two towns' limits overlap (a village inside a bigger place's), the smaller is drawn on top. Towns aren't named by us: the basemap's town names are right on them. The file's tiles from zoom 9 hold only towns, so the map reads the towns as a source of their own and the rest no deeper than zoom 8, stretched past it (`SHAPES_MAXZOOM`): from the deeper tiles, the counties would vanish between the towns. Unincorporated suburbs get a color only where OpenStreetMap has their limits (Wells Branch, Texas, does; many US "census-designated places" don't), and countries where mappers drew few limits get few towns.
 
+<img src="screenshots/worldmap-towns.jpg" width="640" alt="Austin's northern suburbs: Leander, Cedar Park, Round Rock, Georgetown and Pflugerville each in a color of its own over Williamson County">
+
 The basemap shades built-up areas a touch darker than the land (Positron's `landuse_residential`, at 60%). It used to be drawn over the world map's colors, so they washed out wherever people live: suburbs looked half-colored. It's now right on the land, under the colors, parks and water (`withGroundFirst` in `src/mapstyle.js`).
 
 **Names.** States and counties are named like a city's neighborhoods: bold capitals in the same colors ("TEXAS", "WILLIAMSON COUNTY"), one level at a time. Our state names replace the basemap's (which only start at zoom 5); countries keep the basemap's names. Where two don't fit, the bigger place is named first, and a town always wins a tight spot: these names are drawn under the basemap's town names, and when a town sits on a county's name point, the name moves just below or above it, or beside it, but only as far as it stays inside its own state or county. (A name moved beside its point shifts by half its own width, which used to carry LOUISIANA over East Texas and SCHLEICHER COUNTY onto Menard County.) Each name point carries the room it has: how far its shape goes all around it, and to the east and west; the map guesses each name's size from its letters and, at each zoom, allows only the moves that fit (`nameMoves` in `src/worldmap.js`). Where there's still no room, it waits for the next zoom.
@@ -224,7 +226,7 @@ The basemap shades built-up areas a touch darker than the land (Positron's `land
 
 Out in the country, the map section of Settings is "Map colors", with just On and Off. It's one setting: Off turns off both maps.
 
-**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (WORLD_SIZE) with seven layers:
+**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 380 MB) with seven layers:
 
 - `countries`, `regions` and `districts` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country and counties inside their state, with no gaps or overlaps along shared borders. 218 countries, 3,223 states and provinces, 49,617 counties and districts.
 - `region-labels` and `district-labels`: one point per state and per county, where its name goes, with its size in km² (bigger places are named first). It's the point inside the shape farthest from its edges (its biggest part's, for one in pieces), so a long, thin or C-shaped county still gets its name inside it. One point rather than the shape, so a county cut across several tiles is still named once. Each also has the room around it, in screen pixels at zoom 8: `room`, the distance to the nearest edge, and `east` and `west`, how far the shape goes beside the point in a band that tall; the map moves a name out of a town's way only within that room. State names are in the tiles of zooms 3 to 6, county names in those of 7 and 8; together about 6 MB of the file.
@@ -236,7 +238,7 @@ Each shape gets a color slot (0–4) none of its neighbors has, the same five ti
 ```sh
 pip install -r scripts/worldmap/requirements.txt   # once: shapely, numpy, and pyarrow for the towns
 scripts/worldmap/fetch.sh                  # the inputs, once: about 6 GB, each checked by its SHA-256
-python3 scripts/worldmap/build.py          # WORLD_TIME -> scripts/worldmap/out/world.pmtiles
+python3 scripts/worldmap/build.py          # about 15 minutes -> scripts/worldmap/out/world.pmtiles
 python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles   # a small one for tests
 ```
 
