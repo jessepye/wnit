@@ -29,11 +29,11 @@ export const SOURCE_INFO = {
   auto: {
     label: 'Best guess',
     blurb:
-      "WNIT's own neighborhood map where it has one. Elsewhere the map's own labels, outlined with OpenStreetMap or Zillow boundaries; out of town and at sea, WNIT's world map of counties, states and seas.",
+      "WNIT's neighborhood map where it has one, else the nearest map label; out of town and at sea, WNIT's world map.",
   },
   labels: {
     label: 'Map labels (OpenStreetMap)',
-    blurb: 'The neighborhood names printed on this map, nearest to your pin. Points, so no outlines of their own.',
+    blurb: 'The neighborhood names printed on this map, nearest your pin. No outlines.',
   },
   osm: {
     label: 'OpenStreetMap · Nominatim',
@@ -47,18 +47,18 @@ export const SOURCE_INFO = {
   },
   zillow: {
     label: 'Zillow neighborhoods (US, 2015)',
-    blurb: '6,957 neighborhood boundaries in 151 US cities, shipped with this site.',
+    blurb: '6,957 neighborhood boundaries in 151 US cities.',
     href: 'https://github.com/zeke/hoods',
   },
   esri: {
     label: 'Esri World Geocoder',
-    blurb: 'Commercial map data, used without a key. Experimental; no outlines.',
+    blurb: 'Commercial map data. Experimental; no outlines.',
     href: 'https://developers.arcgis.com/rest/geocode/',
   },
   // Created in app.js from src/hoodmap.js.
   hoodmap: {
     label: 'WNIT neighborhood map',
-    blurb: 'Our own nested shapes along streets and creeks. A few cities so far (Austin, Berlin, Paris, Seattle).',
+    blurb: 'Our own nested shapes along streets and creeks.',
   },
 };
 

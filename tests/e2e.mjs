@@ -344,7 +344,7 @@ if (!LIVE) {
     // a note over the map says so, and Settings too, even with no map nearby yet
     await page.locator('.map-note[data-kind="making"]', { hasText: 'Making a neighborhood map of this area' }).waitFor({ timeout: 10000 });
     await page.locator('.hoodbar-pill').click();
-    await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map for this area' }).waitFor({ timeout: 5000 });
+    await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map of this area. Usually' }).waitFor({ timeout: 5000 });
     await page.waitForFunction(() => window.wnit.hoods.cityInView()?.id === 'wicker-test-us', null, { timeout: 15000 });
     await page.locator('.hoodbar-title', { hasText: 'Wicker (test)' }).waitFor({ timeout: 5000 });
     // ...then that it's in, and goes
@@ -716,7 +716,7 @@ if (!LIVE) {
     assert.equal(await text(page, '#ads-state'), 'Ads are on.');
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-checked'), 'false');
-    assert.equal(await text(page, '#ads-state'), 'Ads are off on this device.');
+    assert.equal(await text(page, '#ads-state'), 'Ads are off.');
     assert.equal(await page.isHidden('#ad'), true);
     assert.equal(Math.round((await box(page, '#map')).bottom), height, 'the map takes the room back');
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), 'off');
