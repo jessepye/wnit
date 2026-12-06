@@ -1,0 +1,96 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 236594055,
+    "osm_key": "amenity",
+    "osm_value": "place_of_worship",
+    "type": "house",
+    "housenumber": "1600",
+    "name": "Diocese of Austin Chancery",
+    "street": "Congress Avenue",
+    "city": "Austin",
+    "county": "Travis",
+    "state": "Texas",
+    "country": "United States",
+    "postcode": "78701",
+    "countrycode": "US",
+    "extent": [
+     -97.739567,
+     30.2783652,
+     -97.7393302,
+     30.2780685
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -97.7394384,
+     30.2782145
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 328839155,
+    "osm_key": "building",
+    "osm_value": "yes",
+    "type": "house",
+    "housenumber": "1600",
+    "street": "South Congress Avenue",
+    "locality": "South River City",
+    "city": "Austin",
+    "county": "Travis",
+    "state": "Texas",
+    "country": "United States",
+    "postcode": "78704",
+    "countrycode": "US",
+    "extent": [
+     -97.7507872,
+     30.2480088,
+     -97.7505072,
+     30.2478167
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -97.7506472,
+     30.2479128
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 919340319,
+    "osm_key": "amenity",
+    "osm_value": "restaurant",
+    "type": "house",
+    "housenumber": "1600",
+    "name": "Vespaio",
+    "street": "South Congress Avenue",
+    "locality": "South River City",
+    "city": "Austin",
+    "county": "Travis",
+    "state": "Texas",
+    "country": "United States",
+    "postcode": "78704",
+    "countrycode": "US"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -97.7506887,
+     30.2479272
+    ]
+   }
+  }
+ ]
+}

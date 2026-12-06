@@ -10,7 +10,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { buildIndex, localMaps, writeIndex } from '../scripts/search/build.mjs';
 import { startServer } from '../scripts/serve.mjs';
 import { startApiServer } from '../server/local.mjs';
 import { mockBody, mockTile } from './helpers.mjs';
@@ -22,6 +24,18 @@ const LIVE = process.argv.includes('--live');
 const shotsArg = process.argv.indexOf('--shots');
 const SHOTS = shotsArg > 0 ? process.argv[shotsArg + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+// The search index (scripts/search/build.mjs) from a piece of the world (Texas and around:
+// tests/fixtures/search/places.json, from scripts/worldmap/build.py --bbox) and the city maps
+// in data/hoods/, written where the test server serves it (out/ isn't committed).
+await writeIndex(
+  fileURLToPath(new URL('./fixtures/search/out/', import.meta.url)),
+  buildIndex({
+    places: JSON.parse(readFileSync(new URL('./fixtures/search/places.json', import.meta.url), 'utf8')),
+    cityMaps: await localMaps(fileURLToPath(new URL('../data/hoods/', import.meta.url))),
+  }),
+);
+const SEARCH = '?searchBase=/tests/fixtures/search/out/';
 
 const HYDE_PARK = { latitude: 30.306, longitude: -97.729 };
 const GPS = { geolocation: HYDE_PARK, permissions: ['geolocation'] };
@@ -138,14 +152,95 @@ if (!LIVE) {
     await page.goto(BASE);
     await hood(page, 'Hyde Park');
     await page.fill('#q', 'Prinzenstraße, Berlin');
-    await page.press('#q', 'Enter');
-    await page.locator('#results button').first().waitFor();
-    assert.equal(await page.locator('#results button').count(), 2);
-    await page.locator('#results button').first().click();
+    await page.press('#q', 'Enter'); // nothing suggested: Nominatim, as before
+    await page.locator('#results [role="option"]').first().waitFor();
+    assert.equal(await page.locator('#results [role="option"]').count(), 2);
+    await page.locator('#results [role="option"]').first().click();
     await hood(page, /^Kreuzberg$/); // Berlin has a WNIT map: its Ortsteil, outlined
     await waitBoundary(page, 'Kreuzberg');
     assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap');
     assert.ok(calls.some((c) => c.url.pathname === '/search' && c.url.searchParams.get('accept-language')));
+  });
+
+  await scenario('search as you type: names at once from the index, addresses from Photon, recent places', GPS, async (page) => {
+    // Photon slowed down: the index's names mustn't wait for it
+    const photon = [];
+    await page.route('https://photon.komoot.io/api**', async (route) => {
+      photon.push(new URL(route.request().url()));
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: mockBody(route.request().url()) });
+    });
+    await page.goto(`${BASE}${SEARCH}`);
+    await hood(page, 'Hyde Park');
+    const rows = () => page.locator('#results [role="option"]');
+    const names = () => page.locator('#results .result-name').allTextContents();
+
+    await page.click('#q');
+    await page.keyboard.type('tr', { delay: 40 });
+    await rows().first().waitFor({ timeout: 1000 });
+    assert.equal(photon.length, 0, 'not Photon for two letters');
+    await page.keyboard.type('avis', { delay: 40 });
+    await page.locator('#results .result-name', { hasText: 'Travis County' }).waitFor({ timeout: 1000 });
+    assert.deepEqual((await names()).slice(0, 2), ['Travis Heights', 'Travis County'], 'the neighborhood nearby, then the county');
+    assert.equal(await text(page, '#results [role="option"]:first-child .result-where'), 'Neighborhood · Austin, Texas');
+    assert.match(await text(page, '#results [role="option"]:nth-child(2) .result-where'), /^County · Texas, United States/);
+
+    // the keyboard: down to the second, back up, Enter
+    await page.fill('#q', '');
+    await page.keyboard.type('hyde p', { delay: 40 });
+    await page.locator('#results .result-name', { hasText: 'Hyde Park' }).first().waitFor({ timeout: 1000 });
+    assert.equal((await names())[0], 'Hyde Park');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.getAttribute('#q', 'aria-activedescendant'), 'result-0');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.hash === '#30.31070,-97.72220', null, { timeout: 5000 }); // its label point (to 4 decimals)
+    await hood(page, 'Hyde Park');
+    assert.equal(await page.inputValue('#q'), 'Hyde Park');
+    assert.equal(await page.isHidden('#results'), true);
+
+    // an address: Photon's answer joins a moment later, asked near the map's middle
+    await page.click('#q');
+    await page.fill('#q', '');
+    await page.keyboard.type('1600 congress ave', { delay: 20 });
+    await page.locator('#results .result-name', { hasText: '1600 South Congress Avenue' }).waitFor({ timeout: 5000 });
+    const asked = photon.at(-1);
+    assert.equal(asked.searchParams.get('q'), '1600 congress ave');
+    assert.ok(Math.abs(Number(asked.searchParams.get('lat')) - 30.31) < 0.05 && asked.searchParams.get('lang') === 'en', asked.href);
+    assert.ok(photon.length <= 3, `asked Photon ${photon.length} times while typing (it waits for a pause)`);
+    assert.deepEqual(await page.locator('#results .result-where').allTextContents(), [
+      'Place · 1600 Congress Avenue, Austin, Texas, United States',
+      'Address · South River City, Austin, Texas, United States',
+      'Place · 1600 South Congress Avenue, South River City, Austin, Texas, United States',
+    ]);
+    await page.locator('#results .result-name', { hasText: '1600 South Congress Avenue' }).click();
+    await page.waitForFunction(() => location.hash.startsWith('#30.24'), null, { timeout: 5000 });
+
+    // the empty box: places chosen lately, newest first; Esc closes the list
+    await page.click('#q');
+    await page.fill('#q', '');
+    await page.locator('.results-head', { hasText: 'Recent' }).waitFor();
+    assert.deepEqual(await names(), ['1600 South Congress Avenue', 'Hyde Park']);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isHidden('#results'), true);
+    await page.keyboard.type('h');
+    await page.keyboard.press('Backspace');
+    await page.locator('.results-head .link-btn', { hasText: 'Clear' }).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.recent')), null);
+  });
+
+  await scenario('search on a phone: tap a suggestion', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.goto(`${BASE}${SEARCH}`);
+    await hood(page, 'Hyde Park');
+    await page.tap('#q');
+    await page.keyboard.type('kreuz', { delay: 40 });
+    const row = page.locator('#results [role="option"]', { hasText: 'Kreuzberg' });
+    await row.waitFor({ timeout: 2000 });
+    assert.match(await row.locator('.result-where').textContent(), /^Neighborhood · Berlin, Germany/);
+    await row.tap();
+    await hood(page, /^Kreuzberg$/);
+    assert.equal(await page.isHidden('#results'), true);
   });
 
   await scenario('dragging from the pin pans the map; the pin stays put', GPS, async (page, calls) => {

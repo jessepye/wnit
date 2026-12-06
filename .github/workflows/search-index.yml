@@ -1,0 +1,140 @@
+# Builds the search index (scripts/search/build.mjs): every country, state and county,
+# GeoNames' towns of 1,000 people or more, and the neighborhoods of every city map, cut into
+# small files by the first letters of each name, so the search box can suggest places as you
+# type without asking a server (src/search.js). It goes next to the city maps on CloudFront:
+# search/index.json (which files there are, and the version) and search/<version>/*.json.
+# Until it's there, search suggests from Photon and the city maps the page has loaded.
+#
+# Runs every day, so cities whose maps were built that day (someone opened them) are found
+# by their neighborhoods; after "World map", which writes the countries, states, counties and
+# towns (world/places.json.gz); after a merge to main that changes the build; and by hand:
+# Actions -> Search index -> Run workflow. A few minutes. Nothing is uploaded when nothing
+# changed. A new version is about 7,000 small files, about 4 cents of S3 uploads, so at most
+# about $1 a month if it changed every day.
+#
+# Uses the same AWS role as "Deploy AWS" (server/README.md, "Deploy from GitHub"), so it's
+# off until the AWS_DEPLOY_ROLE_ARN repository secret is set, and only runs on main. The
+# logs are public: the account ID is masked and the bucket's name isn't printed.
+name: Search index
+
+on:
+  schedule:
+    - cron: '43 9 * * *'   # every day, before most of the US wakes up
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/search/**'
+      - 'src/search.js'
+      - '.github/workflows/search-index.yml'
+  workflow_run:
+    workflows: ['World map']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the run ask GitHub for the token AWS trades for access
+
+concurrency:
+  group: search-index
+  cancel-in-progress: false   # never stop an upload halfway; the next one waits
+
+jobs:
+  # A job's `if` can't read secrets, so this job checks whether the role is set.
+  setup:
+    # (after "World map" only when it worked)
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -n "$ROLE" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not built. Uploads from GitHub are off until the AWS_DEPLOY_ROLE_ARN repository secret is set (server/README.md, 'Deploy from GitHub')."
+          fi
+
+  build:
+    needs: setup
+    if: needs.setup.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Tests
+        run: node --test tests/search.test.mjs
+
+      # The city maps from earlier runs, by build date: only new ones are downloaded.
+      - uses: actions/cache@v5
+        with:
+          path: .cache/hoods
+          key: search-hoods-${{ github.run_id }}
+          restore-keys: search-hoods-
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Build
+        id: build
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name wnit \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          bucket=$(aws cloudformation describe-stack-resource --stack-name wnit --logical-resource-id HoodsBucket \
+            --query StackResourceDetail.PhysicalResourceId --output text)
+          echo "::add-mask::$bucket"
+          mkdir -p in
+          places=()
+          if aws s3 cp "s3://$bucket/world/places.json.gz" in/places.json.gz --only-show-errors; then
+            places=(--places in/places.json.gz)
+          else
+            echo "::warning::No world/places.json.gz yet (the World map workflow writes it): this index has only the city maps' neighborhoods."
+          fi
+          node scripts/search/build.mjs "${places[@]}" --remote "$(output HoodsUrl)" --cache .cache/hoods --out out/search
+
+      - name: Upload
+        run: |
+          resource() {
+            aws cloudformation describe-stack-resource --stack-name wnit --logical-resource-id "$1" \
+              --query StackResourceDetail.PhysicalResourceId --output text
+          }
+          bucket=$(resource HoodsBucket)
+          echo "::add-mask::$bucket"
+          v=$(jq -r .v out/search/index.json)
+          live=$(aws s3 cp "s3://$bucket/search/index.json" - 2>/dev/null | jq -r '.v // empty' || true)
+          summary=$(jq -r '"\(.names) names (\(.counts | to_entries | map("\(.value) \(.key)") | join(", "))), \(.cities) city maps"' out/search/index.json)
+          if [ "$v" = "$live" ]; then
+            echo "Search index unchanged ($v): $summary" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          aws configure set default.s3.max_concurrent_requests 32
+          # A version's files never change (a new build gets a new folder), so browsers keep
+          # them for good; index.json, which names the version, is fresh within 5 minutes.
+          aws s3 cp "out/search/$v" "s3://$bucket/search/$v" --recursive \
+            --content-type application/json --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+          aws s3 cp out/search/index.json "s3://$bucket/search/index.json" \
+            --content-type application/json --cache-control 'public, max-age=300' --only-show-errors
+          aws cloudfront create-invalidation --distribution-id "$(resource HoodsCdn)" --paths '/search/index.json' > /dev/null
+          # Old versions go, but the one before stays: a page that read index.json a minute
+          # ago still finds its files. (A page open for days reads index.json again.)
+          for prefix in $(aws s3api list-objects-v2 --bucket "$bucket" --prefix search/ --delimiter / \
+                            --query 'CommonPrefixes[].Prefix' --output text); do
+            case "$prefix" in
+              "search/$v/" | "search/$live/" | None) ;;
+              *) aws s3 rm "s3://$bucket/$prefix" --recursive --only-show-errors ;;
+            esac
+          done
+          echo "Search index $v uploaded (was ${live:-none}): $summary, $(find "out/search/$v" -type f | wc -l) files" >> "$GITHUB_STEP_SUMMARY"

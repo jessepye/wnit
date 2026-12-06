@@ -13,7 +13,7 @@ flowchart TB
   subgraph github["GitHub"]
     repo["Repository<br/>code, Zillow + sea data,<br/>a few city maps"]
     pages["GitHub Pages<br/>whatneighborhoodisthis.com"]
-    actions["GitHub Actions<br/>tests, deploys, world map,<br/>data check, breaker switch"]
+    actions["GitHub Actions<br/>tests, deploys, world map,<br/>search index, data check,<br/>breaker switch"]
   end
 
   subgraph public["Free public services"]
@@ -22,7 +22,7 @@ flowchart TB
     photon["Photon"]
     esri["Esri"]
     wikidata["Wikidata"]
-    sources["geoBoundaries,<br/>Natural Earth"]
+    sources["geoBoundaries,<br/>Natural Earth, GeoNames"]
   end
 
   subgraph aws["AWS us-east-1: one stack, server/template.yaml"]
@@ -31,7 +31,7 @@ flowchart TB
     builder["Map builder<br/>Lambda (Python), one city per run"]
     queue["SQS queue<br/>+ dead letters"]
     daily["EventBridge<br/>daily city list"]
-    bucket[("S3<br/>hoods/*.json,<br/>world/world.pmtiles")]
+    bucket[("S3<br/>hoods/*.json, search/*.json,<br/>world/world.pmtiles")]
     cdn["CloudFront<br/>serves the maps"]
     breaker["Cost breaker<br/>Lambda, every 5 minutes"]
     watch["CloudWatch<br/>usage counters, logs"]
@@ -40,9 +40,9 @@ flowchart TB
 
   app -->|"1 the page + data files"| pages
   app -->|"2 tiles and labels"| ofm
-  app -->|"3 city + world maps"| cdn
+  app -->|"3 city + world maps, search index"| cdn
   app -->|"4 what our maps can't answer"| api
-  app -.->|"only when comparing"| photon
+  app -.->|"search suggestions, comparing"| photon
   app -.->|"only when comparing"| esri
 
   api <-->|"hit or save"| table
@@ -70,10 +70,11 @@ flowchart TB
   actions -->|"publish the site"| pages
   actions -->|"deploy the stack"| aws
   sources -->|"world map build"| actions
-  actions -->|"world.pmtiles"| bucket
+  actions -->|"world.pmtiles, search index"| bucket
+  cdn -->|"city maps, for the search index"| actions
 ```
 
-Solid arrows happen in normal use. Dotted ones happen only sometimes: when someone opens the "?" panel to compare sources, or when the breaker trips.
+Solid arrows happen in normal use. Dotted ones happen only sometimes: when someone types in the search box (Photon fills in addresses), opens the "?" panel to compare sources, or when the breaker trips.
 
 ## The pieces
 
@@ -85,8 +86,9 @@ Solid arrows happen in normal use. Dotted ones happen only sometimes: when someo
 | **API** | AWS Lambda behind a function URL | A shared cache and rate limit in front of Nominatim and Photon, so all visitors together ask at most once a second. Also starts a city's map build | `server/src/core.mjs`, `hoods.mjs`, `handler.mjs` |
 | **Cache table** | DynamoDB | Answers (90 days), the rate-limit clock, each city's build status, the breaker's on/off state | `server/template.yaml` |
 | **Map builder** | AWS Lambda (Python), fed by SQS and a daily EventBridge schedule | Builds one city's neighborhood map from OpenStreetMap, official boundaries and Wikidata, and uploads it | `scripts/hoodmap/` |
-| **Map storage** | S3 + CloudFront | City maps (`hoods/index.json`, `hoods/<city>.json`) and the world map (`world/world.pmtiles`), cached at the edge | `server/template.yaml` |
+| **Map storage** | S3 + CloudFront | City maps (`hoods/index.json`, `hoods/<city>.json`), the world map (`world/world.pmtiles`) and the search index (`search/`), cached at the edge | `server/template.yaml` |
 | **World map** | GitHub Actions (build), CloudFront (serve) | Countries, states and counties for the whole earth, plus the seas: the faint colors outside cities, and answers without asking OpenStreetMap | `scripts/worldmap/`, `.github/workflows/world-map.yml` |
+| **Search index** | GitHub Actions (build, daily), CloudFront (serve) | Every country, state, county, town of 1,000+ and city-map neighborhood, in small files by first letters, so the search box suggests places as you type without a server; Photon, asked from the browser, adds addresses | `scripts/search/`, `src/search.js`, `.github/workflows/search-index.yml` |
 | **Cost breaker** | AWS Lambda, SNS, AWS Budgets | Prices the last hour's and day's usage every 5 minutes; switches the API, the builder and CloudFront off when it's over the limits | `server/src/breaker.mjs`, `.github/workflows/aws-breaker.yml` |
 | **Deploys** | GitHub Actions, with a role AWS trusts only for `main` | Tests, then `sam deploy` with the settings in `server/deploy.sh`. No AWS keys stored anywhere | `.github/workflows/deploy-aws.yml`, `server/github-deploy-role.yaml` |
 | **Data check** | GitHub Actions, monthly | Opens an issue when the world map's sources publish a newer version | `.github/workflows/data-freshness.yml` |
@@ -119,6 +121,7 @@ flowchart LR
   main -->|"always"| site["GitHub Pages publishes the site<br/>(a minute or two)"]
   main -->|"server/ or scripts/hoodmap/ changed"| deploy["Deploy AWS: tests, then sam deploy<br/>(about 5 minutes)"]
   main -->|"scripts/worldmap/ changed"| world["World map: build and upload<br/>(about 15 minutes)"]
+  world -->|"then"| search["Search index: build and upload<br/>(a few minutes; also daily, and when scripts/search/ changes)"]
 ```
 
 Pull requests and other branches never deploy: the AWS role only trusts runs on `main`.
@@ -133,5 +136,5 @@ Pull requests and other branches never deploy: the AWS role only trusts runs on 
 
 ## How fresh, how much
 
-- **Fresh:** answers are kept 90 days; city maps are rebuilt every 6 months; the world map's sources are checked monthly. More in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#how-fresh-is-it).
+- **Fresh:** answers are kept 90 days; city maps are rebuilt every 6 months; the search index is rebuilt daily, so it has every city map made the day before; the world map's sources are checked monthly. More in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#how-fresh-is-it).
 - **Cost:** a few dollars a month at hobby scale, most of it inside AWS's free tier. The breaker switches the AWS side off past $1 an hour, $5 a day, or a $20 monthly bill. More in [server/README.md](../server/README.md#what-it-costs).

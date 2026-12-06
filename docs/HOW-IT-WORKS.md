@@ -160,6 +160,34 @@ sequenceDiagram
   B->>B: draw outline, fill in the card
 ```
 
+### Search as you type
+
+Type "hy" over Austin and Hyde Park is the first suggestion before you've lifted your finger. No server is asked for that. The answer comes from a list of places that the browser downloads in small pieces, as you need them.
+
+- **The index.** About 240,000 names: every country, state and county (from the world map's shapes), GeoNames' towns of 1,000 people or more, and every neighborhood on WNIT's city maps. `scripts/search/build.mjs` files them by their first letters, so `au.json` holds the names starting with "au". A busy prefix like "sa" would make a huge file, so it's split again ("san", "sao", …), and the split file keeps the 24 best-known names for when only two letters are typed. A short list, `index.json` (about 17 kB), says which files exist. Typing "hyde park" downloads a few small files at most, each once, and each answers every longer search that starts the same way. A search takes a few milliseconds.
+- **Ranking.** Each name has a score for how well known it is (people for towns, size for states and counties; a city map's neighborhoods count as fairly well known). Being near the middle of the map adds to that, an amount that fades with distance: fast for a neighborhood, slowly for a country. Matching the whole name, or the name and its state ("paris tx"), adds a little more. That's why "hy" gives Hyde Park over Austin and Hyderabad over India.
+- **Photon for the rest.** Addresses and streets are too many to list. From the third letter on, once typing pauses for 150 ms, the page asks komoot's Photon, a search engine built for this, telling it roughly where the map is so nearby answers come first. Its answers join the list, minus places already in it. Typing on cancels the question still in flight.
+- **Enter** picks the highlighted suggestion. With nothing to pick, it asks Nominatim, once (its rules don't allow search as you type).
+- **Recent places:** the last five you picked show up when the box is empty. They're kept only in your browser.
+- **Fresh every day.** A GitHub Action (`search-index.yml`) rebuilds the index daily, so a city whose map was made yesterday has its neighborhoods in search today. Each build goes in a new folder named after its contents, so browsers can keep those files for good; only `index.json` is re-checked every few minutes. Neighborhoods of the city maps the page has already loaded are searched too, so they're found even before that.
+
+```mermaid
+sequenceDiagram
+  participant B as Your browser
+  participant C as CloudFront (search index)
+  participant P as Photon (komoot)
+  B->>C: index.json (once, when you tap the search box)
+  Note over B: you type "hy"
+  B->>C: <version>/hy.json
+  C-->>B: every name starting with "hy" (or the best known)
+  B->>B: rank → Hyde Park (Austin), Hyderabad, …
+  Note over B: "hyd", "hyde": the same file, no download
+  Note over B: typing pauses 150 ms
+  B->>P: q=hyde, near the map's center
+  P-->>B: streets, addresses, places
+  B->>B: merge, drop duplicates
+```
+
 ---
 
 ## 3. Why the sources disagree (and why that's fine)
@@ -180,7 +208,8 @@ A good lesson came from Houston. A rule meant to hide admin codes treated any na
 Most of WNIT runs on services that are free because they're generous, so it follows their rules:
 
 - **Rate limits.** Nominatim allows at most one request per second for the *whole app*, all visitors combined. `createPoliteFetcher` in `src/nominatim.js` sends requests one at a time, at least 1.1 s apart, remembers answers, and cancels stale ones (when you drag the pin again before the last answer arrives).
-- **Attribution.** Data licenses require credit: © OpenStreetMap contributors (ODbL), Zillow (CC BY-SA), Marine Regions (CC BY). That's the small print on the card and the map.
+- **Search as you type** never asks Nominatim. Suggestions come from WNIT's own index, and from Photon only after a pause in typing, at most one question every 250 ms, with answers remembered.
+- **Attribution.** Data licenses require credit: © OpenStreetMap contributors (ODbL), Zillow (CC BY-SA), Marine Regions (CC BY), geoBoundaries and GeoNames (CC BY). That's the small print on the card and the map.
 - **No scraping.** Nothing ever pre-fetches or sweeps an area. Only lookups that real people make are sent. Esri's terms forbid storing its answers, so the app never does.
 
 ---
@@ -238,12 +267,14 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
 | `src/ads.js` | The banner below the map, and its free off switch ("Hide ads" in Settings, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, Settings and the "Making a map" note, lookups |
+| `src/search.js` | Search as you type: the index, read a file at a time; ranking; Photon; merging; recent places |
 | `src/worldmap.js` | The world map: a faint color for every country, state and county, and each county's name, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
 | `data/` | Zillow grid files and ocean shapes, built by `scripts/build-data.mjs`; `data/hoods/` holds the neighborhood map, built by `scripts/hoodmap/` ([how](NEIGHBORHOOD-MAP.md)) |
 | `vendor/` | Third-party code we ship as-is (MapLibre, and PMTiles for the world map) |
 | `server/` | The AWS side (code + template + deploy guide): the lookup cache (`src/core.mjs`), `GET /hoods/at`, which asks for a city's neighborhood map (`src/hoods.mjs`), and the cost breaker (`src/breaker.mjs`) |
 | `scripts/hoodmap/` | The neighborhood map builder, in Python: `fetch.py` (which area is the city; downloads its inputs), `build.py` (the shapes), `aws_builder.py` (the same, run by AWS Lambda for any city), `cities.json` (the big cities built ahead of time) |
-| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes, about 1.3 GB), `build.py` (colors, which state each county is in, sea names for answers, then tiles) |
+| `scripts/worldmap/` | The world map builder: `fetch.sh` (the shapes and GeoNames' towns, about 1.3 GB), `build.py` (colors, which state each county is in, sea names for answers, then tiles; with `--places`, the places search finds) |
+| `scripts/search/` | `build.mjs`: the search index, from those places and every city map's neighborhoods |
 | `tests/` | Automated tests and recorded answers ("fixtures") |
 | `docs/` | This walkthrough, the architecture on one page (`ARCHITECTURE.md`), research, roadmap, hosting options |
 
@@ -255,8 +286,8 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 143 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
-- **End-to-end tests** (`npm run e2e`, 30 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
+- **Unit tests** (`npm test`, 169 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **End-to-end tests** (`npm run e2e`, 35 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.
 

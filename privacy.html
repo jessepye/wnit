@@ -146,6 +146,14 @@
           addresses, no visitor logs.
         </li>
         <li>
+          <strong>Search as you type:</strong> the suggestions under the search box mostly come from WNIT's own list of
+          places, which your browser downloads from Amazon CloudFront a small file at a time, each named by the first
+          letters of a search. Once you've typed three letters, the page also sends what you've typed so far, and where the
+          map is centered (to about a kilometer, to prefer nearby places), straight from your browser to
+          <a href="https://photon.komoot.io/" target="_blank" rel="noopener">komoot's Photon</a>, for addresses and
+          streets. Pressing Enter without picking a suggestion asks Nominatim, as above.
+        </li>
+        <li>
           <strong>The map:</strong> your browser downloads map pictures for the area on screen from
           <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>, and WNIT's own neighborhood
           maps from Amazon CloudFront. Where a city has no neighborhood map yet, the page asks the lookup cache to make one,
@@ -165,7 +173,8 @@
       <h2>What stays on your device</h2>
       <p>
         A few settings, in your browser's local storage: light or dark, which source to use, the map settings (and whether that panel is open),
-        and whether ads are off. They never leave your device. WNIT sets no cookies of its own. Clearing this site's data in
+        and whether ads are off. Also the last five places you picked in the search box, to offer them again (the
+        search box's "Clear" link forgets them). They never leave your device. WNIT sets no cookies of its own. Clearing this site's data in
         your browser removes them (and turns the ads back on).
       </p>
 

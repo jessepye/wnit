@@ -314,6 +314,10 @@ export function createHoodData({
     get data() {
       return merged;
     },
+    /** The city maps loaded so far: [{meta, data}] (search finds their names). */
+    get maps() {
+      return [...loaded.values()].map(({ meta, data }) => ({ meta, data }));
+    },
     get coverage() {
       return coverage;
     },
