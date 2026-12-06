@@ -169,7 +169,7 @@ test("WNIT's own banner until an ad network is set up: no outside code loads", (
   assert.deepEqual(p.changes, [true]);
 });
 
-test('"Hide ads" (Settings) turns them off, remembers it, and gives the room back', () => {
+test('the Ads switch (Settings) turns them off, remembers it, and gives the room back', () => {
   const p = page();
   p.ads.start();
   p.ads.set('off');
@@ -246,7 +246,7 @@ test('an ad blocker hiding the banner as it appears: the banner goes, the map ge
   assert.equal(p.bar.hidden, true);
   assert.equal(p.doc.body.dataset.ad, undefined, 'no room kept for it');
   assert.equal(p.slot.children.length, 0);
-  assert.equal(p.ads.on, true, 'ads are still switched on: no "Show ads" links');
+  assert.equal(p.ads.on, true, 'ads are still switched on');
   assert.equal(p.changes.at(-1), true);
   assert.equal(p.storage.getItem(ADS_KEY), null, 'nothing remembered: another browser may show them');
 });
