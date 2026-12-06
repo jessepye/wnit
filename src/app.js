@@ -777,7 +777,8 @@ document.addEventListener('keydown', (e) => {
 // ------------------------------------------------------------------ ads
 
 function showAdsSetting(on) {
-  els.adsState.textContent = on ? 'Ads are on.' : 'Ads are off on this device.';
+  // (with an ad blocker, the banner is put away: say why it's gone)
+  els.adsState.textContent = !on ? 'Ads are off on this device.' : ads.blocked ? 'Ads are on, but this browser blocks them.' : 'Ads are on.';
   els.adsToggle.textContent = on ? 'Hide ads' : 'Show ads';
 }
 
@@ -861,6 +862,7 @@ window.wnit = {
   pin: () => (marker ? marker.getLngLat().toArray() : null),
   hoods: hoodLayers,
   world,
+  ads,
 };
 
 // ?debug: what the neighborhood map loaded, on the page (src/debug.js).

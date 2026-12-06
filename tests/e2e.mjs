@@ -658,6 +658,44 @@ if (!LIVE) {
     await hood(page, /^Upper West Side$/);
     assert.equal(await page.evaluate(() => location.hash), '');
   });
+
+  // Ad blockers (uBlock Origin with EasyList: `###ad-slot`, `##.house-ad`, `##.adsbygoogle`...)
+  // hide what's named like an ad, or stop the ad network's script. The banner steps aside then.
+  const blockerCss = '#ad-slot, .house-ad, .adsbygoogle { display: none !important; }';
+  const fullHeight = async (page) => {
+    await page.waitForFunction(() => document.querySelector('#ad').hidden && !('ad' in document.body.dataset));
+    assert.equal(Math.round((await box(page, '#map')).bottom), await page.evaluate(() => innerHeight), 'the map gets the whole screen');
+    assert.equal(await page.evaluate(() => window.wnit.ads.blocked), true);
+    assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'ads are still on: no "Show ads"');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null, 'nothing remembered');
+  };
+
+  await scenario('ads: an ad blocker hiding the banner from the start -> no empty strip, the map gets the room', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.addInitScript((css) => {
+      document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: css })));
+    }, blockerCss);
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await fullHeight(page);
+    await page.click('#why');
+    assert.equal(await text(page, '#ads-state'), 'Ads are on, but this browser blocks them.');
+  });
+
+  await scenario('ads: an ad blocker hiding the banner a moment after it shows -> it goes then', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await page.locator('#ad .house-ad').waitFor();
+    assert.equal(await page.evaluate(() => document.body.dataset.ad), 'phone');
+    await page.addStyleTag({ content: '.house-ad { display: none !important; }' });
+    await fullHeight(page);
+  });
+
+  await scenario("ads: an ad blocker stopping AdSense's script -> no ad will come, the banner goes", {}, async (page) => {
+    await page.route('https://pagead2.googlesyndication.com/**', (route) => route.abort('blockedbyclient'));
+    await page.goto(`${BASE}?adClient=${AD_CLIENT}#30.30600,-97.72900`);
+    await hood(page, /^Hyde Park$/);
+    await fullHeight(page);
+  });
 } else {
   await scenario('LIVE: Austin via GPS + compare sources', { ...GPS, deviceScaleFactor: 2 }, async (page) => {
     await page.goto(BASE);
