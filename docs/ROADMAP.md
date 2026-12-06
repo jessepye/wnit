@@ -16,7 +16,7 @@
 
 **v0.6, the whole US, and deploys from a phone:** every US city, town and suburb of 100,000 people (336 more, Phoenix to Roanoke, suburbs and unincorporated places included) is built ahead of time, 10 a day. Merging a pull request deploys the AWS side (GitHub Actions; no AWS keys stored in GitHub). On the map: a compass when it's turned or tilted (tap it for north-up), state lines at every zoom, and a double-tap zoom that leaves the pin where it was. `?debug` times the map's tiles. The API runs on Node.js 24.
 
-**v0.7, a banner with a free off switch:** a small banner below the map (never over it) helps pay for the servers. **Hide ads** in Settings or `?ads=off` turns it off on the device, free and with no account; with ads off, no ad code loads. It's WNIT's own banner ("Support OpenStreetMap") until Google AdSense is set up (README, "Ads"). While an ad network is on the page, the pin stays out of the page's address. Plain-language privacy page: `privacy.html`.
+**v0.7, a banner with a free off switch:** a small banner below the map (never over it) helps pay for the servers. The **Ads** switch in Settings or `?ads=off` turns it off on the device, free and with no account; with ads off, no ad code loads. It's WNIT's own banner ("Support OpenStreetMap") until Google AdSense is set up (README, "Ads"). While an ad network is on the page, the pin stays out of the page's address. Plain-language privacy page: `privacy.html`.
 
 ## Phase 1: put it online (an evening, about $10–15)
 

@@ -165,7 +165,13 @@ sequenceDiagram
 Type "hy" over Austin and Hyde Park is the first suggestion before you've lifted your finger. No server is asked for that. The answer comes from a list of places that the browser downloads in small pieces, as you need them.
 
 - **The index.** About 240,000 names: every country, state and county (from the world map's shapes), GeoNames' towns of 1,000 people or more, and every neighborhood on WNIT's city maps. `scripts/search/build.mjs` files them by their first letters, so `au.json` holds the names starting with "au". A busy prefix like "sa" would make a huge file, so it's split again ("san", "sao", …), and the split file keeps the 24 best-known names for when only two letters are typed. A short list, `index.json` (about 17 kB), says which files exist. Typing "hyde park" downloads a few small files at most, each once, and each answers every longer search that starts the same way. A search takes a few milliseconds.
-- **Ranking.** Each name has a score for how well known it is (people for towns, size for states and counties; a city map's neighborhoods count as fairly well known). Being near the middle of the map adds to that, an amount that fades with distance: fast for a neighborhood, slowly for a country. Matching the whole name, or the name and its state ("paris tx"), adds a little more. That's why "hy" gives Hyde Park over Austin and Hyderabad over India.
+- **Ranking.** Each name has a score for how well known it is, on one scale for every kind of place:
+  - **Towns and cities:** their people (10 points for every tenfold), plus fame: how many other names GeoNames has for them, their names in other languages. Paris has 107 and Berkeley 32; Pflugerville, a bigger town, has 7.
+  - **States and countries:** the people in their towns. Counties count for less, since they're rarely what's meant.
+  - **Neighborhoods:** a name a city map shows as an area or a neighborhood counts as well known (Hyde Park, Mueller). A name that's only among its smallest labels counts for much less (Berkley Square - Headway).
+
+  Being near the middle of the map adds to that, an amount that fades with distance: fast for a neighborhood, slowly for a country, and less for a little-known name. A little more goes to anything on this side of the world. Matching the whole name, or the name and its state ("paris tx"), adds a little more; matching a later word ("square") counts for less. So over Austin, "hy" gives Hyde Park ahead of Hyderabad, and "berk" gives Berkeley, California ahead of the small Berkley Square nearby.
+- **How we check it.** `scripts/search/golden.mjs` runs 54 searches whose best answer is clear ("berk" over Austin should be Berkeley; "wick" over Chicago, Wicker Park) and counts the hits. The daily build reports the count. A change to the scores should raise it, not lower it.
 - **Photon for the rest.** Addresses and streets are too many to list. From the third letter on, once typing pauses for 150 ms, the page asks komoot's Photon, a search engine built for this, telling it roughly where the map is so nearby answers come first. Its answers join the list, minus places already in it. Typing on cancels the question still in flight.
 - **Enter** picks the highlighted suggestion. With nothing to pick, it asks Nominatim, once (its rules don't allow search as you type).
 - **Recent places:** the last five you picked show up when the box is empty. They're kept only in your browser.
@@ -265,7 +271,7 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
-| `src/ads.js` | The banner below the map, and its free off switch ("Hide ads" in Settings, `?ads=off`) |
+| `src/ads.js` | The banner below the map, and its free off switch (the Ads switch in Settings, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, Settings and the "Making a map" note, lookups |
 | `src/search.js` | Search as you type: the index, read a file at a time; ranking; Photon; merging; recent places |
 | `src/worldmap.js` | The world map: a faint color for every country, state and county, and each county's name, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
@@ -286,7 +292,7 @@ Most of `src/` is **pure functions**: give them data and they return data, witho
 
 A **test** is code that runs other code and checks the result, like `assert.equal(answer.title, 'Third Ward')`. There are two kinds here.
 
-- **Unit tests** (`npm test`, 169 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
+- **Unit tests** (`npm test`, 170 of them): small checks of individual functions. They run on **Node.js**, which is JavaScript outside the browser, using its built-in test runner. They use **fixtures**: real answers recorded once from Nominatim, Photon, Esri and OpenFreeMap and saved in `tests/fixtures/`. Tests never touch the internet, so they're fast, repeatable, and don't burden the free services.
 - **End-to-end tests** (`npm run e2e`, 35 scenarios): a real browser (Chromium, driven by a tool called **Playwright**) opens the actual page, fakes a GPS position, clicks things, and checks what's on screen. For example: open the Texas panhandle and expect "Oldham County, near Vega", outlined, with no Nominatim lookup; open "?" and expect six sources to answer. During testing, network requests are intercepted and answered from the fixtures.
 
 There's also a "live" mode (`npm run e2e:live`) that uses the real services, used sparingly to check reality hasn't drifted from the recordings.

@@ -6,8 +6,8 @@
 // index.html (README.md, "Ads"):
 //   <meta name="wnit-ads" content="ca-pub-1234567890123456/1234567890">
 //
-// Off: "Hide ads" in Settings (the panel in the map's corner), or a link with
-// ?ads=off (?ads=on, "Show ads" or Settings turns them back on). The choice stays on the device (localStorage).
+// Off: the Ads switch in Settings (the panel in the map's corner), or a link with
+// ?ads=off (the same switch, or ?ads=on, turns them back on). The choice stays on the device (localStorage).
 // When ads are off, no ad network code is loaded at all.
 //
 // An ad blocker hides the banner's contents (its filter lists hide anything named like an ad,

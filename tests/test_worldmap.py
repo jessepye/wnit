@@ -260,7 +260,8 @@ class Places(Land):
         towns = list(world.read_towns(path))
         self.assertEqual([t['name'] for t in towns], ['Big Town', 'Småby', 'Far Town'], 'not historical places, not broken lines')
         self.assertEqual(towns[0], {'id': 1, 'name': 'Big Town', 'ascii': 'Big Town', 'alias': ['BT'], 'fc': 'PPLA', 'cc': 'ws',
-                                    'pop': 2_000_000, 'll': [0.5, 1.5]})
+                                    'pop': 2_000_000, 'alts': 4, 'll': [0.5, 1.5]})
+        self.assertEqual(towns[2]['alts'], 0)
         self.assertEqual(towns[1]['alias'], [], 'short names only for big cities')
         self.assertEqual(towns[1]['ascii'], 'Smaby')
         self.assertEqual([t['name'] for t in world.read_towns(path, bbox=(-1, -1, 3, 3))], ['Big Town', 'Småby'])
@@ -290,6 +291,7 @@ class Places(Land):
             geonames_line(3, 'Nowhere', 30, 30, cc='XX'),              # at sea
             geonames_line(4, 'Méze', 0.5, 0.5, ascii_name='Meze'),     # São Sul, in no county
             geonames_line(5, 'Hyesan', 60.5, 40.5, cc='KP'),           # in Hyesan, Ryanggang, North Korea
+            geonames_line(6, 'Upton Heights', 0.6, 1.6, fc='PPLX', pop=900),   # a part of Upton
         ])
         out = world.places(layers, shapes, world.read_towns(path))
         self.assertEqual(out['version'], 1)
@@ -303,10 +305,15 @@ class Places(Land):
         self.assertEqual(out['regions'][0]['country'], 'Westland')
         upper = next(d for d in out['districts'] if d['name'] == 'Upper')
         self.assertEqual((upper['region'], upper['country']), ('North', 'Westland'))
-        self.assertEqual(set(upper), {'name', 'region', 'country', 'll', 'bbox', 'km2'})
+        self.assertEqual(set(upper), {'name', 'region', 'country', 'll', 'bbox', 'km2', 'pop'})
         towns = {t['name']: t for t in out['towns']}
-        self.assertEqual(towns['Upton'], {'id': 1, 'name': 'Upton', 'fc': 'PPL', 'cc': 'ws', 'pop': 5000, 'll': [0.5, 1.5],
+        self.assertEqual(towns['Upton'], {'id': 1, 'name': 'Upton', 'fc': 'PPL', 'cc': 'ws', 'pop': 5000, 'alts': 0, 'll': [0.5, 1.5],
                                           'district': 'Upper', 'region': 'North', 'country': 'Westland'})
+        # people in each place: its towns', not counting parts of cities twice
+        self.assertEqual(west['pop'], 10_000)
+        self.assertEqual((out['regions'][0]['pop'], out['regions'][1]['pop']), (5000, 5000))
+        self.assertEqual(upper['pop'], 5000)
+        self.assertEqual(out['countries'][2]['pop'], 0, 'Farland: no towns')
         self.assertEqual((towns['Shore'].get('region'), towns['Shore'].get('country')), ('East', 'Eastland'))
         self.assertNotIn('region', towns['Nowhere'])
         self.assertNotIn('country', towns['Nowhere'])

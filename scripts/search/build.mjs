@@ -57,18 +57,30 @@ function around([lon, lat], km) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const log10 = (v) => Math.log10(Math.max(v, 1));
 
+// How well known a place is, on one scale for every kind (about 30-100): people, 10 points per
+// tenfold, and for towns also fame: how many other names GeoNames has for it, its names in
+// other languages and old spellings (Paris 107, Berkeley 32, Pflugerville 7). Capitals get a
+// little more. Paris 94, New York City 89, Austin 82, Berkeley 66, a town of 1,000 30.
+const fame = (alts) => 3 * Math.log2(1 + (alts || 0));
+export const townScore = (t) => 10 * log10(Math.max(t.pop || 0, 1000)) + (BONUS[t.fc] || 0) + fame(t.alts);
+// Countries and states by the people in their towns (Pakistan 90, Texas 79, New Zealand 77),
+// counties a good deal lower (rarely what's meant). Without those counts (an older places
+// file), by size.
+export const areaScore = (kind, p) => {
+  if (p.pop === undefined) return { country: 50 + 4 * log10(p.km2), state: 42 + 3 * log10(p.km2), county: 30 + 3 * log10(p.km2) }[kind];
+  return 10 * log10(Math.max(p.pop, 1000)) + { country: 10, state: 5, county: -15 }[kind];
+};
+
 /** Index entries for the world map's places (scripts/worldmap/build.py --places). */
 export function placeEntries(places) {
   const out = [];
   const add = (name, where, kind, [lon, lat], score, bbox, keys = keysFor(name)) => {
     for (const key of keys) out.push(entry(name, where, kind, lon, lat, score, bbox, key));
   };
-  // How well known, 0-100: by size for countries, states and counties, by people for towns
-  // (Australia 78, Texas 60, Travis County 40; New York City 69, Austin 65, a town of 1,000 30).
-  for (const c of places.countries || []) add(c.name, '', 'country', c.ll, 50 + 4 * log10(c.km2), c.bbox);
-  for (const r of places.regions || []) add(r.name, r.country, 'state', r.ll, 42 + 3 * log10(r.km2), r.bbox);
+  for (const c of places.countries || []) add(c.name, '', 'country', c.ll, areaScore('country', c), c.bbox);
+  for (const r of places.regions || []) add(r.name, r.country, 'state', r.ll, areaScore('state', r), r.bbox);
   for (const d of places.districts || []) {
-    add(d.name, [d.region, d.country].filter(Boolean).join(', '), 'county', d.ll, 30 + 3 * log10(d.km2), d.bbox);
+    add(d.name, [d.region, d.country].filter(Boolean).join(', '), 'county', d.ll, areaScore('county', d), d.bbox);
   }
   for (const t of places.towns || []) {
     const country = t.country || countryName(t.cc);
@@ -76,7 +88,7 @@ export function placeEntries(places) {
     if (t.fc === 'PPLX') {
       // a part of a city (Harlem, Hyde Park): a neighborhood
       const where = [t.district, t.region, country].filter(Boolean).join(', ');
-      add(t.name, where, 'hood', t.ll, 10 * log10(pop) - 6, around(t.ll, clamp(Math.sqrt(pop) / 60, 0.8, 4)));
+      add(t.name, where, 'hood', t.ll, townScore(t) - 8, around(t.ll, clamp(Math.sqrt(pop) / 60, 0.8, 4)));
       continue;
     }
     const kind = pop >= 100_000 || t.fc === 'PPLC' || t.fc === 'PPLA' ? 'city' : 'town';
@@ -84,7 +96,7 @@ export function placeEntries(places) {
     const keys = new Set(keysFor(t.name));
     if (t.ascii) for (const k of keysFor(t.ascii)) keys.add(k);
     for (const a of t.alias || []) keys.add(`=${normalize(a)}`); // "NYC": only when that's all that's typed
-    add(t.name, where, kind, t.ll, 10 * log10(pop) + (BONUS[t.fc] || 0), around(t.ll, clamp(Math.sqrt(pop) / 40, 1.5, 30)), [...keys]);
+    add(t.name, where, kind, t.ll, townScore(t), around(t.ll, clamp(Math.sqrt(pop) / 40, 1.5, 30)), [...keys]);
   }
   return out;
 }
