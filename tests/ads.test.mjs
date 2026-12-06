@@ -76,10 +76,10 @@ test('?adClient= overrides the meta tag on localhost only', () => {
   assert.deepEqual(adNetwork(docWith(''), at(q, '127.0.0.1')).client, 'ca-pub-1111111111111111');
 });
 
-test('banner size: a phone banner beside "Hide ads", a leaderboard on big screens', () => {
-  assert.deepEqual(bannerSize(390, 844), { kind: 'phone', width: 320, height: 50 }, 'a full mobile banner on most phones');
-  assert.deepEqual(bannerSize(375, 667), { kind: 'phone', width: 305, height: 50 });
-  assert.deepEqual(bannerSize(320, 568), { kind: 'phone', width: 250, height: 50 });
+test('banner size: a phone banner, a leaderboard on big screens', () => {
+  assert.deepEqual(bannerSize(390, 844), { kind: 'phone', width: 320, height: 50 }, 'a full mobile banner on phones');
+  assert.deepEqual(bannerSize(375, 667), { kind: 'phone', width: 320, height: 50 });
+  assert.deepEqual(bannerSize(320, 568), { kind: 'phone', width: 308, height: 50 }, 'the narrowest phones: a little narrower');
   assert.equal(bannerSize(1280, 800).kind, 'leaderboard');
   assert.deepEqual(bannerSize(1280, 800), { kind: 'leaderboard', width: 728, height: 90 });
   assert.equal(bannerSize(844, 390).kind, 'phone', 'a phone on its side keeps the map tall');
@@ -149,13 +149,12 @@ function page({ network = null, search = '', width = 390, height = 844, storage 
   const bar = fakeNode('aside');
   bar.hidden = true;
   const slot = fakeNode('div');
-  const hide = fakeNode('button');
   const changes = [];
-  const ads = createAds({ bar, slot, hide, storage, network, doc, win, load: (src, _doc, onError) => loaded.push({ src, onError }) });
+  const ads = createAds({ bar, slot, storage, network, doc, win, load: (src, _doc, onError) => loaded.push({ src, onError }) });
   ads.onChange((on) => changes.push(on));
   // what happens when a blocker hides something: the observers hear of it
   const resized = () => observers.forEach((o) => o.watched.length && o.fn());
-  return { ads, bar, slot, hide, doc, win, loaded, changes, storage, blockers, timers, observers, resized };
+  return { ads, bar, slot, doc, win, loaded, changes, storage, blockers, timers, observers, resized };
 }
 
 test("WNIT's own banner until an ad network is set up: no outside code loads", () => {
@@ -170,10 +169,10 @@ test("WNIT's own banner until an ad network is set up: no outside code loads", (
   assert.deepEqual(p.changes, [true]);
 });
 
-test('"Hide ads" turns them off, remembers it, and gives the room back', () => {
+test('"Hide ads" (Settings) turns them off, remembers it, and gives the room back', () => {
   const p = page();
   p.ads.start();
-  p.hide.click();
+  p.ads.set('off');
   assert.equal(p.bar.hidden, true);
   assert.equal(p.doc.body.dataset.ad, undefined);
   assert.equal(p.slot.children.length, 0);

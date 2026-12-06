@@ -623,53 +623,70 @@ const WORLD_BLURB = 'A faint color for each country, state or province, and coun
 
 const ICON = {
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',
+  // sliders: settings
+  settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 };
 
+/** Statuses of an ask for a new map (createHoodLayers' `request`) while it's being made. */
+const MAKING = new Set(['queued', 'building']);
+const NOTE_READY_MS = 5000;
+const NOTE_FAILED_MS = 8000;
+
 /**
- * The small "Neighborhood map" control. It shows while the map is near a city
- * with a map, folded into a "Neighborhoods" pill until you open it (open or
- * folded is remembered on the device). While a new city's map is being made,
- * the pill says so.
+ * Settings: a "Settings" pill in the corner that opens a small panel (open or
+ * folded is remembered on the device).
  *
- * With the world map (`world`, src/worldmap.js) it shows everywhere else too, as
- * "Map colors" with just On and Off (the same setting: Off turns off both).
+ * Its first section is the map's colors. Near a city with a map, that's the
+ * neighborhood map and its levels. Everywhere else, with the world map (`world`,
+ * src/worldmap.js), it's "Map colors" with just On and Off (the same setting:
+ * Off turns off both). The page adds its own `sections` below (the ads switch).
+ *
+ * While a new city's map is being made, a note says so over the map, where it's
+ * seen (bottom middle on computers, under the top bar on phones), then says
+ * when the map is in.
  */
-export function mountSwitcher(layers, { onChange = () => {}, storage = null, world = null } = {}) {
+export function mountSwitcher(layers, { onChange = () => {}, storage = null, world = null, sections = [] } = {}) {
   const box = document.createElement('div');
   box.className = 'hoodbar';
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Neighborhood map');
-  box.hidden = true;
+  box.setAttribute('aria-label', 'Settings');
 
   const pill = document.createElement('button');
   pill.type = 'button';
   pill.className = 'hoodbar-pill';
-  pill.innerHTML = ICON.layers;
+  pill.innerHTML = ICON.settings;
   const pillText = document.createElement('span');
-  pillText.textContent = 'Neighborhoods';
+  pillText.textContent = 'Settings';
   pill.append(pillText);
   pill.setAttribute('aria-controls', 'hoodbar-panel');
   pill.setAttribute('aria-expanded', 'false');
-  pill.title = 'Show the neighborhood map options';
+  pill.title = 'Map colors and ads';
 
   const panel = document.createElement('div');
   panel.id = 'hoodbar-panel';
   panel.className = 'hoodbar-panel';
   const head = document.createElement('div');
   head.className = 'hoodbar-head';
+  const heading = document.createElement('p');
+  heading.className = 'hoodbar-heading';
+  heading.textContent = 'Settings';
+  const fold = document.createElement('button');
+  fold.type = 'button';
+  fold.className = 'hoodbar-fold';
+  fold.innerHTML = ICON.collapse;
+  fold.setAttribute('aria-label', 'Close settings');
+  fold.title = 'Close';
+  head.append(heading, fold);
+  // the map's section: its name, the levels, and what's showing
+  const mapSection = document.createElement('section');
+  mapSection.className = 'hoodbar-section hoodbar-map';
   const title = document.createElement('p');
   title.className = 'hoodbar-title';
   const where = document.createElement('span');
   const titleText = document.createTextNode('Neighborhood map ');
   title.append(titleText, where);
-  const fold = document.createElement('button');
-  fold.type = 'button';
-  fold.className = 'hoodbar-fold';
-  fold.innerHTML = ICON.collapse;
-  fold.setAttribute('aria-label', 'Hide these options');
-  fold.title = 'Hide';
-  head.append(title, fold);
 
   let folded = (() => {
     try {
@@ -733,9 +750,61 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, wor
     return b;
   });
   row.append(...buttons);
-  panel.append(head, row, status);
+  mapSection.append(title, row, status);
+  for (const section of sections) section.hidden = false;
+  panel.append(head, mapSection, ...sections);
   box.append(pill, panel);
-  document.body.append(box);
+
+  // the note over the map while a new map is being made
+  const note = document.createElement('div');
+  note.className = 'map-note';
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  const noteText = document.createElement('p');
+  const noteClose = document.createElement('button');
+  noteClose.type = 'button';
+  noteClose.className = 'map-note-close';
+  noteClose.innerHTML = ICON.close;
+  noteClose.setAttribute('aria-label', 'Hide this note');
+  note.append(noteText, noteClose);
+  document.body.append(box, note);
+  let watching = null; // the ask the note is about
+  let noteTimer = null;
+  const dismissed = new WeakSet();
+  function showNote(kind, line = '', more = '', ms = 0) {
+    clearTimeout(noteTimer);
+    note.hidden = !kind;
+    note.dataset.kind = kind || '';
+    noteText.textContent = line;
+    if (more) noteText.append(Object.assign(document.createElement('small'), { textContent: more }));
+    if (ms) noteTimer = setTimeout(() => showNote(null), ms);
+  }
+  noteClose.addEventListener('click', () => {
+    if (watching) dismissed.add(watching);
+    showNote(null);
+  });
+  /** Being made -> "Making a neighborhood map…"; done -> ready (or why not) for a few seconds. */
+  function syncNote(city) {
+    const r = layers.request;
+    if (watching && !MAKING.has(watching.status)) {
+      const done = watching;
+      watching = null;
+      if (done.status === 'ready') showNote('ready', city ? `The neighborhood map of ${city.name} is in.` : 'The neighborhood map is in.', '', NOTE_READY_MS);
+      else if (ASKING[done.status]) showNote('failed', ASKING[done.status], '', NOTE_FAILED_MS);
+      else showNote(null);
+      return;
+    }
+    if (r && MAKING.has(r.status) && !city) {
+      if (watching !== r) {
+        watching = r;
+        if (!dismissed.has(r)) showNote('making', 'Making a neighborhood map of this area…', 'Usually a minute or two. It shows up on its own.');
+      }
+    } else if (watching) {
+      // moved on before it was done: it keeps going, the note goes
+      watching = null;
+      showNote(null);
+    }
+  }
 
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
   const ASKING = {
@@ -750,10 +819,10 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, wor
     const asking = ASKING[layers.request?.status] || '';
     const hoodsHere = layers.nearby() || Boolean(asking);
     const worldOnly = !hoodsHere && Boolean(world?.available);
-    box.hidden = !hoodsHere && !worldOnly;
+    // (no colors to set here: no city map, no world map)
+    mapSection.hidden = !hoodsHere && !worldOnly;
     box.toggleAttribute('data-asking', Boolean(asking));
     box.toggleAttribute('data-world', worldOnly);
-    box.setAttribute('aria-label', worldOnly ? 'Map colors' : 'Neighborhood map');
     titleText.textContent = worldOnly ? 'Map colors ' : 'Neighborhood map ';
     for (const b of buttons) {
       const m = b.dataset.mode;
@@ -767,14 +836,13 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, wor
     if (worldOnly) {
       const place = world.nameInView?.();
       where.textContent = place ? `· ${place.name}` : '';
-      pillText.textContent = 'Map colors';
+      syncNote(null);
       status.textContent = layers.mode === 'off' ? MODE_INFO.off.blurb : `${WORLD_BLURB}.`;
       return;
     }
     const city = layers.cityInView();
     where.textContent = city ? `· ${city.name}` : asking ? '· new' : '';
-    const making = asking && !city && layers.request?.status !== 'busy' && !/error|failed/.test(layers.request?.status);
-    pillText.textContent = making ? 'Making a map…' : 'Neighborhoods';
+    syncNote(city);
     const l = layers.level;
     if (asking && !layers.cityInView()) status.textContent = asking;
     else if (!l) status.textContent = MODE_INFO.off.blurb;

@@ -6,14 +6,14 @@
 // index.html (README.md, "Ads"):
 //   <meta name="wnit-ads" content="ca-pub-1234567890123456/1234567890">
 //
-// Off: "Hide ads" next to the banner, the switch in the "?" panel, or a link with
-// ?ads=off (?ads=on turns them back on). The choice stays on the device (localStorage).
+// Off: "Hide ads" in Settings (the panel in the map's corner), or a link with
+// ?ads=off (?ads=on, "Show ads" or Settings turns them back on). The choice stays on the device (localStorage).
 // When ads are off, no ad network code is loaded at all.
 //
 // An ad blocker hides the banner's contents (its filter lists hide anything named like an ad,
 // WNIT's own banner included) or stops the ad network's code from loading. Then the banner
 // steps aside for the rest of the visit, and the map gets the whole screen, rather than an
-// empty strip with just "Hide ads" in it.
+// empty strip.
 //
 // An ad network's code runs on the page and can read its address, which is where WNIT
 // keeps the pin (#30.30600,-97.72900). So while one is loaded, the app leaves the
@@ -60,14 +60,13 @@ export function adNetwork(doc = globalThis.document, loc = globalThis.location) 
 
 /**
  * The banner for a window: a 728×90 leaderboard on a big screen, else a phone banner (50 px
- * tall) with room for "Hide ads" beside it. A phone on its side (wide but short) keeps the
- * small one, so the map keeps its height.
+ * tall). A phone on its side (wide but short) keeps the small one, so the map keeps its height.
  */
 export function bannerSize(width, height = Infinity) {
   if (width >= 840 && height >= 600) return { kind: 'leaderboard', width: 728, height: 90 };
-  // 70 px for the button and the gaps (style.css): a full 320×50 from 390 px wide (most phones);
-  // narrower ones get a narrower slot, which AdSense fills with ads that fit.
-  return { kind: 'phone', width: Math.max(234, Math.min(320, width - 70)), height: 50 };
+  // 12 px for the banner's padding (style.css): a full 320×50 from 332 px wide (nearly every
+  // phone); narrower ones get a narrower slot, which AdSense fills with ads that fit.
+  return { kind: 'phone', width: Math.max(234, Math.min(320, width - 12)), height: 50 };
 }
 
 function loadScript(src, doc, onError) {
@@ -91,15 +90,14 @@ export function showing(el) {
 const RECHECK_MS = [1000, 3000];
 
 /**
- * The banner. `bar` holds `slot` (the ad) and `hide` (the button); `ads.start()` shows it
- * if ads are on. While it shows, <body data-ad="phone|leaderboard"> tells the stylesheet
+ * The banner. `bar` holds `slot` (the ad); `ads.start()` shows it if ads are on. The switch
+ * is `ads.set('on' | 'off')` (Settings). While it shows, <body data-ad="phone|leaderboard"> tells the stylesheet
  * how much room to make. `onChange(on)` hears every switch (the page resizes the map then),
  * and when an ad blocker turns out to be hiding it (`ads.blocked`).
  */
 export function createAds({
   bar,
   slot,
-  hide,
   storage,
   network = null,
   doc = globalThis.document,
@@ -188,7 +186,6 @@ export function createAds({
     if (fresh) watch(slot.firstChild);
   }
 
-  hide.addEventListener('click', () => api.set('off'));
   // Turned sideways or resized past the leaderboard's size: swap the banner (and only then).
   win.addEventListener?.('resize', () => {
     if (started && choice === 'on' && !blocked && bannerSize(win.innerWidth, win.innerHeight).kind !== shown) render();

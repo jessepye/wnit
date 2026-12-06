@@ -10,7 +10,7 @@ WNIT draws its **own neighborhood map** on top of the normal map. Every spot in 
   <img src="screenshots/hoodmap-houston.jpg" width="49%" alt="Houston, neighborhoods level: Third Ward, in Zillow's Southeast, outlined">
 </p>
 
-A small switcher in the corner (shown only while the map is near a covered city) picks one of the options below, or turns the layer off. It starts folded into a small "Neighborhoods" pill, so the map comes first; tap it for the options. (While a new city's map is being made, the pill says "Making a map…".) Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
+**Settings**, a small pill in the corner, opens a panel whose first section (while the map is near a covered city) picks one of the options below, or turns the layer off; the ads switch is under it. It starts folded, so the map comes first. (While a new city's map is being made, a note over the map says so, then says when it's in.) Both choices are remembered on your device. The "?" panel also lists **"WNIT neighborhood map"** as a data source, so you can tap around and compare its answers with the others.
 
 <p>
   <img src="screenshots/hoodmap-areas.jpg" width="32%" alt="Central Austin, areas level: about 90 shapes">
@@ -188,7 +188,7 @@ with no map ──► API Lambda ──┘   one build per                   │
 ```
 
 1. **Ahead of time:** every day a schedule sends the builder `{"seed": true}`. It queues a few (10) listed cities that have no map yet, or any map more than half a year old (the ones built on demand too, found by their Wikidata id): missing ones first, then the oldest. The lists are the world's big cities (`cities.json`), the hand-picked ones (`cities-extra.json`), then every US town of 100,000 people (`cities-us.json`), 517 cities in all. A listed city that came out with no map (too few names) is passed over for half a year, and one whose build failed for a month, so they never hold up the rest. (To build everything at once, invoke it by hand with `{"seed": true, "batch": 1000}`: a few hours, two builds at a time.)
-2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and the switcher says *"Making a neighborhood map for this area"*. The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
+2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and a note over the map says *"Making a neighborhood map of this area…"* (Settings says so too). The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
 3. **The site** reads two lists of cities: `data/hoods/index.json` here, and `hoods/index.json` on CloudFront (`<meta name="wnit-hoods">` in `index.html`). Where both have a city, the newer map wins.
 
 Guard rails: at most 40 on-demand builds a day (`DailyBuilds`), the listed cities two at a time, Nominatim at one request per second for the whole app (the same slot counter as the lookup cache), and maps never overlap. Each build downloads that city's map tiles once (40–400 MB for a big city), which is polite at this scale. If WNIT ever builds thousands of cities, it should switch to OpenStreetMap's full data instead (below).
@@ -215,7 +215,7 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 
 **Names.** From zoom 8, each county's name is written on it in small, pale, thin capitals ("WILLIAMSON COUNTY"): the quietest text on the map, so the towns and cities always read first. Each name keeps some room around it, so the map doesn't fill up with them. The basemap already names countries and states, so those aren't repeated. A town always wins a tight spot: the county's name is drawn under the basemap's town names, and when a town sits on the county's name point, the name moves just above or below it, or beside it. Where there's still no room, it waits for the next zoom.
 
-The switcher, which near a city says "Neighborhoods", says "Map colors" out in the country, with just On and Off. It's one setting: Off turns off both maps.
+Out in the country, the map section of Settings is "Map colors", with just On and Off. It's one setting: Off turns off both maps.
 
 **Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 80 MB) with five layers:
 

@@ -37,7 +37,7 @@ const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 const ids = [
   'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
   'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
-  'ad', 'ad-slot', 'ad-hide', 'ads-state', 'ads-toggle',
+  'ad', 'ad-slot', 'ads-setting', 'ads-state', 'ads-toggle',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
 
@@ -52,7 +52,7 @@ const storage = (() => {
 
 // Banner ads along the bottom, with a free off switch (src/ads.js). Shown once the page has
 // started, below. With an ad network's code on the page, the pin stays out of the address bar.
-const ads = createAds({ bar: els.ad, slot: els.adSlot, hide: els.adHide, storage, network: adNetwork() });
+const ads = createAds({ bar: els.ad, slot: els.adSlot, storage, network: adNetwork() });
 
 // Light/dark: the system's setting, unless the top-bar button picked the other one.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -229,6 +229,7 @@ switcher = mountSwitcher(hoodLayers, {
   },
   storage,
   world,
+  sections: [els.adsSetting], // the ads switch (index.html)
 });
 map.on('moveend', syncMaps);
 // (and once the map has drawn: the switcher names the country, state or sea in view)
@@ -793,7 +794,6 @@ ads.onChange((on) => {
 });
 els.adsToggle.addEventListener('click', () => ads.set(ads.on ? 'off' : 'on'));
 for (const button of document.querySelectorAll('[data-show-ads]')) button.addEventListener('click', () => ads.set('on'));
-els.adHide.addEventListener('click', () => toast('Ads are off on this device. "Show ads" turns them back on.'));
 
 // ---------------------------------------------------------------- share
 
