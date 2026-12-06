@@ -1,10 +1,12 @@
 # Once a month: is there newer data than the versions the world map is built from?
 #
 # The world map (scripts/worldmap/fetch.sh) is built from pinned versions of geoBoundaries
-# (countries, states, counties) and Natural Earth (the coast), so every build gives the same
-# file. When either publishes a newer version, this opens an issue saying so (one at a time:
-# not again while it's open). Updating means changing the version and SHA-256 in fetch.sh;
-# merging that rebuilds and uploads the map ("World map" workflow).
+# (countries, states, counties), Natural Earth (the coast) and Overture Maps (towns' limits), so
+# every build gives the same file. When one publishes a newer version, this opens an issue
+# saying so (one at a time: not again while it's open). Updating means changing the version and
+# SHA-256 in fetch.sh; merging that rebuilds and uploads the map ("World map" workflow).
+# (Overture publishes monthly and keeps only two releases; fetch.sh falls back to the newest
+# once the pinned one is gone, so a build never breaks for it.)
 #
 # The rest keeps itself fresh on AWS: city neighborhood maps are rebuilt twice a year, and
 # OpenStreetMap answers are kept 90 days (docs/HOW-IT-WORKS.md, "How fresh is it?").
@@ -42,6 +44,14 @@ jobs:
           }
           check wmgeolab/geoBoundaries 'geoBoundaries (countries, states, counties)'
           check nvkelso/natural-earth-vector 'Natural Earth (the coast that trims the seas)'
+          # Overture Maps: releases are folders on S3 ("2026-11-18.0"), not tags
+          have=$(sed -n 's/^OVERTURE=//p' scripts/worldmap/fetch.sh)
+          new=$(curl -fsSL 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/' |
+            grep -o 'release/[^/<]*/' | cut -d/ -f2 | sort | tail -1)
+          echo "Overture Maps: using $have, latest $new"
+          if [ -n "$new" ] && [ "$new" != "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$new" | sort | tail -1)" = "$new" ]; then
+            echo "- **Overture Maps (towns' limits)**: we use $have, and $new is out (the 8 division_area parts and their SHA-256s): https://docs.overturemaps.org/release-calendar/" >> news.md
+          fi
           [ -s news.md ] || { echo "Up to date." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           cat news.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -57,8 +67,9 @@ jobs:
             cat news.md
             echo
             echo 'To update: in `scripts/worldmap/fetch.sh`, change the version in the address and the SHA-256'
-            echo '(`sha256sum` of the new file), check that `python3 scripts/worldmap/build.py` still builds,'
-            echo 'and merge. The "World map" workflow then rebuilds and uploads it.'
+            echo '(`sha256sum` of the new file; for Overture Maps, `OVERTURE` and the SHA-256 of each part),'
+            echo 'check that `python3 scripts/worldmap/build.py` still builds, and merge. The "World map"'
+            echo 'workflow then rebuilds and uploads it.'
             echo
             echo '(Opened by the "Data freshness" workflow, which checks once a month.)'
           } > body.md

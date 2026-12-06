@@ -1,5 +1,5 @@
-# Builds the world map (scripts/worldmap/: every country, state or province, and county or
-# district, plus the named seas for naming water, as one PMTiles file of about 80 MB) and
+# Builds the world map (scripts/worldmap/: every country, state or province, county or
+# district, and town, plus the named seas for naming water, as one PMTiles file) and
 # puts it next to the city maps on CloudFront, at world/world.pmtiles, where the site looks
 # for it (src/worldmap.js). Until it's there the site shows no world map and asks
 # OpenStreetMap, as before.
@@ -10,7 +10,7 @@
 # makes the search index from them.
 #
 # Runs after a merge to main that changes the build, and by hand: Actions -> World map ->
-# Run workflow. About 15 minutes.
+# Run workflow. About 40 minutes.
 #
 # Uses the same AWS role as "Deploy AWS" (server/README.md, "Deploy from GitHub"), so it's
 # off until the AWS_DEPLOY_ROLE_ARN repository secret is set, and only runs on main. The
@@ -55,7 +55,7 @@ jobs:
     needs: setup
     if: needs.setup.outputs.ready == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
@@ -63,13 +63,20 @@ jobs:
         with:
           python-version: '3.13'
 
+      # The build needs about 12 GB of disk (the inputs, its work files, tippecanoe's), near the
+      # runner's 14: drop toolchains it doesn't use first.
+      - name: Room on disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
       - name: Tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq tippecanoe
-          python -m pip install --quiet -r scripts/hoodmap/requirements.txt
+          python -m pip install --quiet -r scripts/worldmap/requirements.txt
 
-      - name: Download the shapes (about 1.3 GB, each checked against its SHA-256)
+      - name: Download the shapes (about 6 GB, each checked against its SHA-256)
         run: scripts/worldmap/fetch.sh
 
       - name: Tests

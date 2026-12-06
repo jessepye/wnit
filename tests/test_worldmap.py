@@ -14,7 +14,13 @@ import unittest
 from pathlib import Path
 
 import shapely
-from shapely.geometry import box, mapping, shape
+from shapely.geometry import Polygon, box, mapping, shape
+
+try:  # (only the world map's towns need it: scripts/worldmap/requirements.txt)
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+except ImportError:
+    pa = None
 
 ROOT = Path(__file__).resolve().parents[1]
 # (scripts/hoodmap/ has a build.py too: load this one under its own name)
@@ -103,6 +109,24 @@ class Colors(unittest.TestCase):
         for i in range(7):
             for j in neighbors[i]:
                 self.assertNotEqual(slot[i], slot[j], (i, j))
+
+    def test_avoid_a_slot_where_five_allow(self):
+        # a town over its county (slot 0 there): it takes another, unless only 0 is left
+        two = [box(0, 0, 1, 1), box(1, 0, 2, 1)]
+        self.assertNotIn(0, world.color_slots(two, avoid=[{0}, {0}]))
+        slots = world.color_slots(two, avoid=[{0, 1, 2, 3, 4}, set()])
+        self.assertNotEqual(slots[0], slots[1], "a neighbor's slot is never taken, avoided or not")
+        self.assertEqual(world.color_slots([], avoid=[]), [])
+
+    def test_without_repair_the_least_shared_slot(self):
+        # a big town touching six villages that already use every slot: it takes the slot fewest have
+        villages = [box(x, 0, x + 1, 1) for x in range(6)]
+        big = box(0, 1, 6, 2)
+        slots = world.color_slots([big, *villages], colors=5, repair=False)
+        self.assertLess(slots[0], 5, 'never gray')
+        self.assertEqual(sorted(slots[1:]).count(slots[0]) <= 2, True)
+        for a, b in zip(slots[1:], slots[2:]):
+            self.assertNotEqual(a, b, 'the villages in a row still differ')
 
     def test_far_apart_shapes_can_share(self):
         self.assertEqual(world.color_slots([box(0, 0, 1, 1), box(10, 10, 11, 11)]), [0, 0])
@@ -368,6 +392,68 @@ class Seas(unittest.TestCase):
         self.assertNotEqual(seas[0]['properties']['color'], seas[1]['properties']['color'])
 
 
+def write_towns(path, rows):
+    """A file shaped like Overture Maps' division_area (the columns build.py reads, plus bbox):
+    rows of (subtype, class, primary name, {language: name}, shape)."""
+    g = [r[4] for r in rows]
+    b = shapely.bounds(g) if rows else []
+    table = pa.table({
+        'subtype': pa.array([r[0] for r in rows], pa.string()),
+        'class': pa.array([r[1] for r in rows], pa.string()),
+        'names': pa.array([{'primary': r[2], 'common': list(r[3].items()) or None} for r in rows],
+                          pa.struct([('primary', pa.string()), ('common', pa.map_(pa.string(), pa.string()))])),
+        'geometry': pa.array([shapely.to_wkb(x) for x in g], pa.binary()),
+        'bbox': pa.array([{'xmin': v[0], 'xmax': v[2], 'ymin': v[1], 'ymax': v[3]} for v in b],
+                         pa.struct([('xmin', pa.float64()), ('xmax', pa.float64()), ('ymin', pa.float64()), ('ymax', pa.float64())])),
+    })
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(table, path, row_group_size=2)
+
+
+@unittest.skipUnless(pa, 'needs pyarrow')
+class Towns(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.src = Path(self.tmp.name)
+        bowtie = Polygon([(-97.70, 30.40), (-97.60, 30.50), (-97.60, 30.40), (-97.70, 30.50)])
+        write_towns(self.src / 'overture/part-0.parquet', [
+            ('locality', 'land', 'Leander', {'en': 'Leander'}, box(-97.95, 30.53, -97.80, 30.62)),
+            ('locality', 'land', 'Cedar Park', {}, box(-97.90, 30.46, -97.75, 30.53)),
+            ('locality', 'maritime', 'Leander', {}, box(-97.95, 30.53, -97.80, 30.62)),
+            ('county', 'land', 'Williamson County', {}, box(-98.1, 30.4, -97.2, 30.9)),
+            ('locality', 'land', 'Tiny', {}, box(-97.5, 30.7, -97.4999, 30.7001)),
+            ('locality', 'land', 'Twisted', {}, bowtie),
+            ('locality', 'land', 'Москва', {'en': 'Moscow', 'de': 'Moskau'}, box(37.3, 55.5, 37.9, 56.0)),
+        ])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_read_town_shapes(self):
+        rows, geoms = world.read_town_shapes(self.src / 'overture')
+        self.assertEqual([r['name'] for r in rows], ['Leander', 'Cedar Park', 'Tiny', 'Twisted', 'Москва'],
+                         'localities on land only')
+        self.assertEqual([r['en'] for r in rows], [None, None, None, None, 'Moscow'], 'an English name only if it is another')
+        self.assertTrue(all(g.is_valid and g.geom_type in ('Polygon', 'MultiPolygon') for g in geoms))
+        self.assertAlmostEqual(geoms[3].area, 0.005, 6, 'the bowtie mended into its two triangles')
+        rows, _ = world.read_town_shapes(self.src / 'overture', bbox=(-98, 30, -97, 31))
+        self.assertEqual([r['name'] for r in rows], ['Leander', 'Cedar Park', 'Tiny', 'Twisted'], 'only those in the box')
+
+    def test_town_layer(self):
+        county = [box(-98.1, 30.4, -97.2, 30.9)]
+        lines = [json.loads(f) for f in world.town_layer(self.src, county, [2])]
+        props = {f['properties']['name']: f['properties'] for f in lines}
+        self.assertEqual(sorted(props), ['Cedar Park', 'Leander', 'Twisted', 'Москва'], 'no speck under 0.01 km²')
+        self.assertNotEqual(props['Leander']['color'], props['Cedar Park']['color'], 'neighbors apart')
+        for name in ('Leander', 'Cedar Park', 'Twisted'):
+            self.assertNotEqual(props[name]['color'], 2, "not the county's color: it's drawn over it")
+        self.assertEqual(props['Москва']['en'], 'Moscow')
+        self.assertNotIn('en', props['Leander'])
+        w, south, e, n = map(float, props['Leander']['bbox'].split(','))
+        self.assertTrue(w < -97.95 and south < 30.53 and e > -97.80 and n > 30.62 and e - w < 0.2, 'its bounding box, for its outline')
+        self.assertEqual(lines[0]['geometry']['type'], 'Polygon')
+
+
 @unittest.skipUnless(shutil.which('tippecanoe') and shutil.which('tippecanoe-decode'), 'needs tippecanoe')
 class WholeBuild(unittest.TestCase):
     def test_every_shape_is_in_the_tiles(self):
@@ -414,6 +500,37 @@ class WholeBuild(unittest.TestCase):
             # the county's name point (-100, 31): from zoom 7, in the tile it's in
             self.assertEqual(names(7, 28, 52), {'regions': ['Big State'], 'districts': ['Big County'], 'district-labels': ['Big County']})
             self.assertEqual(names(8, 56, 104), {'regions': ['Big State'], 'districts': ['Big County'], 'district-labels': ['Big County']})
+
+    @unittest.skipUnless(pa, 'needs pyarrow')
+    def test_towns_from_zoom_9_the_smaller_on_top(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            write_one_per_line(tmp / 'adm0.geojson', [feature({'shapeName': 'Bigland', 'shapeGroup': 'BIG'}, box(-110, 20, -90, 40))])
+            write_one_per_line(tmp / 'adm1.geojson', [feature({'shapeName': 'Big State', 'shapeGroup': 'BIG'}, box(-110, 20, -90, 40))])
+            write_one_per_line(tmp / 'adm2.geojson', [feature({'shapeName': 'Big County', 'shapeGroup': 'BIG'}, box(-110, 20, -90, 40))])
+            write_one_per_line(tmp / 'ocean.geojson', [feature({}, box(-89, 20, -80, 30))])
+            (tmp / 'seas.json').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+                feature({'name': 'Gulf'}, box(-89, 20, -82, 30))]}))
+            # a village inside a bigger town's limits (first in the file, so the order is the map's doing)
+            write_towns(tmp / 'overture/part-0.parquet', [
+                ('locality', 'land', 'Village', {}, box(-100.05, 30.95, -99.95, 31.05)),
+                ('locality', 'land', 'Bigtown', {}, box(-100.3, 30.7, -99.7, 31.3)),
+            ])
+            out = tmp / 'out/world.pmtiles'
+            world.main(['--src', str(tmp), '--seas', str(tmp / 'seas.json'), '--out', str(out)])
+            self.assertEqual((out.read_bytes()[100], out.read_bytes()[101]), (0, 10), 'zooms 0-10')
+
+            def towns(z, x, y):
+                run = subprocess.run(['tippecanoe-decode', str(out), str(z), str(x), str(y)], capture_output=True, text=True)
+                if run.returncode:
+                    return None
+                layers = {layer['properties']['layer']: layer for layer in json.loads(run.stdout)['features']}
+                return [f['properties']['name'] for f in layers['towns']['features']] if 'towns' in layers else []
+
+            self.assertEqual(towns(8, 56, 104), [], 'no towns before zoom 9')
+            self.assertEqual(towns(9, 113, 209), ['Bigtown', 'Village'], 'from 9: the bigger first, so the village is on top')
+            self.assertEqual(towns(10, 227, 419), ['Bigtown', 'Village'])
+            self.assertEqual(towns(10, 227, 420), ['Bigtown'], "the village's not in the tile to the south")
 
 
 if __name__ == '__main__':

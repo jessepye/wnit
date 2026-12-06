@@ -24,6 +24,7 @@
 // of this area…"; see docs/NEIGHBORHOOD-MAP.md).
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
+import { isGround } from './mapstyle.js';
 
 export const HOOD_MODES = ['auto', 'areas', 'neighborhoods', 'labels', 'off'];
 export const MODE_INFO = {
@@ -74,8 +75,17 @@ export function levelForZoom(zoom) {
 }
 
 const STORAGE_KEY = 'wnit.hoods';
-/** Below this zoom the map is too far out for neighborhoods (and their data isn't downloaded). */
-export const MIN_ZOOM = 8;
+/** A city's map fades in over these zooms, from its biggest areas. Further out the world map
+ * has the city as one shape among its suburbs (its towns, from zoom 9: src/worldmap.js); at
+ * zoom 8, Austin's 90 areas were specks. The first is a whole zoom: the basemap's and the world
+ * map's names leave the city there, and a filter reads the zoom in whole steps. */
+export const CITY_ZOOM = [10, 10.5];
+/** Below this zoom the map is too far out for neighborhoods. */
+export const MIN_ZOOM = CITY_ZOOM[0];
+/** A city's map is downloaded from this zoom, a little before it shows, so it's there to fade in. */
+export const LOAD_ZOOM = MIN_ZOOM - 1;
+/** An opacity that fades in with the city maps: 0 below CITY_ZOOM, `to` from its end. */
+export const cityFade = (to) => ['interpolate', ['linear'], ['zoom'], CITY_ZOOM[0], 0, CITY_ZOOM[1], to];
 
 /** The mode this device chose last time, or "auto". */
 export function initialMode(storage) {
@@ -392,7 +402,7 @@ export function atLevel(report, level) {
 
 // ------------------------------------------------------------- map layers
 
-/** Asking for a new map: only this close in, and only where the basemap shows neighborhood names. */
+/** Asking for a new map: only this close in, and only where there are neighborhood names. */
 export const ASK_ZOOM = 11;
 const ASK_MIN_LABELS = 3;
 // tests/e2e.mjs only: {pollMs, askWithoutLabels} (its basemap is blank, and it can't wait 15 s)
@@ -404,14 +414,18 @@ const TEST = globalThis.WNIT_HOODS_TEST || {};
  *
  * `requestMap(lat, lon)`, when the AWS side is deployed, asks GET /hoods/at
  * for a map of a place that has none. It's asked for the middle of the view,
- * one place at a time, and only where the basemap shows a few neighborhood
- * names (no maps of oceans or farmland); then polled until the map is ready.
+ * one place at a time, and only where there are a few neighborhood names (no
+ * maps of oceans or farmland); then polled until the map is ready. The names are
+ * the ones the basemap shows, or, where it shows too few (a suburb's only show
+ * from zoom 14), `namesAround(lat, lon)`: how many the map has around the middle
+ * of the view (0 where it shouldn't look, src/app.js).
  */
-export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {}, requestMap = null } = {}) {
+export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {}, requestMap = null, namesAround = null } = {}) {
   let mode = 'off';
   let styleReady = false;
   const originalFilters = new Map();
   const asked = new Map(); // map cell (0.1°) -> {status, cell}
+  const counted = new Map(); // map cell -> Promise of namesAround() for the first place looked at in it
   let request = null; // the ask for the place in view, if any
 
   const ids = (l) => ({ fill: `hoods-fill-${l}`, line: `hoods-line-${l}`, label: `hoods-label-${l}` });
@@ -420,8 +434,9 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     const at = (pred) => layers.find(pred)?.id;
     const lastRoad = layers.findLastIndex((l) => l['source-layer'] === 'transportation' && l.type === 'line');
     return {
-      // the city's cut-out: right over the world map's tints (src/worldmap.js), under all of the basemap but the land
-      mask: at((l) => l.type !== 'background' && l.source !== 'world'),
+      // the city's cut-out: right over the world map's tints (src/worldmap.js, its sources 'world' and
+      // 'world-town-tiles'), under all of the basemap but the land
+      mask: at((l) => !isGround(l) && !String(l.source).startsWith('world')),
       // under water lines, buildings and roads: only land gets tinted
       fill: at((l) => l['source-layer'] === 'waterway') || at((l) => l['source-layer'] === 'building') || at((l) => l.type === 'line'),
       // edges just above the roads, so an edge that follows a street stays visible
@@ -454,10 +469,13 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     // city, its neighborhoods are the only colors (the basemap's parks, water and streets are
     // drawn over it as usual). (No antialiasing: it would let the tint through along the seams.)
     const land = map.getStyle().layers.find((l) => l.type === 'background')?.paint?.['background-color'] ?? '#000000';
-    map.addLayer({ id: 'hoods-mask', type: 'fill', source: 'hoods', filter: shape(1), paint: { 'fill-color': land, 'fill-antialias': false } }, where.mask);
+    map.addLayer(
+      { id: 'hoods-mask', type: 'fill', source: 'hoods', filter: shape(1), paint: { 'fill-color': land, 'fill-opacity': cityFade(1), 'fill-antialias': false } },
+      where.mask,
+    );
     for (const l of LEVELS) {
       const id = ids(l);
-      map.addLayer({ id: id.fill, type: 'fill', source: 'hoods', filter: shape(l), paint: { 'fill-color': palette, 'fill-opacity': t.fill } }, where.fill);
+      map.addLayer({ id: id.fill, type: 'fill', source: 'hoods', filter: shape(l), paint: { 'fill-color': palette, 'fill-opacity': cityFade(t.fill) } }, where.fill);
       map.addLayer(
         {
           id: id.line,
@@ -465,7 +483,11 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
           source: 'hoods',
           filter: shape(l),
           layout: { 'line-join': 'round' },
-          paint: { 'line-color': t.line, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 13, 1.1, 16, 1.8] },
+          paint: {
+            'line-color': t.line,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 13, 1.1, 16, 1.8],
+            'line-opacity': cityFade(1),
+          },
         },
         where.line,
       );
@@ -485,7 +507,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
             'text-padding': 3,
             'symbol-sort-key': ['get', 'rank'],
           },
-          paint: { 'text-color': t.text, 'text-halo-color': t.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5 },
+          paint: { 'text-color': t.text, 'text-halo-color': t.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5, 'text-opacity': cityFade(1) },
         },
         where.label,
       );
@@ -494,23 +516,26 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     apply();
   }
 
-  /** Hide the basemap's own neighborhood labels where we draw ours (and only there). */
+  /** Hide the basemap's own neighborhood labels where we draw ours (and only there, once the
+   * city's map is in: further out its suburbs and villages keep their names). */
   function basemapLabels(hide) {
     for (const layer of map.getStyle().layers) {
       if (layer.type !== 'symbol' || layer['source-layer'] !== 'place') continue;
       if (!originalFilters.has(layer.id)) originalFilters.set(layer.id, layer.filter ?? null);
       const original = originalFilters.get(layer.id);
       const ours = ['all', ['match', ['get', 'class'], BASEMAP_HOOD_CLASSES, true, false], ['within', hoods.coverage]];
-      map.setFilter(layer.id, hide ? (original ? ['all', original, ['!', ours]] : ['!', ours]) : original);
+      const keep = ['any', ['<', ['zoom'], CITY_ZOOM[0]], ['!', ours]];
+      map.setFilter(layer.id, hide ? (original ? ['all', original, keep] : keep) : original);
     }
   }
 
   function apply() {
     if (!map.getSource('hoods')) return;
     map.setLayoutProperty('hoods-mask', 'visibility', mode === 'off' ? 'none' : 'visible');
-    // Nothing of a city's map below MIN_ZOOM, even once it's downloaded: zoomed out to a
-    // continent, all of a city's names sit on one spot and the top one would stand for the
-    // whole country (Austin's "Del Valle" over the US). The world map has the names there.
+    // Nothing of a city's map below MIN_ZOOM, even once it's downloaded: zoomed out, its
+    // areas are specks, and further out all of its names sit on one spot and the top one would
+    // stand for the whole country (Austin's "Del Valle" over the US). The world map has the
+    // city as one town there, and the names.
     map.setLayerZoomRange('hoods-mask', MIN_ZOOM, 24);
     const fixed = MODE_INFO[mode]?.level;
     for (const l of LEVELS) {
@@ -530,28 +555,30 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     install();
   });
 
-  /** Is the map showing a city with a neighborhood map, close enough to draw it? */
-  function nearby() {
-    if (map.getZoom() < MIN_ZOOM) return false;
+  /** Is the map on a city with a neighborhood map, zoomed in to `zoom` or more? */
+  function onCity(zoom) {
+    if (map.getZoom() < zoom) return false;
     const b = map.getBounds();
     return hoods.overlaps(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
   }
+  /** Is the map showing a city with a neighborhood map, close enough to draw it? */
+  const nearby = () => onCity(MIN_ZOOM);
 
   /** Download what's on screen the first time it's needed, then draw it. */
   async function ensure() {
-    if (map.getZoom() < MIN_ZOOM) {
+    if (map.getZoom() < LOAD_ZOOM) {
       request = null;
       return;
     }
     await hoods.list(); // a few hundred bytes per city
     onUpdate();
     if (mode === 'off') return;
-    if (nearby()) {
+    if (onCity(LOAD_ZOOM)) {
       const b = map.getBounds();
       await hoods.loadIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
       install();
     }
-    maybeAsk();
+    await maybeAsk();
     onUpdate();
   }
   map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
@@ -569,7 +596,18 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     return seen.size;
   }
 
-  function maybeAsk() {
+  /** Are there enough neighborhood names here to make a map of? On screen, else around the middle of the view. */
+  async function namesHere(c, cell) {
+    if (basemapNames() >= ASK_MIN_LABELS || TEST.askWithoutLabels) return true;
+    if (!namesAround) return false;
+    if (!counted.has(cell)) {
+      const job = Promise.resolve(namesAround(c.lat, c.lng)).catch(() => 0);
+      counted.set(cell, job);
+    }
+    return (await counted.get(cell)) >= ASK_MIN_LABELS;
+  }
+
+  async function maybeAsk() {
     const c = map.getCenter();
     const cell = `${Math.floor(c.lat * 10)}_${Math.floor(c.lng * 10)}`;
     if (!requestMap || !hoods.remote || map.getZoom() < ASK_ZOOM || hoods.covers(c.lat, c.lng)) {
@@ -580,11 +618,14 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
       request = asked.get(cell);
       return;
     }
-    const busy = [...asked.values()].some((r) => r.status === 'asking' || r.status === 'queued' || r.status === 'building');
-    if (busy || (basemapNames() < ASK_MIN_LABELS && !TEST.askWithoutLabels)) {
+    const busy = () => [...asked.values()].some((r) => r.status === 'asking' || r.status === 'queued' || r.status === 'building');
+    if (busy() || !(await namesHere(c, cell))) {
       request = null;
       return;
     }
+    // (the map may have moved on while the names were counted)
+    const now = map.getCenter();
+    if (`${Math.floor(now.lat * 10)}_${Math.floor(now.lng * 10)}` !== cell || map.getZoom() < ASK_ZOOM || asked.has(cell) || busy()) return;
     request = { status: 'asking', cell, tries: 0 };
     asked.set(cell, request);
     poll(request, c.lat, c.lng);
@@ -635,7 +676,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
 // --------------------------------------------------------------- switcher
 
-const WORLD_BLURB = 'A faint color for each country, state and county';
+const WORLD_BLURB = 'A faint color for each country, state, county and town';
 
 const ICON = {
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/hoodmap.js';
-import { DAY, NIGHT, dayStyle, nightStyle, withStateLines } from '../src/mapstyle.js';
+import { DAY, NIGHT, dayStyle, isGround, nightStyle, withGroundFirst, withStateLines } from '../src/mapstyle.js';
 
 const positron = JSON.parse(readFileSync(new URL('./fixtures/style-positron.json', import.meta.url)));
 
@@ -80,6 +80,18 @@ test('leaves the style it is given alone', () => {
     assert.deepEqual(out.sources, positron.sources);
   }
   assert.equal(JSON.stringify(positron), before);
+});
+
+test("built-up areas' shade right on the land, under parks and water, so WNIT's colors can go over it", () => {
+  const before = positron.layers.map((l) => l.id);
+  assert.ok(before.indexOf('landuse_residential') > before.indexOf('water'), "Positron draws it over the water and parks (so it washed out WNIT's colors)");
+  const style = withGroundFirst(positron);
+  assert.deepEqual(style.layers.slice(0, 2).map((l) => l.id), ['background', 'landuse_residential']);
+  assert.equal(style.layers.length, positron.layers.length, 'nothing lost');
+  assert.deepEqual(style.layers.slice(2).map((l) => l.id), before.filter((id) => !['background', 'landuse_residential'].includes(id)), 'the rest in order');
+  assert.equal(positron.layers[0].id, 'background', '(the input as it was)');
+  for (const { make } of THEMES) assert.deepEqual(make(positron).layers.slice(0, 2).map((l) => l.id), ['background', 'landuse_residential']);
+  assert.equal(isGround({ type: 'fill', 'source-layer': 'park' }), false);
 });
 
 test('state and province lines from zoom 3, not just from 8', () => {

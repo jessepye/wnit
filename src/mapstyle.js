@@ -182,9 +182,23 @@ export function withStateLines(style) {
   return { ...style, layers: [...style.layers.slice(0, at), states, rest, ...style.layers.slice(at + 1)] };
 }
 
+/** The land's own layers: the background and the faint shade of built-up areas (Positron's landuse_residential). */
+export const isGround = (layer) => layer.type === 'background' || (layer.type === 'fill' && layer['source-layer'] === 'landuse');
+
+/**
+ * The built-up areas' shade right on the land, under the parks and water rather than over them,
+ * so WNIT's colors can go between it and the rest (src/worldmap.js, src/hoodmap.js). Over the
+ * colors, at 60%, it washed them out wherever people live, and suburbs looked half-colored.
+ * Returns a new style (the input is not modified).
+ */
+export function withGroundFirst(style) {
+  const ground = style.layers.filter(isGround);
+  return { ...style, layers: [...ground, ...style.layers.filter((l) => !isGround(l))] };
+}
+
 /** A copy of a Positron-like style, recolored with a palette (the input is not modified). */
 export function recolor(style, palette) {
-  const next = structuredClone(withStateLines(style));
+  const next = structuredClone(withGroundFirst(withStateLines(style)));
   const known = byId(palette);
   for (const layer of next.layers) {
     const change = paintFor(layer, palette, known);

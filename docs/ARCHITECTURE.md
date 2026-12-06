@@ -87,7 +87,7 @@ Solid arrows happen in normal use. Dotted ones happen only sometimes: when someo
 | **Cache table** | DynamoDB | Answers (90 days), the rate-limit clock, each city's build status, the breaker's on/off state | `server/template.yaml` |
 | **Map builder** | AWS Lambda (Python), fed by SQS and a daily EventBridge schedule | Builds one city's neighborhood map from OpenStreetMap, official boundaries and Wikidata, and uploads it | `scripts/hoodmap/` |
 | **Map storage** | S3 + CloudFront | City maps (`hoods/index.json`, `hoods/<city>.json`), the world map (`world/world.pmtiles`) and the search index (`search/`), cached at the edge | `server/template.yaml` |
-| **World map** | GitHub Actions (build), CloudFront (serve) | Countries, states and counties for the whole earth, plus the seas: the faint colors outside cities, and answers without asking OpenStreetMap | `scripts/worldmap/`, `.github/workflows/world-map.yml` |
+| **World map** | GitHub Actions (build), CloudFront (serve) | Countries, states, counties and towns for the whole earth, plus the seas: the faint colors outside cities, and answers without asking OpenStreetMap | `scripts/worldmap/`, `.github/workflows/world-map.yml` |
 | **Search index** | GitHub Actions (build, daily), CloudFront (serve) | Every country, state, county, town of 1,000+ and city-map neighborhood, in small files by first letters, so the search box suggests places as you type without a server; Photon, asked from the browser, adds addresses | `scripts/search/`, `src/search.js`, `.github/workflows/search-index.yml` |
 | **Cost breaker** | AWS Lambda, SNS, AWS Budgets | Prices the last hour's and day's usage every 5 minutes; switches the API, the builder and CloudFront off when it's over the limits | `server/src/breaker.mjs`, `.github/workflows/aws-breaker.yml` |
 | **Deploys** | GitHub Actions, with a role AWS trusts only for `main` | Tests, then `sam deploy` with the settings in `server/deploy.sh`. No AWS keys stored anywhere | `.github/workflows/deploy-aws.yml`, `server/github-deploy-role.yaml` |
@@ -120,7 +120,7 @@ flowchart LR
   pr["Pull request"] -->|"merge"| main["main branch"]
   main -->|"always"| site["GitHub Pages publishes the site<br/>(a minute or two)"]
   main -->|"server/ or scripts/hoodmap/ changed"| deploy["Deploy AWS: tests, then sam deploy<br/>(about 5 minutes)"]
-  main -->|"scripts/worldmap/ changed"| world["World map: build and upload<br/>(about 15 minutes)"]
+  main -->|"scripts/worldmap/ changed"| world["World map: build and upload<br/>(about 40 minutes)"]
   world -->|"then"| search["Search index: build and upload<br/>(a few minutes; also daily, and when scripts/search/ changes)"]
 ```
 

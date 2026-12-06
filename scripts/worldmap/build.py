@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the world map: one PMTiles file with the whole earth's countries, states and
-provinces, and counties or districts, for the site to tint faintly wherever WNIT has no
+provinces, counties or districts, and towns, for the site to tint faintly wherever WNIT has no
 neighborhood map and to name the spot a pin lands on without asking anyone (src/worldmap.js),
 and the named seas, to name the water (not drawn).
 
@@ -9,14 +9,15 @@ and the named seas, to name the water (not drawn).
   python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles
   python3 scripts/worldmap/build.py --places out/places.json     # also what search finds (below)
 
-Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps;
-a state knows its country, and a county its state and country. Each state and county also
+Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps (a town,
+one its county doesn't have either); a state knows its country, and a county its state and country. Each state and county also
 gets a point for its name, inside it and as far from its edges as can be, with its size and the
 room around it, so the map can move a name out of a town's way and keep it inside (the
 basemap already names countries). Seas are trimmed to the coast, so a pin on land is never "in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
-data/seas.json (IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
+OpenStreetMap's town limits from Overture Maps' divisions (ODbL) for towns, data/seas.json
+(IHO Sea Areas, CC BY 4.0) and Natural Earth's ocean (public domain) for water.
 
 With --places, it also writes the places the site's search finds without asking anyone
 (scripts/search/build.mjs makes the search index from them): every country, state and county
@@ -34,6 +35,7 @@ import tarfile
 import time
 from pathlib import Path
 
+import numpy as np
 import shapely
 from shapely.geometry import box, mapping, shape
 from shapely.ops import polylabel
@@ -51,6 +53,12 @@ LAND = {
     'districts': {'file': 'adm2.geojson', 'minzoom': 6, 'maxzoom': 8, 'simplify': 0.005},
 }
 SEAS = {'minzoom': 0, 'maxzoom': 8}
+# Towns: every city, town and village OpenStreetMap has limits for, over its county from zoom 9
+# (src/worldmap.js), so a suburb (Leander, Cedar Park) has its own color, not its county's.
+TOWNS = {'dir': 'overture', 'minzoom': 9, 'maxzoom': 10}
+TOWN_MIN_KM2 = 0.01     # smaller "towns" are slips (a house, a plaza)
+TOWN_DETAIL = 0.00005   # degrees (about 5 m): finer than the tiles keep (zoom 10: about 9 m); dropped first
+TOWN_NEAR = 0.001       # towns this close (about 100 m) are neighbors, for colors
 # One point per state and per county, where the map writes its name: states' while the map
 # tints states (src/worldmap.js, zooms 3 to 7), counties' from zoom 7 on.
 LABELS = {
@@ -59,6 +67,8 @@ LABELS = {
 }
 COLORS = 5   # slots 0-4: the city maps' first five tints; 5 (gray) only if a shape has no slot left
 ATTRIBUTION = ('<a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> (CC BY), '
+               '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> '
+               'via <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a> (ODbL), '
                '<a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a> (CC BY), '
                'Natural Earth')
 
@@ -91,10 +101,16 @@ def read_features(path):
                 yield json.loads(line)
 
 
-def color_slots(geoms, colors=COLORS, near=0.002):
+def color_slots(geoms, colors=COLORS, near=0.002, avoid=None, repair=True):
     """A color slot for each shape that no neighbor (touching, or within `near` degrees) has.
     Busiest shapes first (Welsh-Powell), then a repair for the few left over, so five slots
-    almost always do (a shape with none left gets slot 5, gray); ties by position."""
+    almost always do (a shape with none left gets slot 5, gray); ties by position.
+    `avoid`: for each shape, slots it should rather not have either (a town: its county's),
+    given up before a neighbor's. Without `repair` (towns: a big one can hold hundreds of
+    villages, and the repair then takes hours), a shape with no slot left takes the one the
+    fewest of its neighbors have."""
+    if not len(geoms):
+        return []
     tree = shapely.STRtree(geoms)
     a, b = tree.query(geoms, predicate='dwithin', distance=near)
     neighbors = [set() for _ in geoms]
@@ -105,7 +121,15 @@ def color_slots(geoms, colors=COLORS, near=0.002):
     slot = [-1] * len(geoms)
     for i in sorted(range(len(geoms)), key=lambda i: (-len(neighbors[i]), i)):
         used = {slot[j] for j in neighbors[i]}
-        slot[i] = next((c for c in range(colors) if c not in used), colors)
+        rather = used | (avoid[i] if avoid else set())
+        slot[i] = next((c for c in range(colors) if c not in rather), None)
+        if slot[i] is None:
+            slot[i] = next((c for c in range(colors) if c not in used), colors)
+        if slot[i] == colors and not repair:
+            have = [slot[j] for j in neighbors[i]]
+            slot[i] = min(range(colors), key=lambda c: (have.count(c), c))
+    if not repair:
+        return slot
     # A shape left without a slot (US counties meet eight at a corner): take a slot only one
     # neighbor has, and move that neighbor to one none of its own neighbors has.
     for i in (i for i in range(len(geoms)) if slot[i] == colors):
@@ -374,6 +398,88 @@ def land_layers(src, bbox=None, shapes=None):
     return layers
 
 
+# ------------------------------------------------------------------------------- towns
+
+def polygonal(g):
+    """Just the polygons of a shape (make_valid can add stray lines and points), or None."""
+    if g is None or g.is_empty:
+        return None
+    if g.geom_type in ('Polygon', 'MultiPolygon'):
+        return g
+    parts = [q for q in shapely.get_parts(g) if q.geom_type in ('Polygon', 'MultiPolygon')]
+    return shapely.union_all(parts) if parts else None
+
+
+def read_town_shapes(folder, bbox=None):
+    """Every town OpenStreetMap has limits for: Overture Maps' localities on land (fetch.sh),
+    as ([{'name', 'en'}], [shape]): its name as it's written there, its English one if that's
+    another, and its limits, valid and a little simplified (TOWN_DETAIL). Read a row group at
+    a time; with a bbox, only the towns touching it."""
+    import pyarrow.compute as pc  # (only the world map's build needs pyarrow)
+    import pyarrow.parquet as pq
+    rows, parts = [], []
+    for path in sorted(Path(folder).glob('*.parquet')):
+        f = pq.ParquetFile(path)
+        cols = {f.metadata.schema.column(i).path: i for i in range(f.metadata.num_columns)}
+        for i in range(f.num_row_groups):
+            if bbox and 'bbox.xmin' in cols:
+                rg = f.metadata.row_group(i)
+                lo = {c: rg.column(cols[c]).statistics for c in ('bbox.xmin', 'bbox.xmax', 'bbox.ymin', 'bbox.ymax')}
+                if (lo['bbox.xmin'].min > bbox[2] or lo['bbox.xmax'].max < bbox[0]
+                        or lo['bbox.ymin'].min > bbox[3] or lo['bbox.ymax'].max < bbox[1]):
+                    continue
+            t = f.read_row_group(i, columns=['subtype', 'class', 'names', 'geometry'])
+            t = t.filter(pc.and_(pc.equal(t['subtype'], 'locality'), pc.equal(t['class'], 'land')))
+            if not len(t):
+                continue
+            g = shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False))
+            if bbox:
+                keep = shapely.intersects(g, box(*bbox))
+                g, t = g[keep], t.filter(keep)
+            for n in t['names'].to_pylist():
+                name = (n or {}).get('primary') or ''
+                en = dict((n or {}).get('common') or []).get('en')
+                rows.append({'name': name, 'en': en if en and en != name else None})
+            parts.append(shapely.simplify(g, TOWN_DETAIL, preserve_topology=True))
+    geoms = np.concatenate(parts) if parts else np.array([], dtype=object)
+    bad = ~shapely.is_valid(geoms)
+    geoms[bad] = [polygonal(g) for g in shapely.make_valid(geoms[bad])]
+    keep = [i for i, g in enumerate(geoms) if g is not None and not g.is_empty]
+    return [rows[i] for i in keep], geoms[keep]
+
+
+def km2_of(geoms):
+    """Each shape's rough size in km² (as area_km2, not rounded)."""
+    if not len(geoms):
+        return np.array([])
+    lat = (shapely.bounds(geoms)[:, 1] + shapely.bounds(geoms)[:, 3]) / 2
+    return shapely.area(geoms) * 111.32 ** 2 * np.cos(np.radians(lat))
+
+
+def town_layer(src, districts, district_slots, bbox=None):
+    """The towns, ready to tile: GeoJSON feature lines (strings) with each town's name, its English
+    name if that's another ('en'), its color slot and bounding box. A town's slot is none of its
+    neighbors' and, where five allow, not the county's around it either: it's drawn over that.
+    Where two towns' limits overlap (a village inside a bigger place's limits), the map draws the
+    smaller one on top (tile: --order-largest-first), so it's a place of its own."""
+    t = time.time()
+    rows, geoms = read_town_shapes(src / TOWNS['dir'], bbox)
+    big = km2_of(geoms) >= TOWN_MIN_KM2
+    rows, geoms = [r for r, k in zip(rows, big) if k], geoms[big]
+    log(f'towns: {len(rows)} read in {time.time() - t:.0f} s')
+    avoid = [set() for _ in geoms]
+    if len(districts) and len(geoms):
+        i, j = shapely.STRtree(districts).query(geoms, predicate='intersects')
+        for a, b in zip(i.tolist(), j.tolist()):
+            avoid[a].add(district_slots[b])
+    slots = color_slots(geoms, near=TOWN_NEAR, avoid=avoid, repair=False)
+    log(f'towns: colored in {time.time() - t:.0f} s')
+    shapes = shapely.to_geojson(shapely.transform(geoms, lambda c: np.round(c, 6))) if len(geoms) else []
+    for r, g, c, j in zip(rows, geoms, slots, shapes):
+        props = {'name': r['name'], **({'en': r['en']} if r['en'] else {}), 'color': c, 'bbox': bbox_text(g)}
+        yield '{"type":"Feature","properties":' + json.dumps(props, ensure_ascii=False) + ',"geometry":' + j + '}'
+
+
 # ----------------------------------------------------------------- places, for search
 
 # GeoNames' kinds of towns to leave out: abandoned, destroyed, historical, religious sites
@@ -491,9 +597,10 @@ def places(layers, shapes, towns=()):
 
 
 def write_lines(path, features):
+    """A GeoJSON lines file for tippecanoe: each feature a dict, or a line already written."""
     with open(path, 'w', encoding='utf-8') as out:
         for f in features:
-            out.write(json.dumps(f, separators=(',', ':')) + '\n')
+            out.write((f if isinstance(f, str) else json.dumps(f, separators=(',', ':'))) + '\n')
     return path
 
 
@@ -547,10 +654,14 @@ def tile(layers, out, name='WNIT world map', bbox=None):
         part = path.with_suffix('.pmtiles')
         cmd = ['tippecanoe', '-o', str(part), '--force', '-Q', '-l', layer, f'-Z{minzoom}', f'-z{maxzoom}',
                *(['-r1'] if layer.endswith('-labels') else ['--detect-shared-borders', '--no-tiny-polygon-reduction']),
+               *(['--order-largest-first'] if layer == 'towns' else []),   # (a town inside another on top of it)
                '--read-parallel', str(path)]   # (-r1: keep every name point at every zoom; the map sorts out overlaps)
         if bbox:
             cmd[1:1] = ['--clip-bounding-box', ','.join(map(str, bbox))]
         run = subprocess.run(cmd, capture_output=True, text=True)
+        if bbox and 'Did not read any valid geometries' in run.stderr:
+            log(f'{layer}: none in the box')  # (a small test box can miss every name point of a layer)
+            continue
         # (its warnings, such as a tile too big to keep every shape in, without the progress lines)
         for line in run.stderr.replace('\r', '\n').splitlines():
             if line.strip() and not line.lstrip().startswith('Merging') and 'bytes of geometry' not in line:
@@ -592,10 +703,15 @@ def main(argv=None):
     work.mkdir(parents=True, exist_ok=True)
 
     files = write_land(src, layers, work, bbox)
+    if (src / TOWNS['dir']).is_dir():
+        slots = [p['color'] for p in layers['districts']]
+        files['towns'] = write_lines(work / 'towns.geojsonl', town_layer(src, shapes['districts'], slots, bbox))
+    else:
+        log(f'towns: no {src / TOWNS["dir"]} (fetch.sh), so none')
     seas = sea_features(Path(a.seas), src / 'ocean.geojson', bbox)
     log(f'seas: {len(seas)} shapes')
     files['seas'] = write_lines(work / 'seas.geojsonl', seas)
-    zooms = {**LAND, 'seas': SEAS, **LABELS}
+    zooms = {**LAND, 'towns': TOWNS, 'seas': SEAS, **LABELS}
     tile({layer: (path, zooms[layer]['minzoom'], zooms[layer]['maxzoom']) for layer, path in files.items()},
          Path(a.out), bbox=bbox)
     shutil.rmtree(work)

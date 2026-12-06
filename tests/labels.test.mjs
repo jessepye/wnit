@@ -97,6 +97,16 @@ test('label source: fetches the tiles around the pin (missing tiles are fine)', 
   assert.equal(log.filter((u) => u.endsWith('.pbf')).length, 4, 'tiles are cached');
 });
 
+test("label source: how many neighborhood names are around a point (when the map's too far out to show them)", async () => {
+  const { fetchImpl, log } = makeFetch();
+  const source = createLabelSource({ fetchImpl, languages: () => 'en-US' });
+  const ranked = await source.nearby(...THIRD_WARD);
+  const n = await source.around(...THIRD_WARD);
+  assert.ok(n >= ranked.length && n >= 3, `${n} names around, ${ranked.length} near the pin`);
+  const tiles = log.filter((u) => u.endsWith('.pbf'));
+  assert.equal(new Set(tiles).size, 9, 'the zoom 14 tile under it and the eight around (four recorded here, the rest missing)');
+});
+
 // ------------------------------------------------------- polygons in tiles
 
 // A 10 x 10 square with a 4 x 4 hole, as a vector tile draws it: MoveTo, LineTo x3, ClosePath (twice).

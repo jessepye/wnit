@@ -5,7 +5,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { answerFor, explain, levelsOf } from '../src/answer.js';
-import { AUTO_ZOOM, atLevel, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
+import {
+  ASK_ZOOM,
+  AUTO_ZOOM,
+  CITY_ZOOM,
+  MIN_ZOOM,
+  THEME,
+  atLevel,
+  createHoodData,
+  createHoodLayers,
+  createHoodMapSource,
+  initialMode,
+  levelForZoom,
+  rememberMode,
+} from '../src/hoodmap.js';
 
 const file = (name) => JSON.parse(readFileSync(new URL(`../data/hoods/${name}`, import.meta.url)));
 const INDEX = file('index.json');
@@ -313,4 +326,119 @@ test('the AWS list is read again when a tab comes back after 10 minutes, not bef
   await h.refresh();
   assert.equal(reads, 2);
   assert.ok(h.cities.some((c) => c.id === 'lima-pe'), 'built while the tab was away');
+});
+
+// A stand-in for MapLibre with nothing drawn: just where it looks, and what the basemap shows there.
+function lookingAt(lat, lng, zoom, shown = []) {
+  const handlers = {};
+  return {
+    center: { lat, lng },
+    zoom,
+    on: (name, fn) => (handlers[name] ||= []).push(fn),
+    fire: async (name) => Promise.all((handlers[name] || []).map((fn) => fn())),
+    getZoom() {
+      return this.zoom;
+    },
+    getCenter() {
+      return this.center;
+    },
+    getBounds: () => ({ getWest: () => lng - 0.1, getSouth: () => lat - 0.1, getEast: () => lng + 0.1, getNorth: () => lat + 0.1 }),
+    getStyle: () => ({ layers: [{ id: 'label_other', type: 'symbol', 'source-layer': 'place' }] }),
+    getSource: () => undefined,
+    queryRenderedFeatures: () => shown.map((name) => ({ properties: { class: 'neighbourhood', name } })),
+  };
+}
+
+test('asking for a map of a suburb: by the names around it, when the map is too far out to show them', async () => {
+  const hoods = { remote: true, list: async () => {}, covers: () => false, overlaps: () => false, data: null };
+  const settle = () => new Promise((ok) => setTimeout(ok, 0));
+  const asks = [];
+  // (answered "nothing to map here", so nothing polls afterwards)
+  const requestMap = async (lat, lon) => (asks.push([lat, lon]), { status: 'none' });
+  // Leander at zoom 12: no names on screen (they show from 14), but nine around the middle of the view
+  let counted = 0;
+  const map = lookingAt(30.5788, -97.8531, 12);
+  const layers = createHoodLayers(map, hoods, { requestMap, namesAround: async () => (counted++, 9) });
+  map.fire('style.load');
+  await layers.setMode('auto');
+  await settle();
+  assert.deepEqual(asks, [[30.5788, -97.8531]]);
+  assert.equal(layers.request.status, 'none');
+  assert.equal(counted, 1);
+
+  // farmland: none around, so no ask (and the count isn't made again for that place)
+  asks.length = 0;
+  const farm = lookingAt(30.75, -97.3, 12);
+  const quiet = createHoodLayers(farm, hoods, { requestMap, namesAround: async () => (counted++, 0) });
+  await quiet.setMode('auto');
+  await farm.fire('moveend');
+  await settle();
+  assert.deepEqual(asks, []);
+  assert.equal(quiet.request, null);
+  assert.equal(counted, 2, 'counted once per map cell');
+
+  // names on screen are enough by themselves; zoomed out past ASK_ZOOM, nothing is asked at all
+  const city = lookingAt(41.9088, -87.6796, 13, ['Wicker Park', 'Bucktown', 'Ukrainian Village']);
+  const shown = createHoodLayers(city, hoods, { requestMap });
+  city.fire('style.load');
+  await shown.setMode('auto');
+  await settle();
+  assert.equal(asks.length, 1);
+  const far = lookingAt(30.5788, -97.8531, ASK_ZOOM - 0.5);
+  await createHoodLayers(far, hoods, { requestMap, namesAround: async () => 9 }).setMode('auto');
+  await settle();
+  assert.equal(asks.length, 1);
+});
+
+test("a city's map fades in over zooms 10-10.5, over its town on the world map; further out the basemap keeps its names there", async () => {
+  // what's drawn: the land, the world map's tints (a county, and the towns from a source of their own), the basemap
+  const style = [
+    { id: 'background', type: 'background', paint: { 'background-color': '#eef0f2' } },
+    { id: 'world-districts', type: 'fill', source: 'world' },
+    { id: 'world-towns', type: 'fill', source: 'world-town-tiles' },
+    { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water' },
+    { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
+    { id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', filter: ['==', ['get', 'class'], 'village'] },
+  ];
+  const map = { ...lookingAt(30.27, -97.74, 9), layers: [], paint: {}, ranges: {}, filters: {}, sources: {} };
+  Object.assign(map, {
+    getStyle: () => ({ layers: style }),
+    getSource: (id) => map.sources[id],
+    addSource: (id, s) => (map.sources[id] = s),
+    addLayer(layer, before) {
+      style.splice(before ? style.findIndex((l) => l.id === before) : style.length, 0, layer);
+      map.paint[layer.id] = layer.paint;
+    },
+    setLayoutProperty() {},
+    setLayerZoomRange: (id, from, to) => (map.ranges[id] = [from, to]),
+    setFilter: (id, f) => (map.filters[id] = f),
+  });
+  const coverage = { type: 'MultiPolygon', coordinates: [[[[-98, 30], [-97, 30], [-97, 31], [-98, 30]]]] };
+  const hoods = { data: { type: 'FeatureCollection', features: [] }, coverage, list: async () => {}, overlaps: () => true, loadIn: async () => {}, covers: () => true };
+  const layers = createHoodLayers(map, hoods);
+  map.fire('style.load');
+  await layers.setMode('auto');
+
+  // the city's cut-out goes over every world tint, the towns' too
+  const order = style.map((l) => l.id);
+  assert.ok(order.indexOf('world-towns') < order.indexOf('hoods-mask') && order.indexOf('hoods-mask') < order.indexOf('water'), order.join(' '));
+  // zoom 9: Austin is one of the towns (src/worldmap.js); its map is downloaded already, not shown
+  assert.equal(layers.nearby(), false);
+  assert.deepEqual(CITY_ZOOM, [10, 10.5]);
+  assert.equal(MIN_ZOOM, 10);
+  const fade = (to) => ['interpolate', ['linear'], ['zoom'], 10, 0, 10.5, to];
+  assert.deepEqual(map.paint['hoods-mask']['fill-opacity'], fade(1));
+  assert.deepEqual(map.paint['hoods-fill-1']['fill-opacity'], fade(THEME.light.fill));
+  assert.deepEqual(map.paint['hoods-line-2']['line-opacity'], fade(1));
+  assert.deepEqual(map.paint['hoods-label-3']['text-opacity'], fade(1));
+  assert.deepEqual(map.ranges['hoods-mask'], [10, 24]);
+  assert.deepEqual(map.ranges['hoods-fill-1'], [10, AUTO_ZOOM[1][1]]);
+  // the basemap's suburb and village names inside the city go only once its map comes in
+  const [all, original, keep] = map.filters.label_village;
+  assert.equal(all, 'all');
+  assert.deepEqual(original, ['==', ['get', 'class'], 'village']);
+  assert.deepEqual(keep.slice(0, 2), ['any', ['<', ['zoom'], 10]]);
+  assert.deepEqual(keep[2][1].at(-1), ['within', coverage]);
+  map.zoom = 10.2;
+  assert.equal(layers.nearby(), true);
 });

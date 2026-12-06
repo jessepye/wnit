@@ -41,6 +41,8 @@ Neighborhoods overlap in people's heads. Clarksville is part of Old West Austin,
 
 Auto switches at zoom 11.8 and 13.4 (`AUTO_ZOOM` in `src/hoodmap.js`). Phones and desktops use the same numbers.
 
+A city's map fades in over zooms 10 to 10.5 (`CITY_ZOOM`). Further out the city is one shape on the world map, a town among its suburbs (Austin next to Round Rock and Pflugerville): at zoom 8, where it used to start, Austin is about 150 pixels across and its 90 areas were specks. Inside the city, the basemap's suburb and village names and the world map's county names leave from zoom 10, as the city's own come in.
+
 ## Keeping the normal map in charge
 
 People find their way by the usual landmarks (streets, the river, parks, highway shields), so the neighborhood layer stays quiet:
@@ -131,7 +133,7 @@ Two Python scripts do it: `scripts/hoodmap/fetch.py` works out the city's area a
 
 The only hand-written part is Austin's spelling table for the City's names ("Saint Edwards" → "St. Edward's", "Mlk" → "MLK"), in `scripts/hoodmap/cities/austin-us.json`. Every *decision* comes from the rules above.
 
-**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. A city's file is 0.3 to 2.5 MB (a quarter of that compressed) and downloads only once the map shows that city up close (zoom 8 or more), so visitors elsewhere never download it.
+**Output:** edges are simplified once, where two neighbors share them, so they still fit together exactly. Small ponds and slivers are filled in. Each shape gets a color and a label point at its "pole of inaccessibility", the spot farthest from any edge. A city's file is 0.3 to 2.5 MB (a quarter of that compressed) and downloads only once the map shows that city up close (zoom 9 or more, a step before it shows at 10), so visitors elsewhere never download it.
 
 ## Known issues (good candidates for a follow-up)
 
@@ -188,7 +190,7 @@ with no map ──► API Lambda ──┘   one build per                   │
 ```
 
 1. **Ahead of time:** every day a schedule sends the builder `{"seed": true}`. It queues a few (10) listed cities that have no map yet, or any map more than half a year old (the ones built on demand too, found by their Wikidata id): missing ones first, then the oldest. The lists are the world's big cities (`cities.json`), the hand-picked ones (`cities-extra.json`), then every US town of 100,000 people (`cities-us.json`), 517 cities in all. A listed city that came out with no map (too few names) is passed over for half a year, and one whose build failed for a month, so they never hold up the rest. (To build everything at once, invoke it by hand with `{"seed": true, "batch": 1000}`: a few hours, two builds at a time.)
-2. **On demand:** when you zoom in (zoom 11+) on a place where the basemap shows neighborhood names but WNIT has no map, the site asks `GET /hoods/at`. The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and a note over the map says *"Making a neighborhood map of this area…"* (Settings says so too). The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
+2. **On demand:** when you zoom in (zoom 11+) on a place with neighborhood names but no WNIT map, the site asks `GET /hoods/at`. The names are the ones the basemap shows, or, over a town on the world map, the ones in the map's street-level tiles around the middle of the view: a suburb's (Leander's "Northside Meadow") only show from zoom 14, so zoomed out over Leander the site counts them instead (`namesAround` in `src/app.js`; nine zoom 14 tiles, read once per 0.1° cell). The API starts one build for that 0.1° cell (about 11 km) right away (directly, not through the big-city queue, so it never waits behind it), and a note over the map says *"Making a neighborhood map of this area…"* (Settings says so too). The site checks back every 15 seconds and draws the map when it's ready. The answer is remembered per cell, so the next visitor gets it straight away (or "nothing to map here").
 3. **The site** reads two lists of cities: `data/hoods/index.json` here, and `hoods/index.json` on CloudFront (`<meta name="wnit-hoods">` in `index.html`). Where both have a city, the newer map wins.
 
 Guard rails: at most 40 on-demand builds a day (`DailyBuilds`), the listed cities two at a time, Nominatim at one request per second for the whole app (the same slot counter as the lookup cache), and maps never overlap. Each build downloads that city's map tiles once (40–400 MB for a big city), which is polite at this scale. If WNIT ever builds thousands of cities, it should switch to OpenStreetMap's full data instead (below).
@@ -202,10 +204,8 @@ Things that still matter at world scale:
 
 ## The rest of the world
 
-Outside the cities with a neighborhood map, the map still gets color: every country, every state or province, and every county or district has a faint tint of its own, and states and counties have their names on them. Water stays the basemap's plain blue. The same shapes answer the card out there, with no lookup at all (below). It's the same idea one level up, and it looks the same: nested shapes, each with a color none of its neighbors has, drawn under the streets, the level that suits the zoom, named in the same bold capitals as a city's neighborhoods.
+Outside the cities with a neighborhood map, the map still gets color: every country, every state or province, every county or district, and every town has a faint tint of its own, and states and counties have their names on them. Water stays the basemap's plain blue. The same shapes answer the card out there, with no lookup at all (below). It's the same idea one level up, and it looks the same: nested shapes, each with a color none of its neighbors has, drawn under the streets, the level that suits the zoom, named in the same bold capitals as a city's neighborhoods.
 
-| Zoom | Shows |
-|---|---|
 | Zoom | Shows | Names |
 |---|---|---|
 | below 3 | countries | the basemap's |
@@ -213,25 +213,34 @@ Outside the cities with a neighborhood map, the map still gets color: every coun
 | 4 to 6 | states and provinces (Texas, Bayern, Ontario, Región de Coquimbo…) | states' |
 | 6 to 7 | states fading into counties and districts | states', until 7 |
 | 7 and closer | counties and districts (Oldham County, Eure-et-Loir, Orleans Parish…) | counties' |
-| inside a city with a map | the city's neighborhoods instead (with the counties all around it) | the neighborhoods' |
+| 9 and closer | towns over their counties (Leander, Cedar Park, Round Rock; Montreuil; every commune in France), each in a color of its own; a city with a map too (Austin, Paris), as one shape | counties', and the basemap's town names |
+| 10.5 and closer, inside a city with a map | the city's neighborhoods instead, fading in from 10 (with the counties and towns all around it) | the neighborhoods' |
+
+**Towns.** From zoom 9, every city, town and village with limits on OpenStreetMap gets a color of its own over its county's, so the suburbs around Austin read as Leander, Cedar Park, Round Rock and Pflugerville rather than one Williamson County. A town's color is none of its neighbors' and not its county's. It's drawn solid, its tint mixed with the land's color ahead of time (`mixColors`), so it covers the county's tint instead of mixing with it, and where two towns' limits overlap (a village inside a bigger place's), the smaller is drawn on top. Towns aren't named by us: the basemap's town names are right on them. The file's tiles from zoom 9 hold only towns, so the map reads the towns as a source of their own and the rest no deeper than zoom 8, stretched past it (`SHAPES_MAXZOOM`): from the deeper tiles, the counties would vanish between the towns. Unincorporated suburbs get a color only where OpenStreetMap has their limits (Wells Branch, Texas, does; many US "census-designated places" don't), and countries where mappers drew few limits get few towns.
+
+<img src="screenshots/worldmap-towns.jpg" width="640" alt="Austin's northern suburbs: Leander, Cedar Park, Round Rock, Georgetown and Pflugerville each in a color of its own over Williamson County">
+
+The basemap shades built-up areas a touch darker than the land (Positron's `landuse_residential`, at 60%). It used to be drawn over the world map's colors, so they washed out wherever people live: suburbs looked half-colored. It's now right on the land, under the colors, parks and water (`withGroundFirst` in `src/mapstyle.js`).
 
 **Names.** States and counties are named like a city's neighborhoods: bold capitals in the same colors ("TEXAS", "WILLIAMSON COUNTY"), one level at a time. Our state names replace the basemap's (which only start at zoom 5); countries keep the basemap's names. Where two don't fit, the bigger place is named first, and a town always wins a tight spot: these names are drawn under the basemap's town names, and when a town sits on a county's name point, the name moves just below or above it, or beside it, but only as far as it stays inside its own state or county. (A name moved beside its point shifts by half its own width, which used to carry LOUISIANA over East Texas and SCHLEICHER COUNTY onto Menard County.) Each name point carries the room it has: how far its shape goes all around it, and to the east and west; the map guesses each name's size from its letters and, at each zoom, allows only the moves that fit (`nameMoves` in `src/worldmap.js`). Where there's still no room, it waits for the next zoom.
 
-**Cities.** A city with a neighborhood map is cut out of the county tints (`hoods-mask` in `src/hoodmap.js`: the city's outline, in the land's own color, just above the world map's tints and under everything else), and the county and state names inside it are left out. So inside the city, its neighborhoods are the only colors and names; around it, the counties carry on at every zoom. The tints sit right on the land, under the basemap's water, parks and woods, which keep their own colors.
+**Cities.** A city with a neighborhood map is cut out of the county and town tints (`hoods-mask` in `src/hoodmap.js`: the city's outline, in the land's own color, just above the world map's tints and under everything else), and the county and state names inside it are left out. So inside the city, its neighborhoods are the only colors and names; around it, the counties and towns carry on at every zoom. The tints sit right on the land, under the basemap's water, parks and woods, which keep their own colors.
 
 Out in the country, the map section of Settings is "Map colors", with just On and Off. It's one setting: Off turns off both maps.
 
-**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 80 MB) with six layers:
+**Where it comes from.** `scripts/worldmap/build.py` makes one [PMTiles](https://docs.protomaps.com/pmtiles/) file (about 380 MB) with seven layers:
 
 - `countries`, `regions` and `districts` from **geoBoundaries CGAZ v6** (CC BY 4.0): one consistent world set, so states fit inside their country and counties inside their state, with no gaps or overlaps along shared borders. 218 countries, 3,223 states and provinces, 49,617 counties and districts.
 - `region-labels` and `district-labels`: one point per state and per county, where its name goes, with its size in km² (bigger places are named first). It's the point inside the shape farthest from its edges (its biggest part's, for one in pieces), so a long, thin or C-shaped county still gets its name inside it. One point rather than the shape, so a county cut across several tiles is still named once. Each also has the room around it, in screen pixels at zoom 8: `room`, the distance to the nearest edge, and `east` and `west`, how far the shape goes beside the point in a band that tall; the map moves a name out of a town's way only within that room. State names are in the tiles of zooms 3 to 6, county names in those of 7 and 8; together about 6 MB of the file.
+- `towns` from **Overture Maps' divisions** (its "localities": OpenStreetMap's town limits, ODbL), in the tiles of zooms 9 and 10: 553,000 cities, towns and villages, a few meters simplified, without the specks under 0.01 km². Each has its name as it's written there, its English one if that's another (`en`), a color slot and its bounding box. The tiles put the bigger of two overlapping towns first, so the smaller is drawn on top (tippecanoe's `--order-largest-first`).
 - `seas` from the IHO sea areas WNIT already uses for its answers (`data/seas.json`), trimmed to Natural Earth's ocean. Not drawn (water stays plain): they're there so the card can name the sea a pin lands in. 101 seas.
 
-Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps. Each carries its country's name and code; a county, its state's name (the state it overlaps most); states and counties, their bounding box, for outlines. US county names get their "County" ("Parish" in Louisiana) the way people say them; geoBoundaries has just "Oldham". Alaska's boroughs, the territories, and the independent cities (Richmond, Baltimore, St. Louis) keep their bare names.
+Each shape gets a color slot (0–4) none of its neighbors has, the same five tints as the city maps (and a town, where five allow, not its county's). Each carries its country's name and code; a county, its state's name (the state it overlaps most); states and counties, their bounding box, for outlines. US county names get their "County" ("Parish" in Louisiana) the way people say them; geoBoundaries has just "Oldham". Alaska's boroughs, the territories, and the independent cities (Richmond, Baltimore, St. Louis) keep their bare names.
 
 ```sh
-scripts/worldmap/fetch.sh                  # the inputs, once: about 1.3 GB, each checked by its SHA-256
-python3 scripts/worldmap/build.py          # about 4 minutes -> scripts/worldmap/out/world.pmtiles
+pip install -r scripts/worldmap/requirements.txt   # once: shapely, numpy, and pyarrow for the towns
+scripts/worldmap/fetch.sh                  # the inputs, once: about 6 GB, each checked by its SHA-256
+python3 scripts/worldmap/build.py          # about 15 minutes -> scripts/worldmap/out/world.pmtiles
 python3 scripts/worldmap/build.py --bbox=-107,25,-93,37 --out tests/fixtures/world/world-test.pmtiles   # a small one for tests
 ```
 
@@ -239,7 +248,7 @@ Cutting the shapes into tiles is [tippecanoe](https://github.com/felt/tippecanoe
 
 **Where it lives.** GitHub Actions builds it after every merge to `main` that changes `scripts/worldmap/` (`.github/workflows/world-map.yml`, or run it by hand from the Actions tab) and uploads it to the city maps' S3 bucket as `world/world.pmtiles`. The site looks for it next to the city maps: `<meta name="wnit-hoods">` ends in `/hoods/`, the world map is at `/world/world.pmtiles`. Until it's there, the site just shows no world map. On localhost, `?world=<file>` points the site at another one (`?world=scripts/worldmap/out/world.pmtiles` after a local build; `npm start` serves byte ranges, which PMTiles needs).
 
-**Answers from the shapes.** Out of town and at sea, the card answers from this file alone (`createWorldLookup` in `src/worldmap.js`, used by Best guess in `src/sources.js`). The zoom 8 tile under the pin (a few KB in the countryside) names the county, state and country, or the sea and the nearest coast ("Gulf of Mexico, off Texas"). Whether you're in a town comes from the towns printed on the map (the zoom 9 tiles around the pin, which list every city, town and village): close to one, you're in it; well away from all of them, you're near the nearest and the card names the county. The county's or state's outline is put together from the file's tiles too. Nominatim is asked only where these can't settle it: at the edge of a town, on a lake (only the country's shape is there), and for the city a neighborhood label belongs to. With the world map uploaded, a pin in the Texas panhandle or the Gulf makes no Nominatim request (it used to make two or three).
+**Answers from the shapes.** Out of town and at sea, the card answers from this file alone (`createWorldLookup` in `src/worldmap.js`, used by Best guess in `src/sources.js`). The zoom 8 tile under the pin (a few KB in the countryside) names the county, state and country, or the sea and the nearest coast ("Gulf of Mexico, off Texas"). Whether you're in a town comes from the towns printed on the map (the zoom 9 tiles around the pin, which list every city, town and village) and the towns' limits (the zoom 10 tile under the pin): inside a town's limits, you're in it; close to a town's point, you're in it; well away from all of them, you're near the nearest and the card names the county. The town's, county's or state's outline is put together from the file's tiles too. Nominatim is asked only where these can't settle it: at the edge of a town with no limits in the file, on a lake (only the country's shape is there), and for the city a neighborhood label belongs to. With the world map uploaded, a pin in the Texas panhandle or the Gulf makes no Nominatim request (it used to make two or three).
 
 **Known issues:**
 
@@ -249,6 +258,6 @@ Cutting the shapes into tiles is [tippecanoe](https://github.com/felt/tippecanoe
 - tippecanoe 2.49 dropped some big shapes (Texas, the US, most of Europe) when the features of one run carried their own zoom ranges, so each layer is tiled on its own and the three are joined with `tile-join`.
 - About 30 state names in geoBoundaries are garbled the classic way ("RegiÃ³n de Atacama": UTF-8 read as Latin-1 somewhere upstream). The build puts them back.
 
-**Next** ([roadmap](ROADMAP.md), Phase 4): **towns.** No free set of town boundaries covers the world evenly yet (OpenStreetMap's are patchy outside Europe and North America; the US Census has every US place), so towns aren't tinted, and a town's outline still comes from Nominatim.
+- **Town limits are OpenStreetMap's, and patchy outside Europe and North America.** Where mappers drew none, a town has no color of its own (its county's shows) and the card goes by how far the town's point is, as before.
 
-**Fresh data.** geoBoundaries publishes a new version every year or two. Once a month a GitHub Action (`.github/workflows/data-freshness.yml`) compares the versions `fetch.sh` pins with the latest and opens an issue when there's a newer one; updating is a new version and SHA-256 in `fetch.sh`, and the merge rebuilds the map.
+**Fresh data.** geoBoundaries publishes a new version every year or two, Overture Maps every month. Once a month a GitHub Action (`.github/workflows/data-freshness.yml`) compares the versions `fetch.sh` pins with the latest and opens an issue when there's a newer one; updating is a new version and SHA-256 in `fetch.sh`, and the merge rebuilds the map. Overture keeps only its last two releases, so once the pinned one is gone, `fetch.sh` takes the newest (unchecked, with a warning) rather than break the build.

@@ -1,16 +1,20 @@
-// The world map: faint tints for every country, state or province, and county or
-// district, so the land is colored everywhere, not only in cities with a
+// The world map: faint tints for every country, state or province, county or
+// district, and town, so the land is colored everywhere, not only in cities with a
 // neighborhood map. Water stays the basemap's plain blue. It works like a city's
 // neighborhood map one level up: colored shapes for the level that suits the zoom,
 // each named on the map in the same capitals as a city's neighborhoods.
 //
 // It's one file of map tiles (PMTiles, of which the map reads only the few tiles
-// on screen) built from geoBoundaries and the IHO sea areas by scripts/worldmap/
-// and served next to the city maps on CloudFront:
+// on screen) built from geoBoundaries, OpenStreetMap's town limits (by way of
+// Overture Maps) and the IHO sea areas by scripts/worldmap/ and served next to the
+// city maps on CloudFront:
 //
 //   countries   zoomed far out (below zoom 4)
 //   regions     states, provinces, oblasts… (zooms 4 to 6), named from zoom 3
 //   districts   counties, districts, départements… from zoom 7 on, named from 7
+//   towns       cities, towns and villages, over their county from zoom 9 on, so a
+//               suburb (Leander, Cedar Park) has its own color, not its county's.
+//               Not named: the basemap's town names are on them already.
 //   seas        not drawn: the named seas, to name the water a pin lands in
 //
 // The names come from one point per shape ('region-labels', 'district-labels').
@@ -18,22 +22,27 @@
 // the basemap's own state names are hidden while ours show. Countries keep the
 // basemap's names.
 //
-// Inside a city with a neighborhood map, that map is the only one: src/hoodmap.js
-// cuts the city out of these tints ('hoods-mask') and the names here leave it out.
-// Around the city, the counties stay, at every zoom.
+// Inside a city with a neighborhood map, that map is the only one from zoom 10.5
+// (it fades in over 10-10.5, src/hoodmap.js CITY_ZOOM): it cuts the city out of these
+// tints ('hoods-mask') and the names here leave it out. Further out the city is one
+// of the towns, among its suburbs. Around the city, the counties and towns stay.
 //
 // The same file answers "where is this?" without asking anyone (createWorldLookup):
-// the shapes under the pin name its county, state and country, or its sea, and
-// they outline a county or state on the map.
+// the shapes under the pin name its town, county, state and country, or its sea,
+// and they outline a town, county or state on the map.
 //
 // Same palette as the city maps (src/hoodmap.js), a little fainter. Each shape
-// has a color slot no neighbor shares. The tints sit right on the land, under the
-// basemap's water, parks and woods (a state's shape can reach into a lake or the
-// sea, and those keep their own colors), the city cut-outs and the city maps.
+// has a color slot no neighbor shares (a town's isn't its county's either). The
+// tints sit right on the land, under the basemap's water, parks and woods (a
+// state's shape can reach into a lake or the sea, and those keep their own
+// colors), the city cut-outs and the city maps. A town is drawn in its tint
+// already mixed with the land's color, so it covers its county's tint rather than
+// mixing with it, and a town inside another's limits covers that one.
 //
 // The switcher's "Off" turns it off too (src/hoodmap.js shows "Map colors" with
 // just On and Off where there's no city map in view).
-import { THEME } from './hoodmap.js';
+import { CITY_ZOOM, THEME } from './hoodmap.js';
+import { isGround } from './mapstyle.js';
 import {
   clipRing,
   distanceToRings,
@@ -49,8 +58,17 @@ import {
 
 const PMTILES_SCRIPT = new URL('../vendor/pmtiles-4.5.0/pmtiles.js', import.meta.url).href;
 const SOURCE = 'world';
-export const WORLD_LAYERS = ['world-countries', 'world-regions', 'world-districts', 'world-district-labels', 'world-region-labels'];
-const TINTS = ['world-countries', 'world-regions', 'world-districts'];
+/** The towns' own source: the same file, read to its last zoom (SOURCE stops where the rest do). */
+const TOWN_SOURCE = 'world-town-tiles';
+export const WORLD_LAYERS = [
+  'world-countries',
+  'world-regions',
+  'world-districts',
+  'world-towns',
+  'world-district-labels',
+  'world-region-labels',
+];
+const TINTS = ['world-countries', 'world-regions', 'world-districts', 'world-towns'];
 const NAME_LAYERS = ['world-district-labels', 'world-region-labels'];
 /** How strong the tints are: a little fainter than the city maps. */
 export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
@@ -58,6 +76,8 @@ export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
 const SWAP = [3, 4];
 /** States until zoom 6, counties and districts from 7. */
 const DOWN = [6, 7];
+/** Towns over their counties from zoom 9 (fading in over 9-9.6): zoomed out, most are a few pixels. */
+export const TOWNS = [9, 9.6];
 /** State names fade in over 3.3-3.7 and out over 6.6-7, then county names fade in over 7-7.3:
  * one level's names at a time, like a city map's. (The tiles carry state names to zoom 6,
  * county names from 7.) */
@@ -85,7 +105,10 @@ export const ANY_WAY = spots(['top', 'bottom', 'left', 'right']);
 /** Roughly how wide a capital is, in ems, before letter spacing (Noto Sans Bold, rounded up). */
 const CAPITAL = 0.6;
 /** The zooms each layer's tiles carry (scripts/worldmap/build.py). */
-const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], seas: [0, 8] };
+const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], towns: [9, 10], seas: [0, 8] };
+/** The last zoom of every layer but the towns: past it the map stretches these tiles, as the
+ * file's deeper tiles (from 9) hold only towns, and read from there the counties would vanish. */
+export const SHAPES_MAXZOOM = Math.max(...Object.entries(ZOOMS).filter(([k]) => k !== 'towns').map(([, z]) => z[1]));
 
 /**
  * Where the world map file is: next to the city maps (wnit-hoods in index.html,
@@ -111,6 +134,7 @@ export function opacities(t) {
     'world-countries': [...ZOOM, SWAP[0], t.land, SWAP[1], 0],
     'world-regions': [...ZOOM, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
     'world-districts': [...ZOOM, DOWN[0], 0, DOWN[1], t.land],
+    'world-towns': [...ZOOM, TOWNS[0], 0, TOWNS[1], 1],
     'world-region-labels': [...ZOOM, a, 0, b, 1, c, 1, d, 0],
     'world-district-labels': [...ZOOM, DISTRICT_NAMES[0], 0, DISTRICT_NAMES[1], 1],
   };
@@ -141,6 +165,25 @@ export function nameLayer(id, sourceLayer, { minzoom, maxzoom, size, spacing, pa
     },
     paint: { 'text-color': t.text, 'text-halo-color': t.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5 },
   };
+}
+
+/** A color ('#rgb', '#rrggbb' or 'rgb(r, g, b)') as [r, g, b], or null. */
+export function parseColor(c) {
+  const s = String(c ?? '').trim();
+  let m = /^#([0-9a-f]{3})$/i.exec(s);
+  if (m) return [...m[1]].map((h) => parseInt(h + h, 16));
+  m = /^#([0-9a-f]{6})$/i.exec(s);
+  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+  return m ? m.slice(1, 4).map(Number) : null;
+}
+
+/** `tint` laid over `ground` at `opacity`, as one solid color ('#rrggbb'); the tint itself if `ground` can't be read. */
+export function mixColors(ground, tint, opacity) {
+  const a = parseColor(ground);
+  const b = parseColor(tint);
+  if (!a || !b) return tint;
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * opacity).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** A zoom-interpolated size ([...ZOOM, z, size, ...]), or a plain number, at one zoom. */
@@ -200,7 +243,7 @@ export function nameMoves(size, spacing, minzoom, maxzoom = 15) {
   return ['step', ['zoom'], ...steps];
 }
 
-/** The name the tint under a point stands for at a zoom: a country far out, then a state, then a county. */
+/** The name the tint under a point stands for at a zoom: a country far out, then a state, a county, a town. */
 export function pickName(features, zoom) {
   const of = (layer) => features.find((f) => f.layer?.id === layer)?.properties;
   const order =
@@ -208,7 +251,9 @@ export function pickName(features, zoom) {
       ? ['world-countries', 'world-regions']
       : zoom < (DOWN[0] + DOWN[1]) / 2
         ? ['world-regions', 'world-countries', 'world-districts']
-        : ['world-districts', 'world-regions'];
+        : zoom < (TOWNS[0] + TOWNS[1]) / 2
+          ? ['world-districts', 'world-regions']
+          : ['world-towns', 'world-districts', 'world-regions'];
   const p = order.map(of).find((q) => q?.name);
   return p ? { name: p.name, country: p.country || null } : null;
 }
@@ -282,10 +327,10 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
   function install() {
     if (!ready || !styleReady || map.getSource(SOURCE)) return;
     const layers = map.getStyle().layers;
-    // right on the land: under the basemap's water, parks and woods, a city's cut-out
-    // ('hoods-mask', src/hoodmap.js) and everything else
+    // right on the land (and its built-up areas' shade): under the basemap's water, parks and
+    // woods, a city's cut-out ('hoods-mask', src/hoodmap.js) and everything else
     const land = layers.findIndex((l) => l.type === 'background');
-    const before = layers.find((l) => l.id === 'hoods-mask')?.id || layers[land + 1]?.id;
+    const before = layers.find((l) => l.id === 'hoods-mask')?.id || layers.find((l) => !isGround(l))?.id;
     const t = THEME[theme()];
     const palette = ['match', ['%', ['get', 'color'], t.colors.length], ...t.colors.flatMap((c, i) => [i, c]), t.colors[0]];
     const fill = (id, sourceLayer, extra = {}) => ({
@@ -296,10 +341,19 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       paint: { 'fill-color': palette, 'fill-antialias': false },
       ...extra,
     });
-    map.addSource(SOURCE, { type: 'vector', url: `pmtiles://${url}` });
+    map.addSource(SOURCE, { type: 'vector', url: `pmtiles://${url}`, maxzoom: SHAPES_MAXZOOM });
     map.addLayer(fill('world-countries', 'countries', { maxzoom: SWAP[1] }), before);
     map.addLayer(fill('world-regions', 'regions', { minzoom: SWAP[0], maxzoom: DOWN[1] }), before);
     map.addLayer(fill('world-districts', 'districts', { minzoom: DOWN[0] }), before);
+    if (fileLayers.has('towns')) {
+      // solid: each tint as it looks on the land, so a town covers its county's tint, and the
+      // smaller of two overlapping towns (drawn last) covers the bigger one
+      const ground = layers[land]?.paint?.['background-color'];
+      const solid = t.colors.map((c) => mixColors(ground, c, WORLD_FILL[theme()].land));
+      const towns = ['match', ['%', ['get', 'color'], solid.length], ...solid.flatMap((c, i) => [i, c]), solid[0]];
+      map.addSource(TOWN_SOURCE, { type: 'vector', url: `pmtiles://${url}`, minzoom: ZOOMS.towns[0] });
+      map.addLayer({ ...fill('world-towns', 'towns', { minzoom: TOWNS[0] }), source: TOWN_SOURCE, paint: { 'fill-color': towns } }, before);
+    }
     // names under the city maps' names and the basemap's town names, so those win a tight spot;
     // states' over counties' (placed first while both show)
     const names = layers.find((l) => l.id.startsWith('hoods-label-'))?.id
@@ -332,10 +386,11 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
     basemapStates();
   }
 
-  /** Our names stay out of the cities with a neighborhood map: theirs are the names there. */
+  /** Our names stay out of the cities with a neighborhood map from the zoom it comes in at: theirs
+   * are the names there. */
   function applyCoverage() {
     if (!map.getSource(SOURCE)) return;
-    const outside = coverage?.coordinates?.length ? ['!', ['within', coverage]] : null;
+    const outside = coverage?.coordinates?.length ? ['any', ['<', ['zoom'], CITY_ZOOM[0]], ['!', ['within', coverage]]] : null;
     for (const id of NAME_LAYERS) if (map.getLayer(id)) map.setFilter(id, outside);
   }
 
@@ -368,7 +423,13 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       coverage = geometry || null;
       applyCoverage();
     },
-    /** The country, state or county in the middle of the map, as tinted at this zoom: {name, country}, or null. */
+    /** Is this point, on screen, in one of the towns the map tints? */
+    townAt(lat, lon) {
+      if (!ready || !visible || !map.getLayer('world-towns')) return false;
+      const p = map.project([lon, lat]);
+      return map.queryRenderedFeatures([p.x, p.y], { layers: ['world-towns'] }).length > 0;
+    },
+    /** The country, state, county or town in the middle of the map, as tinted at this zoom: {name, country}, or null. */
     nameInView() {
       if (!ready || !visible || !map.getLayer('world-regions')) return null;
       const layers = TINTS.filter((id) => map.getLayer(id));
@@ -420,26 +481,33 @@ export function createWorldLookup({ url, open = openWorld } = {}) {
     if (!l) return [];
     return l.features.filter((f) => f.type === 3).map((f) => ({ props: f.properties, rings: ringsOf(f.geometry), extent: l.extent }));
   };
-  /** The shape of a layer under a point (at the deepest zoom it has), and the others in that tile. */
+  /** The shape of a layer under a point (at the deepest zoom it has), and the others in that tile.
+   * (Of two towns there, the one drawn last, on top: the smaller.) */
   const under = async (layer, lat, lon, z) => {
     const t = tileOf(lat, lon, z);
     const x = Math.floor(t.x);
     const y = Math.floor(t.y);
     const all = await shapes(layer, z, x, y);
     const at = (sh) => [(t.x - x) * sh.extent, (t.y - y) * sh.extent];
-    return { hit: all.find((sh) => inRings(sh.rings, ...at(sh))) || null, all, at };
+    const hits = all.filter((sh) => inRings(sh.rings, ...at(sh)));
+    return { hit: (layer === 'towns' ? hits.at(-1) : hits[0]) || null, all, at };
   };
   const deepest = async (layer) => Math.min(ZOOMS[layer][1], (await open(url)).header.maxZoom);
 
   return {
     /**
-     * {district, region, country, iso, land, sea, coast}: names (or null), the
+     * {town, district, region, country, iso, land, sea, coast}: names (or null), the
      * country's ISO 3166 alpha-3 code, whether the point is on land, the sea it's in,
      * and, over water, the state or province on the nearest coast in view ({region, country}).
+     * `town` is the town whose limits the point is in, where the file has them
+     * ({name, en: its English name if that's another}); a town without limits isn't there.
      */
     async at(lat, lon) {
       const z = await deepest('districts');
-      const [d, r, s] = await Promise.all(['districts', 'regions', 'seas'].map((l) => under(l, lat, lon, z)));
+      const [d, r, s, tw] = await Promise.all([
+        ...['districts', 'regions', 'seas'].map((l) => under(l, lat, lon, z)),
+        deepest('towns').then((zt) => under('towns', lat, lon, zt)),
+      ]);
       let c = null;
       if (!d.hit && !r.hit) c = (await under('countries', lat, lon, await deepest('countries'))).hit;
       const land = d.hit || r.hit || c;
@@ -450,6 +518,7 @@ export function createWorldLookup({ url, open = openWorld } = {}) {
         coast = { region: near.sh.props.name, country: near.sh.props.country || null };
       }
       return {
+        town: tw.hit?.props.name ? { name: tw.hit.props.name, en: tw.hit.props.en || null } : null,
         district: d.hit?.props.name || null,
         region: r.hit?.props.name || d.hit?.props.region || null,
         country: (c ? c.props.name : p.country) || null,
@@ -461,8 +530,8 @@ export function createWorldLookup({ url, open = openWorld } = {}) {
     },
 
     /**
-     * The outline of the county ('districts') or state ('regions') a point is in:
-     * {name, geometry (MultiPolygon), edges (MultiLineString), from: 'world'}, or null.
+     * The outline of the town ('towns'), county ('districts') or state ('regions') a point
+     * is in: {name, en, geometry (MultiPolygon), edges (MultiLineString), from: 'world'}, or null.
      * Put together from the tiles it spans, at the most detailed zoom that covers it in
      * a few tiles; `edges` leaves out the seams between tiles.
      */
@@ -498,6 +567,7 @@ export function createWorldLookup({ url, open = openWorld } = {}) {
       if (!polygons.length) return null;
       return {
         name: hit.props.name,
+        en: hit.props.en || null,
         geometry: { type: 'MultiPolygon', coordinates: polygons },
         edges: { type: 'MultiLineString', coordinates: lines },
         from: 'world',

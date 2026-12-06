@@ -224,9 +224,13 @@ const requestMap = API
       return res.json();
     }
   : null;
-const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => syncMaps(), requestMap });
-// Everywhere else, faint colors and names for countries, states and counties (src/worldmap.js),
-// with the cities that have a map cut out of them. The switcher's Off turns off both.
+// A suburb's neighborhood names only show from zoom 14: zoomed out over a town, count the ones
+// in the map's tiles around the middle of the view (not over farmland or the sea).
+const namesAround = (lat, lon) => (world.townAt(lat, lon) ? labels.around(lat, lon) : 0);
+const hoodLayers = createHoodLayers(map, hoodData, { isDark, onUpdate: () => syncMaps(), requestMap, namesAround });
+// Everywhere else, faint colors and names for countries, states and counties, and colors for
+// towns (src/worldmap.js), with the cities that have a map cut out of them. The switcher's
+// Off turns off both.
 const world = createWorldLayers(map, { url: WORLD_FILE, isDark, onReady: () => syncMaps() });
 world.setVisible(initialMode(storage) !== 'off');
 function syncMaps() {
