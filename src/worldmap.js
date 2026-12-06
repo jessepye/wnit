@@ -67,6 +67,23 @@ const ZOOM = ['interpolate', ['linear'], ['zoom']];
 /** Name sizes: states a little bigger than counties; counties like a city map's biggest areas. */
 const REGION_SIZE = [...ZOOM, 3, 10, 5, 12, 7, 13];
 const DISTRICT_SIZE = [...ZOOM, 7, 9.5, 10, 11, 12, 12.5];
+/** Each level's names: when they show, their size and letter spacing, and the space kept clear around them. */
+export const NAMES = {
+  region: { minzoom: REGION_NAMES[0], maxzoom: REGION_NAMES[3], size: REGION_SIZE, spacing: 0.12, padding: 8 },
+  district: { minzoom: DISTRICT_NAMES[0], size: DISTRICT_SIZE, spacing: 0.08, padding: 6 },
+};
+/** How far a name moves off its point to get out of a town's way, in ems (as text-radial-offset). */
+const NUDGE = 1.2;
+/** The ways a name can move off its point, as MapLibre's anchors: 'top' puts the name's top edge
+ * under the point (the name below it), 'left' its left edge (the name east of it). */
+const MOVES = { top: [0, NUDGE], bottom: [0, -NUDGE], left: [NUDGE, 0], right: [-NUDGE, 0] };
+/** Where a name may go, in the order tried (text-variable-anchor-offset: anchor, [x, y] in ems, ...). */
+export const spots = (moves = []) => ['center', [0, 0], ...moves.flatMap((m) => [m, MOVES[m]])];
+export const ON_POINT = spots();
+export const UP_DOWN = spots(['top', 'bottom']);
+export const ANY_WAY = spots(['top', 'bottom', 'left', 'right']);
+/** Roughly how wide a capital is, in ems, before letter spacing (Noto Sans Bold, rounded up). */
+const CAPITAL = 0.6;
 /** The zooms each layer's tiles carry (scripts/worldmap/build.py). */
 const ZOOMS = { countries: [0, 3], regions: [3, 8], districts: [6, 8], seas: [0, 8] };
 
@@ -120,12 +137,67 @@ export function nameLayer(id, sourceLayer, { minzoom, maxzoom, size, spacing, pa
       'text-max-width': 8,
       'text-padding': padding,
       'symbol-sort-key': ['-', ['to-number', ['get', 'area']]],
-      // a town's name on the point: try just above or below it, then beside it
-      'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
-      'text-radial-offset': 1.2,
+      'text-variable-anchor-offset': nameMoves(size, spacing, minzoom, maxzoom),
     },
     paint: { 'text-color': t.text, 'text-halo-color': t.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5 },
   };
+}
+
+/** A zoom-interpolated size ([...ZOOM, z, size, ...]), or a plain number, at one zoom. */
+export function sizeAt(size, z) {
+  if (typeof size === 'number') return size;
+  const stops = size.slice(ZOOM.length);
+  if (z <= stops[0]) return stops[1];
+  for (let i = 2; i < stops.length; i += 2) {
+    if (z <= stops[i]) return stops[i - 1] + ((stops[i + 1] - stops[i - 1]) * (z - stops[i - 2])) / (stops[i] - stops[i - 2]);
+  }
+  return stops.at(-1);
+}
+
+/**
+ * Where each name may go, by zoom: a town sitting on a name's point moves it just below or above
+ * the point, or beside it, but only as far as the name stays inside its own state or county.
+ * Moved too far, "LOUISIANA" lands on East Texas and "SCHLEICHER COUNTY" on Menard County,
+ * where they read as the neighbor's names (and MapLibre tries a name's last spot first, so a
+ * move made for a moment while zooming stays). Where it can't move, it waits for the next zoom.
+ *
+ * Each name's point carries the room around it (scripts/worldmap/build.py, in pixels at zoom 8):
+ * `room`, the radius of the biggest circle around the point inside the shape, and `east` and
+ * `west`, how far the shape goes beside the point in a band as tall as that radius. With the
+ * name's size guessed from its letters, a move beside the point is allowed at a zoom when the
+ * whole moved name stays in the circle or along the band; a move below or above, when the moved
+ * name, top to bottom, stays within the circle's radius (its width counts no more than on the
+ * point: a name can be wider than a small county). MapLibre works this out once per tile zoom,
+ * so a step per whole zoom, each with the smaller room and the bigger size of its zoom band.
+ * An older file without the room: just below or above, never beside.
+ */
+export function nameMoves(size, spacing, minzoom, maxzoom = 15) {
+  const char = CAPITAL + spacing;
+  const perLine = Math.floor(8 / char); // ('text-max-width': 8 ems)
+  const letters = ['length', ['get', 'name']];
+  const width = ['*', ['min', letters, perLine], char];
+  const height = ['*', ['ceil', ['/', letters, perLine]], 1.2];
+  // how far the moved name reaches from the point, in ems: below (or above) it, its bottom
+  // (top) edge; beside it, its far corner
+  const upDown = ['+', NUDGE, height];
+  const beside = ['sqrt', ['+', ['^', ['+', NUDGE, width], 2], ['^', ['/', height, 2], 2]]];
+  // every set of moves, by number: 1 below and above, 2 beside to the east, 4 to the west
+  const sets = Array.from({ length: 8 }, (_, i) =>
+    spots([...(i & 1 ? ['top', 'bottom'] : []), ...(i & 2 ? ['left'] : []), ...(i & 4 ? ['right'] : [])]));
+  const at = (z) => {
+    const ems = (key) => ['/', ['*', ['to-number', ['get', key]], 2 ** (z - 8)], sizeAt(size, z + 1)];
+    const room = ems('room');
+    // beside the point: in the circle, or along the band (the name no taller than the band)
+    const side = (key) => ['any', ['>=', room, beside], ['all', ['>=', room, height], ['>=', ems(key), ['+', NUDGE, width]]]];
+    const set = ['+', ['case', ['>=', room, upDown], 1, 0], ['case', side('east'), 2, 0], ['case', side('west'), 4, 0]];
+    return ['case',
+      ['!', ['has', 'room']], ['literal', UP_DOWN],
+      ['match', set, ...sets.flatMap((s, i) => [i, ['literal', s]]), ['literal', ON_POINT]]];
+  };
+  const first = Math.floor(minzoom);
+  const steps = [at(first)];
+  for (let z = first + 1; z < maxzoom; z++) steps.push(z, at(z));
+  return ['step', ['zoom'], ...steps];
 }
 
 /** The name the tint under a point stands for at a zoom: a country far out, then a state, then a county. */
@@ -232,10 +304,8 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
     // states' over counties' (placed first while both show)
     const names = layers.find((l) => l.id.startsWith('hoods-label-'))?.id
       || layers.find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.id;
-    const district = { minzoom: DISTRICT_NAMES[0], size: DISTRICT_SIZE, spacing: 0.08, padding: 6 };
-    const region = { minzoom: REGION_NAMES[0], maxzoom: REGION_NAMES[3], size: REGION_SIZE, spacing: 0.12, padding: 8 };
-    map.addLayer(nameLayer('world-district-labels', 'district-labels', district, t), names);
-    map.addLayer(nameLayer('world-region-labels', 'region-labels', region, t), names);
+    map.addLayer(nameLayer('world-district-labels', 'district-labels', NAMES.district, t), names);
+    map.addLayer(nameLayer('world-region-labels', 'region-labels', NAMES.region, t), names);
     apply();
     applyCoverage();
   }

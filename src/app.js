@@ -689,7 +689,7 @@ function locate({ initial = false } = {}) {
     if (shown || run !== locateRun) return;
     const why = denied ? 'Location is turned off for this site.' : "Couldn't get your location.";
     if (spot) toast(why);
-    else welcome(`${why} Search an address or tap the map to pick a spot.`);
+    else welcome(`${why} Search an address or tap the map.`);
   };
   const onFix = (pos) => {
     if (run !== locateRun) return settle();
@@ -966,7 +966,7 @@ document.addEventListener('keydown', (e) => {
 
 function showAdsSetting(on) {
   // (with an ad blocker, the banner is put away: say why it's gone)
-  els.adsState.textContent = !on ? 'Ads are off on this device.' : ads.blocked ? 'Ads are on, but this browser blocks them.' : 'Ads are on.';
+  els.adsState.textContent = !on ? 'Ads are off.' : ads.blocked ? 'Ads are on, but this browser blocks them.' : 'Ads are on.';
   els.adsToggle.setAttribute('aria-checked', String(on));
 }
 

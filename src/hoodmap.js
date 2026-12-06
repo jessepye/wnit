@@ -21,16 +21,16 @@
 // The maps come from data/hoods/ (a few, in this repo) and, once the AWS side
 // in server/ is deployed, from CloudFront: the big cities ahead of time, any
 // other city the first time someone looks at it ("Making a neighborhood map
-// for this area…"; see docs/NEIGHBORHOOD-MAP.md).
+// of this area…"; see docs/NEIGHBORHOOD-MAP.md).
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
 
 export const HOOD_MODES = ['auto', 'areas', 'neighborhoods', 'labels', 'off'];
 export const MODE_INFO = {
-  auto: { label: 'Auto', short: 'Auto', blurb: 'Bigger areas when zoomed out, smaller ones as you zoom in' },
-  areas: { label: 'Areas', short: 'Areas', level: 1, blurb: 'The biggest shapes: official districts or planning areas, under the names people use' },
-  neighborhoods: { label: 'Neighborhoods', short: 'Hoods', level: 2, blurb: 'Areas split into the well-known neighborhoods inside them' },
-  labels: { label: 'Every label', short: 'Labels', level: 3, blurb: 'One shape for every neighborhood label on OpenStreetMap' },
+  auto: { label: 'Auto', short: 'Auto', blurb: 'Bigger areas zoomed out, smaller ones zoomed in' },
+  areas: { label: 'Areas', short: 'Areas', level: 1, blurb: 'The biggest shapes: districts and planning areas' },
+  neighborhoods: { label: 'Neighborhoods', short: 'Hoods', level: 2, blurb: 'Areas split into neighborhoods' },
+  labels: { label: 'Every label', short: 'Labels', level: 3, blurb: 'A shape for every neighborhood label' },
   off: { label: 'Off', short: 'Off', blurb: 'Just the normal map' },
 };
 /** Zoom range [from, to) in which "auto" shows each level. */
@@ -635,7 +635,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
 // --------------------------------------------------------------- switcher
 
-const WORLD_BLURB = 'A faint color for each country, state or province, and county. Cities with a neighborhood map show theirs up close';
+const WORLD_BLURB = 'A faint color for each country, state and county';
 
 const ICON = {
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>',
@@ -813,7 +813,7 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, wor
     if (r && MAKING.has(r.status) && !city) {
       if (watching !== r) {
         watching = r;
-        if (!dismissed.has(r)) showNote('making', 'Making a neighborhood map of this area…', 'Usually a minute or two. It shows up on its own.');
+        if (!dismissed.has(r)) showNote('making', 'Making a neighborhood map of this area…', 'Usually a minute or two.');
       }
     } else if (watching) {
       // moved on before it was done: it keeps going, the note goes
@@ -824,11 +824,11 @@ export function mountSwitcher(layers, { onChange = () => {}, storage = null, wor
 
   const LEVEL_MODE = { 1: 'areas', 2: 'neighborhoods', 3: 'labels' };
   const ASKING = {
-    asking: 'Making a neighborhood map for this area. It takes a minute or two (big cities longer).',
-    queued: 'Making a neighborhood map for this area. It takes a minute or two (big cities longer).',
-    building: 'Making a neighborhood map for this area. Almost there…',
-    busy: 'WNIT made a lot of new maps today. Try this area again tomorrow.',
-    failed: "Couldn't make a map of this area. It'll try again tomorrow.",
+    asking: 'Making a neighborhood map of this area. Usually a minute or two.',
+    queued: 'Making a neighborhood map of this area. Usually a minute or two.',
+    building: 'Making a neighborhood map of this area. Almost there…',
+    busy: 'Too many new maps today. Try again tomorrow.',
+    failed: "Couldn't make a map of this area.",
     error: "Couldn't ask for a map of this area. Check your connection.",
   };
   function sync() {

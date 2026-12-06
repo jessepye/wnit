@@ -11,7 +11,8 @@ and the named seas, to name the water (not drawn).
 
 Each shape gets a color slot (0-4) that none of its neighbors has, like the city maps;
 a state knows its country, and a county its state and country. Each state and county also
-gets a point for its name, inside it and as far from its edges as can be, with its size (the
+gets a point for its name, inside it and as far from its edges as can be, with its size and the
+room around it, so the map can move a name out of a town's way and keep it inside (the
 basemap already names countries). Seas are trimmed to the coast, so a pin on land is never "in" a sea. Cutting the shapes into map tiles is tippecanoe's job (apt install tippecanoe).
 
 Inputs (scripts/worldmap/in/, see fetch.sh): geoBoundaries CGAZ (CC BY 4.0) for land,
@@ -277,24 +278,56 @@ def area_km2(g):
     return round(g.area * 111.32 ** 2 * math.cos(math.radians(lat)))
 
 
+# Screen pixels per degree of longitude at zoom 8 (MapLibre's world is 512 × 2^zoom pixels wide).
+PX_PER_DEGREE_Z8 = 512 * 2 ** 8 / 360
+
+
 def label_points(props, geoms):
-    """A GeoJSON point for each named shape: where its name goes, with its size."""
-    return [{'type': 'Feature', 'properties': {'name': q['name'], 'area': area_km2(g)},
-             'geometry': {'type': 'Point', 'coordinates': label_point(g)}}
-            for q, g in zip(props, geoms) if q['name']]
+    """A GeoJSON point for each named shape: where its name goes, with its size and the room
+    around it (`room`, `east`, `west`: label_spot)."""
+    out = []
+    for q, g in zip(props, geoms):
+        if q['name']:
+            point, room = label_spot(g)
+            out.append({'type': 'Feature', 'properties': {'name': q['name'], 'area': area_km2(g), **room},
+                        'geometry': {'type': 'Point', 'coordinates': point}})
+    return out
 
 
 def label_point(g):
     """Where a shape's name goes: inside its biggest part, as far from the edges as can be
     (so a long, thin or C-shaped county still gets its name inside). [lon, lat]."""
+    return label_spot(g)[0]
+
+
+def label_spot(g):
+    """label_point, and the room its name has there, in screen pixels at zoom 8 (half as many at
+    zoom 7, twice at 9), whole pixels, rounded down: {room, east, west}. The map moves a name off
+    its point, out of a town's way, only as far as it stays inside the shape (src/worldmap.js).
+
+      room   the radius of the biggest circle around the point inside the shape
+      east   how far east of the point the shape goes, all across a band as tall as that radius
+             (half of it above the point, half below): room for a long name beside the point
+      west   the same, to the west
+
+    The circle and band are measured in degrees, which the map stretches north-south, so on the
+    map they're a little taller than this: their width is what's counted."""
     parts = list(g.geoms) if hasattr(g, 'geoms') else [g]
     polys = [q for q in parts if q.geom_type == 'Polygon' and not q.is_empty]
     if not polys:
         p = g.representative_point()
-        return [round(p.x, 4), round(p.y, 4)]
+        return [round(p.x, 4), round(p.y, 4)], {'room': 0, 'east': 0, 'west': 0}
     big = max(polys, key=lambda q: q.area)
     p = polylabel(big, tolerance=max(big.area ** 0.5 / 100, 1e-4))
-    return [round(p.x, 4), round(p.y, 4)]
+    edge = big.boundary
+    r = edge.distance(p)
+    w, _, e, _ = big.bounds
+    # the first edge in a band running east (west) from the point: none closer than the circle
+    east = edge.intersection(box(p.x, p.y - r / 2, e + 1, p.y + r / 2))
+    west = edge.intersection(box(w - 1, p.y - r / 2, p.x, p.y + r / 2))
+    reach = {'room': r, 'east': (east.bounds[0] if not east.is_empty else e) - p.x,
+             'west': p.x - (west.bounds[2] if not west.is_empty else w)}
+    return [round(p.x, 4), round(p.y, 4)], {k: math.floor(v * PX_PER_DEGREE_Z8) for k, v in reach.items()}
 
 
 def land_layers(src, bbox=None, shapes=None):
