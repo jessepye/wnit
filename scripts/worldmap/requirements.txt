@@ -1,0 +1,4 @@
+# The world map's build (build.py): the city maps' shapely and numpy, and pyarrow to read
+# Overture Maps' town limits (fetch.sh). Its tests skip the towns without pyarrow.
+-r ../hoodmap/requirements.txt
+pyarrow>=17

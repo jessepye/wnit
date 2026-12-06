@@ -19,7 +19,7 @@ import { joinPlaces, rankNeighborhoods, sameName } from './hood.js';
  *   merge?: {zillow: string, osm: string|null, agreed: boolean},
  *   note?: string,
  *   via?: 'world',                        // answered from WNIT's world map + the towns on the map
- *   town?: {name: string, cls: string, km: number},   // the town that decided it (via: 'world')
+ *   town?: {name: string, cls: string, km: number, limits?: true},   // the town that decided it (via: 'world'; limits: by its limits)
  *   onLand?: boolean,                     // the world map has a county or state here: no sea to look for
  * }} Report
  */
@@ -147,7 +147,9 @@ export function explain(answer, report, { outline = null } = {}) {
       break;
     }
     case 'settlement':
-      if (report.via === 'world' && report.town) {
+      if (report.via === 'world' && report.town?.limits) {
+        out.push(`There's no neighborhood name here, so this is the ${answer.tag} you're in: your pin is inside its limits on WNIT's world map.`);
+      } else if (report.via === 'world' && report.town) {
         out.push(`There's no neighborhood name here, so this is the ${answer.tag} you're in: the map marks ${answer.title} ${formatKm(report.town.km)} from your pin.`);
       } else out.push(`${who} has no neighborhood name here, so this is the ${answer.tag} you're in.`);
       if (outline) out.push('Its limits are outlined on the map.');

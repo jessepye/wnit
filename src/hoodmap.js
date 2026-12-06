@@ -24,6 +24,7 @@
 // of this area…"; see docs/NEIGHBORHOOD-MAP.md).
 import { emptyReport } from './answer.js';
 import { bboxOf, pointInGeometry, sameName } from './hood.js';
+import { isGround } from './mapstyle.js';
 
 export const HOOD_MODES = ['auto', 'areas', 'neighborhoods', 'labels', 'off'];
 export const MODE_INFO = {
@@ -392,7 +393,7 @@ export function atLevel(report, level) {
 
 // ------------------------------------------------------------- map layers
 
-/** Asking for a new map: only this close in, and only where the basemap shows neighborhood names. */
+/** Asking for a new map: only this close in, and only where there are neighborhood names. */
 export const ASK_ZOOM = 11;
 const ASK_MIN_LABELS = 3;
 // tests/e2e.mjs only: {pollMs, askWithoutLabels} (its basemap is blank, and it can't wait 15 s)
@@ -404,14 +405,18 @@ const TEST = globalThis.WNIT_HOODS_TEST || {};
  *
  * `requestMap(lat, lon)`, when the AWS side is deployed, asks GET /hoods/at
  * for a map of a place that has none. It's asked for the middle of the view,
- * one place at a time, and only where the basemap shows a few neighborhood
- * names (no maps of oceans or farmland); then polled until the map is ready.
+ * one place at a time, and only where there are a few neighborhood names (no
+ * maps of oceans or farmland); then polled until the map is ready. The names are
+ * the ones the basemap shows, or, where it shows too few (a suburb's only show
+ * from zoom 14), `namesAround(lat, lon)`: how many the map has around the middle
+ * of the view (0 where it shouldn't look, src/app.js).
  */
-export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {}, requestMap = null } = {}) {
+export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = () => {}, requestMap = null, namesAround = null } = {}) {
   let mode = 'off';
   let styleReady = false;
   const originalFilters = new Map();
   const asked = new Map(); // map cell (0.1°) -> {status, cell}
+  const counted = new Map(); // map cell -> Promise of namesAround() for the first place looked at in it
   let request = null; // the ask for the place in view, if any
 
   const ids = (l) => ({ fill: `hoods-fill-${l}`, line: `hoods-line-${l}`, label: `hoods-label-${l}` });
@@ -421,7 +426,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     const lastRoad = layers.findLastIndex((l) => l['source-layer'] === 'transportation' && l.type === 'line');
     return {
       // the city's cut-out: right over the world map's tints (src/worldmap.js), under all of the basemap but the land
-      mask: at((l) => l.type !== 'background' && l.source !== 'world'),
+      mask: at((l) => !isGround(l) && l.source !== 'world'),
       // under water lines, buildings and roads: only land gets tinted
       fill: at((l) => l['source-layer'] === 'waterway') || at((l) => l['source-layer'] === 'building') || at((l) => l.type === 'line'),
       // edges just above the roads, so an edge that follows a street stays visible
@@ -551,7 +556,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
       await hoods.loadIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
       install();
     }
-    maybeAsk();
+    await maybeAsk();
     onUpdate();
   }
   map.on('moveend', () => ensure().catch((err) => console.warn('[hoods]', err.message)));
@@ -569,7 +574,18 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     return seen.size;
   }
 
-  function maybeAsk() {
+  /** Are there enough neighborhood names here to make a map of? On screen, else around the middle of the view. */
+  async function namesHere(c, cell) {
+    if (basemapNames() >= ASK_MIN_LABELS || TEST.askWithoutLabels) return true;
+    if (!namesAround) return false;
+    if (!counted.has(cell)) {
+      const job = Promise.resolve(namesAround(c.lat, c.lng)).catch(() => 0);
+      counted.set(cell, job);
+    }
+    return (await counted.get(cell)) >= ASK_MIN_LABELS;
+  }
+
+  async function maybeAsk() {
     const c = map.getCenter();
     const cell = `${Math.floor(c.lat * 10)}_${Math.floor(c.lng * 10)}`;
     if (!requestMap || !hoods.remote || map.getZoom() < ASK_ZOOM || hoods.covers(c.lat, c.lng)) {
@@ -580,11 +596,14 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
       request = asked.get(cell);
       return;
     }
-    const busy = [...asked.values()].some((r) => r.status === 'asking' || r.status === 'queued' || r.status === 'building');
-    if (busy || (basemapNames() < ASK_MIN_LABELS && !TEST.askWithoutLabels)) {
+    const busy = () => [...asked.values()].some((r) => r.status === 'asking' || r.status === 'queued' || r.status === 'building');
+    if (busy() || !(await namesHere(c, cell))) {
       request = null;
       return;
     }
+    // (the map may have moved on while the names were counted)
+    const now = map.getCenter();
+    if (`${Math.floor(now.lat * 10)}_${Math.floor(now.lng * 10)}` !== cell || map.getZoom() < ASK_ZOOM || asked.has(cell) || busy()) return;
     request = { status: 'asking', cell, tries: 0 };
     asked.set(cell, request);
     poll(request, c.lat, c.lng);

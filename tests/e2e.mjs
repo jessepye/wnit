@@ -545,6 +545,21 @@ if (!LIVE) {
     await page.waitForFunction(() => document.querySelector('.hoodbar-title').textContent.trim() === 'Map colors', null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.wnit.map.getLayer('world-seas')), undefined);
 
+    // the suburbs north of Austin: each town its own color over its county, and the county still
+    // colored between them (the file's tiles from zoom 9 hold only the towns)
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-97.75, 30.56], zoom: 10.6 }));
+    const under = (lat, lon) =>
+      page
+        .waitForFunction(([lat, lon]) => {
+          const m = window.wnit.map;
+          if (!m.areTilesLoaded()) return null;
+          const hits = m.queryRenderedFeatures(m.project([lon, lat]), { layers: ['world-districts', 'world-towns'] });
+          return hits.length ? hits.map((f) => `${f.layer.id}: ${f.properties.name}`).sort() : null;
+        }, [lat, lon], { timeout: 10000 })
+        .then((h) => h.jsonValue());
+    assert.deepEqual(await under(30.5788, -97.8531), ['world-districts: Williamson County', 'world-towns: Leander']);
+    assert.deepEqual(await under(30.58, -97.7), ['world-districts: Williamson County'], 'between the towns');
+
     // Austin up close: the city's own map and all its levels; the state's tint fades out
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-97.74, 30.3], zoom: 11 }));
     await page.locator('.hoodbar-title', { hasText: 'Neighborhood map · Austin' }).waitFor({ timeout: 10000 });

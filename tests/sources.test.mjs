@@ -316,6 +316,31 @@ test('Best guess, in a village: the village, from the labels on the map', async 
   assert.match(explain(a, report).join(' '), /the map marks Vega 600 m from your pin/);
 });
 
+test("Best guess at the edge of a town: its limits on the world map settle it, no OpenStreetMap", async () => {
+  const OLDHAM = { district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null, coast: null };
+  // 3.2 km from Vega's point is "maybe" by distance alone, but the pin is inside its limits
+  let d = ownData({ at: { ...OLDHAM, town: { name: 'Vega', en: null } }, towns: [{ name: 'Vega', cls: 'town', km: 3.2 }] });
+  let report = await d.auto.lookup(35.24, -102.46);
+  let a = answerFor(report);
+  assert.deepEqual([a.kind, a.title, a.where, d.asked.osm], ['settlement', 'Vega', 'Oldham County, Texas, United States', 0]);
+  assert.match(explain(a, report).join(' '), /inside its limits on WNIT's world map/);
+  // inside one town's limits, though nearer another's point: the limits win
+  d = ownData({ at: { ...OLDHAM, town: { name: 'Cedar Park', en: null } }, towns: [{ name: 'Leander', cls: 'town', km: 1.9 }, { name: 'Cedar Park', cls: 'city', km: 4.1 }] });
+  a = answerFor(await d.auto.lookup(30.53, -97.83));
+  assert.deepEqual([a.title, a.tag], ['Cedar Park', 'city']);
+  // limits whose name the map doesn't print nearby: by distance, as before
+  d = ownData({ at: { ...OLDHAM, town: { name: 'Elsewhere', en: null } }, towns: [{ name: 'Vega', cls: 'town', km: 3.2 }] });
+  await d.auto.lookup(35.24, -102.46);
+  assert.equal(d.asked.osm, 1);
+  // the town's outline from the world map too
+  const square = { type: 'Polygon', coordinates: [[[-103, 35], [-102, 35], [-102, 36], [-103, 36], [-103, 35]]] };
+  const world = { outline: async (layer) => (layer === 'towns' ? { name: 'Vega', en: null, geometry: square, from: 'world' } : null) };
+  let nominatimAsked = 0;
+  const findOutline = createOutlineFinder({ nominatim: { reverse: async () => (nominatimAsked++, null) }, zillow: null, world });
+  const outline = await findOutline({ kind: 'settlement', tag: 'town', title: 'Vega', broader: [] }, report, 35.4, -102.3);
+  assert.deepEqual([outline.name, outline.from, outline.isPrimary, nominatimAsked], ['Vega', 'world', true, 0]);
+});
+
 test('Best guess, nothing around: the county, no "near"', async () => {
   const { asked, auto } = ownData({ towns: [] });
   const a = answerFor(await auto.lookup(35.4, -102.3));

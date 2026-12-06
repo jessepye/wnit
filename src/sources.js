@@ -1,8 +1,8 @@
 // Data sources. Each one turns its own API's answer into the shared Report
 // shape (see answer.js), so the app can show, compare and switch between them.
 //
-//   auto    WNIT's own maps first (neighborhoods, then the world map's counties,
-//           states, countries and seas, with the towns printed on the map), and
+//   auto    WNIT's own maps first (neighborhoods, then the world map's towns,
+//           counties, states, countries and seas, with the towns printed on the map), and
 //           OpenStreetMap's address lookup only for what those can't settle
 //   osm     OpenStreetMap via the public Nominatim server (names + outlines)
 //   photon  OpenStreetMap via komoot's Photon (different lookup logic)
@@ -308,9 +308,9 @@ export function createLabelsSource({ osm, labels }) {
 
 /**
  * An answer from WNIT's own files alone, or null when they can't settle it: the world
- * map's shapes under the pin (`w`, src/worldmap.js) for the county, state and country,
- * or the sea, and the towns printed on the map. Not for neighborhoods: a label is a
- * point, and only OpenStreetMap's address knows which city it's in.
+ * map's shapes under the pin (`w`, src/worldmap.js) for the town, county, state and
+ * country, or the sea, and the towns printed on the map. Not for neighborhoods: a label
+ * is a point, and only OpenStreetMap's address knows which city it's in.
  */
 async function ownAnswer({ w, ranked, z, labels, lat, lon }) {
   if (!w || !ranked || !labels) return null; // no world map (yet), or the map's labels unreadable
@@ -333,7 +333,10 @@ async function ownAnswer({ w, ranked, z, labels, lat, lon }) {
   } catch {
     return null;
   }
-  const { status, town } = settle(towns);
+  // Inside a town's limits (where the world map has them), that's the town, even at its edge
+  // or nearer another town's point. Otherwise, by how far the towns' points are.
+  const limits = w.town && towns.find((t) => t.cls !== 'hamlet' && [w.town.name, w.town.en].some((n) => sameName(n, t.name)));
+  const { status, town } = limits ? { status: 'in', town: { ...limits, limits: true } } : settle(towns);
   if (status === 'unsure') return null; // the edge of a town: OpenStreetMap knows its limits
   return emptyReport('auto', {
     settlement: town ? { name: town.name, kind: town.cls } : null,
@@ -435,8 +438,8 @@ export function createAutoSource({ osm, zillow, labels = null, hoodmap = null, w
 
 /**
  * Find a boundary to draw for an answer: the source's own (Zillow, or the
- * town/county OSM already fetched), Zillow's for a matching US name, a county
- * or state from WNIT's world map, else ask OpenStreetMap at the answer's level
+ * town/county OSM already fetched), Zillow's for a matching US name, a town,
+ * county or state from WNIT's world map, else ask OpenStreetMap at the answer's level
  * (1–2 requests). Prefers the headline itself over a larger area it belongs to.
  */
 export function createOutlineFinder({ nominatim, zillow, world = null }) {
@@ -458,9 +461,10 @@ export function createOutlineFinder({ nominatim, zillow, world = null }) {
       }
     }
     if (found.some((f) => f.isPrimary)) return pickBoundary(found);
-    if (world && (answer.kind === 'county' || answer.kind === 'region')) {
-      const own = await world.outline(answer.kind === 'county' ? 'districts' : 'regions', lat, lon).catch(() => null);
-      if (own && sameName(own.name, answer.title)) return { ...own, isPrimary: true, adminCode: false };
+    if (world && ['settlement', 'county', 'region'].includes(answer.kind)) {
+      const layer = { settlement: 'towns', county: 'districts', region: 'regions' }[answer.kind];
+      const own = await world.outline(layer, lat, lon).catch(() => null);
+      if (own && [own.name, own.en].some((n) => sameName(n, answer.title))) return { ...own, isPrimary: true, adminCode: false };
     }
 
     const plan = {

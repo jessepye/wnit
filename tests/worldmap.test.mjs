@@ -7,13 +7,17 @@ import {
   ANY_WAY,
   NAMES,
   ON_POINT,
+  SHAPES_MAXZOOM,
+  TOWNS,
   UP_DOWN,
   WORLD_FILL,
   createWorldLayers,
   createWorldLookup,
+  mixColors,
   nameLayer,
   nameMoves,
   opacities,
+  parseColor,
   pickName,
   sizeAt,
   spots,
@@ -50,6 +54,7 @@ test('opacities: countries far out, then states, counties closer in, each level 
   assert.deepEqual(stops(o['world-countries']), [3, t.land, 4, 0]);
   assert.deepEqual(stops(o['world-regions']), [3, 0, 4, t.land, 6, t.land, 7, 0]);
   assert.deepEqual(stops(o['world-districts']), [6, 0, 7, t.land], 'counties stay at every zoom (a city is cut out of them, not faded)');
+  assert.deepEqual(stops(o['world-towns']), [9, 0, 9.6, 1], 'towns over their counties from 9 (solid: their colors are mixed already)');
   assert.equal(o['world-seas'], undefined, 'water stays plain');
   // state names while states show, county names once counties do: one level's names at a time
   assert.deepEqual(stops(o['world-region-labels']), [3.3, 0, 3.7, 1, 6.6, 1, 7, 0]);
@@ -76,6 +81,23 @@ test('pickName: the level tinted at this zoom', () => {
   assert.deepEqual(pickName(here, 9), { name: 'Oldham County', country: 'United States' });
   assert.deepEqual(pickName(here.slice(1), 9), { name: 'Texas', country: 'United States' }, 'no county there: the state');
   assert.equal(pickName([], 6), null);
+  const town = [f('world-towns', { name: 'Leander', color: 2 }), f('world-districts', { name: 'Williamson County', region: 'Texas', country: 'United States' })];
+  assert.deepEqual(pickName(town, 8), { name: 'Williamson County', country: 'United States' }, 'zoomed out, the county');
+  assert.deepEqual(pickName(town, TOWNS[1]), { name: 'Leander', country: null }, 'closer in, the town that covers it');
+  assert.deepEqual(pickName(town.slice(1), 11), { name: 'Williamson County', country: 'United States' }, 'out of town: the county');
+});
+
+test('parseColor, mixColors: a tint over the land as one solid color', () => {
+  assert.deepEqual(parseColor('#eef0f2'), [238, 240, 242]);
+  assert.deepEqual(parseColor('#fff'), [255, 255, 255]);
+  assert.deepEqual(parseColor('rgb(242, 243, 240)'), [242, 243, 240]);
+  assert.equal(parseColor(['interpolate']), null);
+  assert.equal(mixColors('#000000', '#ffffff', 0.5), '#808080');
+  assert.equal(mixColors('#eef0f2', '#7950f2', 0), '#eef0f2');
+  assert.equal(mixColors('#eef0f2', '#7950f2', 1), '#7950f2');
+  // what the tint at 14% looks like on the light land: a pale violet
+  assert.equal(mixColors('#eef0f2', '#7950f2', WORLD_FILL.light.land), '#dedaf2');
+  assert.equal(mixColors(undefined, '#7950f2', 0.14), '#7950f2', "a land color it can't read: the tint itself");
 });
 
 test('tilesOver: the tiles a bounding box covers', () => {
@@ -92,8 +114,8 @@ function fakeMap(layerIds) {
     id,
     type: id === 'background' ? 'background' : id === 'waterway' ? 'line' : /place|label/.test(id) ? 'symbol' : 'fill',
     source: id.startsWith('hoods-') ? 'hoods' : 'openmaptiles',
-    'source-layer': id.startsWith('hoods-') ? undefined : id.startsWith('label_') ? 'place' : id,
-    paint: id === 'water' ? { 'fill-color': '#9ecdf3' } : {},
+    'source-layer': id.startsWith('hoods-') ? undefined : id.startsWith('label_') ? 'place' : id.startsWith('landuse') ? 'landuse' : id,
+    paint: id === 'water' ? { 'fill-color': '#9ecdf3' } : id === 'background' ? { 'background-color': '#eef0f2' } : {},
   }));
   let layers = styleLayers(layerIds);
   let sources = {};
@@ -137,7 +159,7 @@ function fakeMap(layerIds) {
   };
 }
 
-function fakePmtiles({ missing = false, layers = ['countries', 'regions', 'districts', 'seas', 'region-labels', 'district-labels'] } = {}) {
+function fakePmtiles({ missing = false, layers = ['countries', 'regions', 'districts', 'towns', 'seas', 'region-labels', 'district-labels'] } = {}) {
   const added = [];
   globalThis.pmtiles = {
     Protocol: class {
@@ -164,18 +186,30 @@ function fakePmtiles({ missing = false, layers = ['countries', 'regions', 'distr
 
 test('createWorldLayers: tints right on the land (under water, parks and a city cut-out), names under the town names', async () => {
   fakePmtiles();
-  const map = fakeMap(['background', 'hoods-mask', 'park', 'water', 'landuse_residential', 'waterway', 'hoods-fill-1', 'building', 'hoods-label-1', 'label_state', 'place']);
+  const map = fakeMap(['background', 'landuse_residential', 'hoods-mask', 'park', 'water', 'waterway', 'hoods-fill-1', 'building', 'hoods-label-1', 'label_state', 'place']);
   let ready = 0;
   const world = createWorldLayers(map, { url: 'https://cdn.test/world/world.pmtiles', lib: { addProtocol() {} }, onReady: () => ready++ });
   map.fire('style.load');
   await world.loaded;
   assert.equal(world.available, true);
   assert.equal(ready, 1);
-  assert.deepEqual(map.getSource('world'), { type: 'vector', url: 'pmtiles://https://cdn.test/world/world.pmtiles' });
+  // everything but the towns stops at zoom 8, the last of its tiles, and is stretched past it:
+  // read from the file's zoom-9 tiles (only towns) the counties would vanish
+  const file = 'pmtiles://https://cdn.test/world/world.pmtiles';
+  assert.equal(SHAPES_MAXZOOM, 8);
+  assert.deepEqual(map.getSource('world'), { type: 'vector', url: file, maxzoom: 8 });
+  assert.deepEqual(map.getSource('world-town-tiles'), { type: 'vector', url: file, minzoom: 9 });
   assert.deepEqual(map.ids(), [
-    'background', 'world-countries', 'world-regions', 'world-districts', 'hoods-mask', 'park', 'water', 'landuse_residential',
+    'background', 'landuse_residential', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'hoods-mask', 'park', 'water',
     'waterway', 'hoods-fill-1', 'building', 'world-district-labels', 'world-region-labels', 'hoods-label-1', 'label_state', 'place',
   ]);
+  // towns: solid, their tints already mixed with the land's color, from zoom 9
+  const towns = map.getLayer('world-towns');
+  assert.deepEqual([towns.source, towns['source-layer'], towns.minzoom], ['world-town-tiles', 'towns', 9]);
+  const colors = towns.paint['fill-color'];
+  assert.deepEqual(colors.slice(0, 2), ['match', ['%', ['get', 'color'], THEME.light.colors.length]]);
+  assert.equal(colors[3], mixColors('#eef0f2', THEME.light.colors[0], WORLD_FILL.light.land));
+  assert.deepEqual(map.paint['world-towns']['fill-opacity'].slice(3), [9, 0, 9.6, 1]);
   const counties = map.getLayer('world-district-labels');
   assert.equal(counties['source-layer'], 'district-labels');
   assert.deepEqual(counties.layout['text-field'], ['get', 'name']);
@@ -198,7 +232,7 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   world.setCoverage(austin);
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-district-labels', 'world-region-labels']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-towns', 'world-district-labels', 'world-region-labels']) assert.equal(map.layout[id].visibility, 'none');
   assert.equal(map.layout.label_state.visibility, 'visible', "Off: the basemap's state names are back");
   world.setVisible(true);
 
@@ -206,7 +240,7 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   map.paint = {};
   map.filters = {};
   map.newStyle(['background', 'water', 'waterway', 'building', 'place']);
-  assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
+  assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
   assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), WORLD_FILL.light.land);
   assert.deepEqual(map.filters['world-district-labels'], ['!', ['within', austin]], 'the cities still left out');
 });
@@ -219,6 +253,9 @@ test("createWorldLayers: an older file with no state names keeps the basemap's",
   await world.loaded;
   assert.equal(world.available, true);
   assert.equal(map.layout.label_state.visibility, 'visible');
+  assert.equal(map.getLayer('world-towns'), undefined, 'no towns in it: none drawn');
+  assert.equal(map.getSource('world-town-tiles'), undefined);
+  assert.equal(world.townAt(30.58, -97.85), false);
 });
 
 test('nameLayer: states and counties written like a city map\'s names', () => {
@@ -349,11 +386,19 @@ test('createWorldLookup: no file address, no lookup', () => {
 test('createWorldLookup.at: the county, state and country under a pin', async () => {
   const w = lookup();
   assert.deepEqual(await w.at(35.4, -102.3), {
-    district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null, coast: null,
+    town: null, district: 'Oldham County', region: 'Texas', country: 'United States', iso: 'USA', land: true, sea: null, coast: null,
   });
   const mx = await w.at(25.67, -100.31); // Monterrey
   assert.deepEqual([mx.region, mx.country, mx.iso, mx.land], ['Nuevo León', 'Mexico', 'MEX', true]);
   assert.ok(mx.district, 'a municipio');
+});
+
+test('createWorldLookup.at: the town whose limits a pin is in', async () => {
+  const w = lookup();
+  const leander = await w.at(30.5788, -97.8531);
+  assert.deepEqual([leander.town, leander.district, leander.region], [{ name: 'Leander', en: null }, 'Williamson County', 'Texas']);
+  assert.equal((await w.at(30.5052, -97.8203)).town.name, 'Cedar Park');
+  assert.equal((await w.at(30.75, -97.3)).town, null, 'farmland');
 });
 
 test('createWorldLookup.at: at sea, the sea and the nearest coast', async () => {
@@ -375,6 +420,11 @@ test('createWorldLookup.outline: a county put together from the tiles it spans',
   assert.ok(Math.abs(Math.min(...lats) - 35.18) < 0.02 && Math.abs(Math.max(...lats) - 35.62) < 0.02, `${Math.min(...lats)} ${Math.max(...lats)}`);
   assert.equal(o.edges.type, 'MultiLineString');
   assert.ok(o.edges.coordinates.length >= 1);
+
+  const town = await w.outline('towns', 30.5788, -97.8531);
+  assert.equal(town.name, 'Leander');
+  const tlons = town.geometry.coordinates.flat(2).map((p) => p[0]);
+  assert.ok(Math.min(...tlons) > -98 && Math.max(...tlons) < -97.7, `Leander's limits: ${Math.min(...tlons)} ${Math.max(...tlons)}`);
 
   const tx = await w.outline('regions', 35.4, -102.3);
   assert.equal(tx.name, 'Texas');

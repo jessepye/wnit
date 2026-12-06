@@ -451,6 +451,24 @@ export function createLabelSource({
       return rankLabels(found.flat(), lat, lon, lang());
     },
     /**
+     * How many neighborhood names the map has around a point: in the zoom 14 tile under it
+     * and the eight around that (about 6 km across in Texas). The map only shows a suburb's
+     * names from zoom 14, so this is how a zoomed-out view knows they're there.
+     */
+    async around(lat, lon) {
+      const n = 2 ** LABEL_ZOOM;
+      const { x, y } = tileOf(lat, lon, LABEL_ZOOM);
+      const tiles = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const ty = Math.floor(y) + dy;
+          if (ty >= 0 && ty < n) tiles.push({ z: LABEL_ZOOM, x: (Math.floor(x) + dx + n) % n, y: ty });
+        }
+      }
+      const found = (await Promise.all(tiles.map(places))).flat();
+      return new Set(found.filter((p) => WEIGHT[p.cls] !== undefined).map((p) => labelName(p.props, lang()))).size;
+    },
+    /**
      * Cities, towns and villages within NEAR_KM (the zoom 9 tiles around the pin: small
      * out in the country), and hamlets right by the pin (the zoom 14 tiles nearby() reads).
      */

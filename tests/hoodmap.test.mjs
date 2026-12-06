@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { answerFor, explain, levelsOf } from '../src/answer.js';
-import { AUTO_ZOOM, atLevel, createHoodData, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
+import { ASK_ZOOM, AUTO_ZOOM, atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, levelForZoom, rememberMode } from '../src/hoodmap.js';
 
 const file = (name) => JSON.parse(readFileSync(new URL(`../data/hoods/${name}`, import.meta.url)));
 const INDEX = file('index.json');
@@ -313,4 +313,66 @@ test('the AWS list is read again when a tab comes back after 10 minutes, not bef
   await h.refresh();
   assert.equal(reads, 2);
   assert.ok(h.cities.some((c) => c.id === 'lima-pe'), 'built while the tab was away');
+});
+
+// A stand-in for MapLibre with nothing drawn: just where it looks, and what the basemap shows there.
+function lookingAt(lat, lng, zoom, shown = []) {
+  const handlers = {};
+  return {
+    center: { lat, lng },
+    zoom,
+    on: (name, fn) => (handlers[name] ||= []).push(fn),
+    fire: async (name) => Promise.all((handlers[name] || []).map((fn) => fn())),
+    getZoom() {
+      return this.zoom;
+    },
+    getCenter() {
+      return this.center;
+    },
+    getBounds: () => ({ getWest: () => lng - 0.1, getSouth: () => lat - 0.1, getEast: () => lng + 0.1, getNorth: () => lat + 0.1 }),
+    getStyle: () => ({ layers: [{ id: 'label_other', type: 'symbol', 'source-layer': 'place' }] }),
+    getSource: () => undefined,
+    queryRenderedFeatures: () => shown.map((name) => ({ properties: { class: 'neighbourhood', name } })),
+  };
+}
+
+test('asking for a map of a suburb: by the names around it, when the map is too far out to show them', async () => {
+  const hoods = { remote: true, list: async () => {}, covers: () => false, overlaps: () => false, data: null };
+  const settle = () => new Promise((ok) => setTimeout(ok, 0));
+  const asks = [];
+  // (answered "nothing to map here", so nothing polls afterwards)
+  const requestMap = async (lat, lon) => (asks.push([lat, lon]), { status: 'none' });
+  // Leander at zoom 12: no names on screen (they show from 14), but nine around the middle of the view
+  let counted = 0;
+  const map = lookingAt(30.5788, -97.8531, 12);
+  const layers = createHoodLayers(map, hoods, { requestMap, namesAround: async () => (counted++, 9) });
+  map.fire('style.load');
+  await layers.setMode('auto');
+  await settle();
+  assert.deepEqual(asks, [[30.5788, -97.8531]]);
+  assert.equal(layers.request.status, 'none');
+  assert.equal(counted, 1);
+
+  // farmland: none around, so no ask (and the count isn't made again for that place)
+  asks.length = 0;
+  const farm = lookingAt(30.75, -97.3, 12);
+  const quiet = createHoodLayers(farm, hoods, { requestMap, namesAround: async () => (counted++, 0) });
+  await quiet.setMode('auto');
+  await farm.fire('moveend');
+  await settle();
+  assert.deepEqual(asks, []);
+  assert.equal(quiet.request, null);
+  assert.equal(counted, 2, 'counted once per map cell');
+
+  // names on screen are enough by themselves; zoomed out past ASK_ZOOM, nothing is asked at all
+  const city = lookingAt(41.9088, -87.6796, 13, ['Wicker Park', 'Bucktown', 'Ukrainian Village']);
+  const shown = createHoodLayers(city, hoods, { requestMap });
+  city.fire('style.load');
+  await shown.setMode('auto');
+  await settle();
+  assert.equal(asks.length, 1);
+  const far = lookingAt(30.5788, -97.8531, ASK_ZOOM - 0.5);
+  await createHoodLayers(far, hoods, { requestMap, namesAround: async () => 9 }).setMode('auto');
+  await settle();
+  assert.equal(asks.length, 1);
 });
