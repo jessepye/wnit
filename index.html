@@ -109,13 +109,9 @@
         <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
         <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
         Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
-        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a><span class="ads-back"> ·
-        <button type="button" class="link-btn" data-show-ads>Show ads</button></span>
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
       </p>
     </section>
-
-    <!-- With ads off: a way back that's always there (style.css, "ad banner") -->
-    <button type="button" class="ads-back ads-corner" data-show-ads>Show ads</button>
 
     <dialog id="about" class="about" aria-labelledby="about-title">
       <form method="dialog" class="about-close">
@@ -150,12 +146,11 @@
 
     <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
     <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
-      <p class="hoodbar-title">Ads</p>
-      <p class="ads-line">
-        <span id="ads-state">Ads are on.</span>
-        <button id="ads-toggle" type="button" class="link-btn">Hide ads</button>
-      </p>
-      <p class="hoodbar-status">Free, no account needed. The choice stays on this device.</p>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span> Turning them off is free, no account needed. The choice stays on this device.</p>
     </section>
 
     <aside id="ad" class="ad" aria-label="Advertisement" hidden>

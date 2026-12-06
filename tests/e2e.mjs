@@ -687,7 +687,7 @@ if (!LIVE) {
     await page.locator('#ads-toggle').waitFor();
   };
 
-  await scenario('ads: a banner below the map on a phone; "Hide ads" in Settings is remembered; "Show ads" turns them back on', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+  await scenario('ads: a banner below the map on a phone; the Ads switch in Settings turns it off and on, and is remembered', { ...devices['Pixel 7'], ...GPS }, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
     await page.locator('#ad .house-ad').waitFor();
@@ -698,45 +698,40 @@ if (!LIVE) {
     assert.ok((await box(page, '#map')).bottom <= ad.top + 0.5, 'the map ends where the banner starts');
     assert.ok((await box(page, '#card')).bottom <= ad.top, 'the card sits above the banner');
     assert.equal(await page.evaluate(() => location.hash), '#30.30600,-97.72900', 'no ad network: the pin stays in the address');
-
-    assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'no "Show ads" while they show');
     assert.equal(await page.locator('#ad button').count(), 0, 'nothing to tap next to the ad');
+
     await settings(page);
+    const toggle = page.getByRole('switch', { name: 'Ads' });
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
     assert.equal(await text(page, '#ads-state'), 'Ads are on.');
-    await page.click('#ads-toggle');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
     assert.equal(await text(page, '#ads-state'), 'Ads are off on this device.');
-    assert.equal(await text(page, '#ads-toggle'), 'Show ads');
     assert.equal(await page.isHidden('#ad'), true);
     assert.equal(Math.round((await box(page, '#map')).bottom), height, 'the map takes the room back');
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), 'off');
+    await page.click('.hoodbar-fold');
+    await page.click('#close');
+    assert.equal(await page.getByText('Show ads').count(), 0, 'no "Show ads" link: the switch is the way back');
 
     await page.waitForTimeout(1100); // keep Nominatim's 1 request/s across the reload
     await page.reload();
     await hood(page, /^Hyde Park$/);
     assert.equal(await page.isHidden('#ad'), true, 'still off after a reload');
-    // the way back: "Show ads" in the card's credits...
-    assert.equal(await page.isVisible('.credits [data-show-ads]'), true);
-    assert.equal(await page.isVisible('.ads-corner'), false, 'the card has it');
-    await page.click('.credits [data-show-ads]');
+    await settings(page);
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false', 'the switch says so');
+    // its name turns it on too, and the keyboard works it
+    await page.click('label[for="ads-toggle"]');
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
     assert.equal(await page.isVisible('#ad'), true);
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null);
-    assert.equal(await page.isVisible('.credits [data-show-ads]'), false);
-    // ...the switch in Settings...
-    await settings(page);
-    assert.equal(await text(page, '#ads-state'), 'Ads are on.');
-    await page.click('#ads-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
     assert.equal(await page.isHidden('#ad'), true);
-    await page.click('#ads-toggle');
-    assert.equal(await text(page, '#ads-toggle'), 'Hide ads');
+    await page.keyboard.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
     assert.equal(await page.isVisible('#ad'), true);
-    // ...and in the map's corner once the card is closed
-    await page.click('#ads-toggle');
-    await page.click('.hoodbar-fold');
-    await page.click('#close');
-    assert.equal(await page.isHidden('#card'), true);
-    await page.click('.ads-corner');
-    assert.equal(await page.isVisible('#ad'), true);
-    assert.equal(await page.isVisible('.ads-corner'), false);
   });
 
   await scenario('ads: a link with ?ads=off loads no ad network and drops the switch from the address', {}, async (page) => {
@@ -748,7 +743,8 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), 'off');
     assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('ads')), false);
     assert.equal(await page.evaluate(() => location.hash), '#30.30600,-97.72900', 'nothing to hide it from');
-    assert.equal(await page.isVisible('.ads-corner'), true, 'wide screen: "Show ads" in the corner');
+    await settings(page);
+    assert.equal(await page.getByRole('switch', { name: 'Ads' }).getAttribute('aria-checked'), 'false', 'the switch in Settings is off');
     await page.waitForTimeout(500);
     assert.deepEqual(adRequests, []);
   });
@@ -792,7 +788,7 @@ if (!LIVE) {
     await page.waitForFunction(() => document.querySelector('#ad').hidden && !('ad' in document.body.dataset));
     assert.equal(Math.round((await box(page, '#map')).bottom), await page.evaluate(() => innerHeight), 'the map gets the whole screen');
     assert.equal(await page.evaluate(() => window.wnit.ads.blocked), true);
-    assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'ads are still on: no "Show ads"');
+    assert.equal(await page.locator('#ads-toggle').getAttribute('aria-checked'), 'true', 'ads are still switched on');
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null, 'nothing remembered');
   };
 

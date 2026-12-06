@@ -265,7 +265,7 @@ Neighborhoods and borders change slowly, so these are generous; shorter means mo
 | `src/config.js` | Where to send lookups (direct, or your cache) |
 | `src/mapstyle.js` | The basemap style and its day and night palettes |
 | `src/theme.js` | Light or dark: your system's setting, unless the top-bar button picked the other one |
-| `src/ads.js` | The banner below the map, and its free off switch ("Hide ads" in Settings, `?ads=off`) |
+| `src/ads.js` | The banner below the map, and its free off switch (the Ads switch in Settings, `?ads=off`) |
 | `src/hoodmap.js` | The neighborhood map: which cities have one (`data/hoods/index.json`), drawing, levels by zoom, Settings and the "Making a map" note, lookups |
 | `src/search.js` | Search as you type: the index, read a file at a time; ranking; Photon; merging; recent places |
 | `src/worldmap.js` | The world map: a faint color for every country, state and county, and each county's name, from one PMTiles file on CloudFront, and the lookup that names the county, state, country or sea under a pin from it |
