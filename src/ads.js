@@ -6,9 +6,14 @@
 // index.html (README.md, "Ads"):
 //   <meta name="wnit-ads" content="ca-pub-1234567890123456/1234567890">
 //
-// Off: "Hide ads" next to the banner, the switch in the "?" panel, or a link with
-// ?ads=off (?ads=on turns them back on). The choice stays on the device (localStorage).
+// Off: "Hide ads" in Settings (the panel in the map's corner), or a link with
+// ?ads=off (?ads=on, "Show ads" or Settings turns them back on). The choice stays on the device (localStorage).
 // When ads are off, no ad network code is loaded at all.
+//
+// An ad blocker hides the banner's contents (its filter lists hide anything named like an ad,
+// WNIT's own banner included) or stops the ad network's code from loading. Then the banner
+// steps aside for the rest of the visit, and the map gets the whole screen, rather than an
+// empty strip.
 //
 // An ad network's code runs on the page and can read its address, which is where WNIT
 // keeps the pin (#30.30600,-97.72900). So while one is loaded, the app leaves the
@@ -55,33 +60,44 @@ export function adNetwork(doc = globalThis.document, loc = globalThis.location) 
 
 /**
  * The banner for a window: a 728×90 leaderboard on a big screen, else a phone banner (50 px
- * tall) with room for "Hide ads" beside it. A phone on its side (wide but short) keeps the
- * small one, so the map keeps its height.
+ * tall). A phone on its side (wide but short) keeps the small one, so the map keeps its height.
  */
 export function bannerSize(width, height = Infinity) {
   if (width >= 840 && height >= 600) return { kind: 'leaderboard', width: 728, height: 90 };
-  // 70 px for the button and the gaps (style.css): a full 320×50 from 390 px wide (most phones);
-  // narrower ones get a narrower slot, which AdSense fills with ads that fit.
-  return { kind: 'phone', width: Math.max(234, Math.min(320, width - 70)), height: 50 };
+  // 12 px for the banner's padding (style.css): a full 320×50 from 332 px wide (nearly every
+  // phone); narrower ones get a narrower slot, which AdSense fills with ads that fit.
+  return { kind: 'phone', width: Math.max(234, Math.min(320, width - 12)), height: 50 };
 }
 
-function loadScript(src, doc) {
+function loadScript(src, doc, onError) {
   const s = doc.createElement('script');
   s.async = true;
   s.src = src;
   s.crossOrigin = 'anonymous';
+  s.onerror = onError;
   doc.head.append(s);
 }
 
+/** Is an element on screen? Not when it was removed, or it (or a parent) is hidden: what ad blockers do. */
+export function showing(el) {
+  if (!el?.isConnected) return false;
+  if (typeof el.getClientRects !== 'function') return true; // (no layout to ask)
+  const box = el.getBoundingClientRect();
+  return el.getClientRects().length > 0 && box.width > 0 && box.height > 0;
+}
+
+/** When to look again whether the banner still shows: blockers hide new elements a moment after they appear. */
+const RECHECK_MS = [1000, 3000];
+
 /**
- * The banner. `bar` holds `slot` (the ad) and `hide` (the button); `ads.start()` shows it
- * if ads are on. While it shows, <body data-ad="phone|leaderboard"> tells the stylesheet
- * how much room to make. `onChange(on)` hears every switch (the page resizes the map then).
+ * The banner. `bar` holds `slot` (the ad); `ads.start()` shows it if ads are on. The switch
+ * is `ads.set('on' | 'off')` (Settings). While it shows, <body data-ad="phone|leaderboard"> tells the stylesheet
+ * how much room to make. `onChange(on)` hears every switch (the page resizes the map then),
+ * and when an ad blocker turns out to be hiding it (`ads.blocked`).
  */
 export function createAds({
   bar,
   slot,
-  hide,
   storage,
   network = null,
   doc = globalThis.document,
@@ -92,7 +108,27 @@ export function createAds({
   let started = false;
   let networkLoaded = false;
   let shown = null; // the banner size on screen
+  let blocked = false; // an ad blocker hid the banner: it stays away for this visit
+  let watcher = null;
   const listeners = new Set();
+
+  /** The slot's contents should be on screen now: if a blocker hid them, put the banner away. */
+  function check() {
+    if (blocked || !shown || bar.hidden) return;
+    if (showing(slot.firstChild)) return;
+    blocked = true;
+    watcher?.disconnect();
+    render();
+  }
+
+  /** Look now, whenever the contents change size (hidden: none), and a little later. */
+  function watch(el) {
+    watcher?.disconnect();
+    watcher = win.ResizeObserver ? new win.ResizeObserver(check) : null;
+    watcher?.observe(el);
+    for (const ms of RECHECK_MS) win.setTimeout?.(check, ms);
+    check();
+  }
 
   function houseAd() {
     const a = doc.createElement('a');
@@ -123,34 +159,45 @@ export function createAds({
     slot.replaceChildren(ins);
     if (!networkLoaded) {
       networkLoaded = true;
-      load(`${ADSENSE}?client=${network.client}`, doc);
+      // (blocked from loading: there will be no ad)
+      load(`${ADSENSE}?client=${network.client}`, doc, () => {
+        blocked = true;
+        render();
+      });
     }
     (win.adsbygoogle = win.adsbygoogle || []).push({});
   }
 
   function render() {
     const on = started && choice === 'on';
+    const showBar = on && !blocked;
     const size = bannerSize(win.innerWidth, win.innerHeight);
-    bar.hidden = !on;
-    if (on && shown !== size.kind) fill(size);
-    if (!on) {
+    bar.hidden = !showBar;
+    const fresh = showBar && shown !== size.kind;
+    if (fresh) fill(size);
+    if (!showBar) {
+      watcher?.disconnect();
       slot.replaceChildren();
       shown = null;
     }
-    if (on) doc.body.dataset.ad = shown;
+    if (showBar) doc.body.dataset.ad = shown;
     else delete doc.body.dataset.ad;
     for (const fn of listeners) fn(on);
+    if (fresh) watch(slot.firstChild);
   }
 
-  hide.addEventListener('click', () => api.set('off'));
   // Turned sideways or resized past the leaderboard's size: swap the banner (and only then).
   win.addEventListener?.('resize', () => {
-    if (started && choice === 'on' && bannerSize(win.innerWidth, win.innerHeight).kind !== shown) render();
+    if (started && choice === 'on' && !blocked && bannerSize(win.innerWidth, win.innerHeight).kind !== shown) render();
   });
 
   const api = {
     get on() {
       return choice === 'on';
+    },
+    /** An ad blocker is hiding the banner (so it's put away, though ads are switched on). */
+    get blocked() {
+      return blocked;
     },
     /** An ad network's code is (or is about to be) on the page: keep the location out of its address. */
     get privateUrl() {

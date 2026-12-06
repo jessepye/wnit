@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ADS_KEY, adNetwork, adsChoice, bannerSize, createAds, saveAdsChoice } from '../src/ads.js';
+import { ADS_KEY, adNetwork, adsChoice, bannerSize, createAds, saveAdsChoice, showing } from '../src/ads.js';
 
 function memoryStorage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -76,10 +76,10 @@ test('?adClient= overrides the meta tag on localhost only', () => {
   assert.deepEqual(adNetwork(docWith(''), at(q, '127.0.0.1')).client, 'ca-pub-1111111111111111');
 });
 
-test('banner size: a phone banner beside "Hide ads", a leaderboard on big screens', () => {
-  assert.deepEqual(bannerSize(390, 844), { kind: 'phone', width: 320, height: 50 }, 'a full mobile banner on most phones');
-  assert.deepEqual(bannerSize(375, 667), { kind: 'phone', width: 305, height: 50 });
-  assert.deepEqual(bannerSize(320, 568), { kind: 'phone', width: 250, height: 50 });
+test('banner size: a phone banner, a leaderboard on big screens', () => {
+  assert.deepEqual(bannerSize(390, 844), { kind: 'phone', width: 320, height: 50 }, 'a full mobile banner on phones');
+  assert.deepEqual(bannerSize(375, 667), { kind: 'phone', width: 320, height: 50 });
+  assert.deepEqual(bannerSize(320, 568), { kind: 'phone', width: 308, height: 50 }, 'the narrowest phones: a little narrower');
   assert.equal(bannerSize(1280, 800).kind, 'leaderboard');
   assert.deepEqual(bannerSize(1280, 800), { kind: 'leaderboard', width: 728, height: 90 });
   assert.equal(bannerSize(844, 390).kind, 'phone', 'a phone on its side keeps the map tall');
@@ -87,8 +87,8 @@ test('banner size: a phone banner beside "Hide ads", a leaderboard on big screen
   assert.equal(bannerSize(820, 1180).width, 320, 'a tablet held upright gets the widest phone banner');
 });
 
-// Just enough of a DOM for createAds.
-function fakeNode(tag) {
+// Just enough of a DOM for createAds. `blockers` is what a page's ad blocker hides: class names.
+function fakeNode(tag, blockers = new Set()) {
   const node = {
     tag,
     children: [],
@@ -96,6 +96,10 @@ function fakeNode(tag) {
     style: {},
     hidden: false,
     listeners: {},
+    isConnected: true,
+    className: '',
+    getClientRects: () => (blockers.has(node.className) ? [] : [{}]),
+    getBoundingClientRect: () => (blockers.has(node.className) ? { width: 0, height: 0 } : { width: 320, height: 50 }),
     append(...kids) {
       node.children.push(...kids);
     },
@@ -116,18 +120,41 @@ function fakeNode(tag) {
 }
 
 function page({ network = null, search = '', width = 390, height = 844, storage = memoryStorage() } = {}) {
-  const doc = { createElement: fakeNode, body: fakeNode('body'), head: fakeNode('head') };
-  const win = { location: at(search), innerWidth: width, innerHeight: height, listeners: {} };
+  const blockers = new Set();
+  const doc = { createElement: (tag) => fakeNode(tag, blockers), body: fakeNode('body'), head: fakeNode('head') };
+  const timers = [];
+  const observers = [];
+  const win = {
+    location: at(search),
+    innerWidth: width,
+    innerHeight: height,
+    listeners: {},
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    ResizeObserver: class {
+      constructor(fn) {
+        this.fn = fn;
+        this.watched = [];
+        observers.push(this);
+      }
+      observe(el) {
+        this.watched.push(el);
+      }
+      disconnect() {
+        this.watched = [];
+      }
+    },
+  };
   win.addEventListener = (type, fn) => (win.listeners[type] ||= []).push(fn);
   const loaded = [];
   const bar = fakeNode('aside');
   bar.hidden = true;
   const slot = fakeNode('div');
-  const hide = fakeNode('button');
   const changes = [];
-  const ads = createAds({ bar, slot, hide, storage, network, doc, win, load: (src) => loaded.push(src) });
+  const ads = createAds({ bar, slot, storage, network, doc, win, load: (src, _doc, onError) => loaded.push({ src, onError }) });
   ads.onChange((on) => changes.push(on));
-  return { ads, bar, slot, hide, doc, win, loaded, changes, storage };
+  // what happens when a blocker hides something: the observers hear of it
+  const resized = () => observers.forEach((o) => o.watched.length && o.fn());
+  return { ads, bar, slot, doc, win, loaded, changes, storage, blockers, timers, observers, resized };
 }
 
 test("WNIT's own banner until an ad network is set up: no outside code loads", () => {
@@ -142,10 +169,10 @@ test("WNIT's own banner until an ad network is set up: no outside code loads", (
   assert.deepEqual(p.changes, [true]);
 });
 
-test('"Hide ads" turns them off, remembers it, and gives the room back', () => {
+test('"Hide ads" (Settings) turns them off, remembers it, and gives the room back', () => {
   const p = page();
   p.ads.start();
-  p.hide.click();
+  p.ads.set('off');
   assert.equal(p.bar.hidden, true);
   assert.equal(p.doc.body.dataset.ad, undefined);
   assert.equal(p.slot.children.length, 0);
@@ -175,7 +202,7 @@ test('an AdSense banner: the script loads once, and the address must keep the pi
   assert.equal(ins.dataset.adSlot, '1234567890');
   assert.match(ins.style.cssText, /width:728px;height:90px/);
   assert.equal(p.doc.body.dataset.ad, 'leaderboard');
-  assert.deepEqual(p.loaded, ['https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456']);
+  assert.deepEqual(p.loaded.map((l) => l.src), ['https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456']);
   p.ads.set('off');
   p.ads.set('on');
   assert.equal(p.loaded.length, 1, 'loaded once');
@@ -197,4 +224,70 @@ test('turning the phone sideways swaps the banner only when the size changes', (
   p.win.innerWidth = 1100;
   for (const fn of p.win.listeners.resize) fn();
   assert.equal(p.slot.firstChild, second, 'same size: the banner stays');
+});
+
+test('showing: on screen, unless removed or hidden (by the element or a parent)', () => {
+  const blockers = new Set();
+  const el = fakeNode('a', blockers);
+  el.className = 'house-ad';
+  assert.equal(showing(el), true);
+  blockers.add('house-ad');
+  assert.equal(showing(el), false, 'display: none');
+  assert.equal(showing({ ...fakeNode('a'), isConnected: false }), false, 'removed');
+  assert.equal(showing(null), false);
+  assert.equal(showing({ isConnected: true }), true, 'no layout to ask: assume it shows');
+});
+
+test('an ad blocker hiding the banner as it appears: the banner goes, the map gets the room', () => {
+  const p = page();
+  p.blockers.add('house-ad');
+  p.ads.start();
+  assert.equal(p.ads.blocked, true);
+  assert.equal(p.bar.hidden, true);
+  assert.equal(p.doc.body.dataset.ad, undefined, 'no room kept for it');
+  assert.equal(p.slot.children.length, 0);
+  assert.equal(p.ads.on, true, 'ads are still switched on: no "Show ads" links');
+  assert.equal(p.changes.at(-1), true);
+  assert.equal(p.storage.getItem(ADS_KEY), null, 'nothing remembered: another browser may show them');
+});
+
+test('an ad blocker hiding the banner a moment later: the banner goes then', () => {
+  const p = page();
+  p.ads.start();
+  assert.equal(p.bar.hidden, false);
+  assert.deepEqual(p.timers.map((t) => t.ms), [1000, 3000], 'looks again later');
+  p.blockers.add('house-ad');
+  p.resized(); // (it shrank to nothing)
+  assert.equal(p.ads.blocked, true);
+  assert.equal(p.bar.hidden, true);
+  assert.equal(p.doc.body.dataset.ad, undefined);
+  // it stays away: turning the phone, or switching ads off and on, doesn't bring an empty strip back
+  p.win.innerWidth = 1280;
+  p.win.innerHeight = 800;
+  for (const fn of p.win.listeners.resize) fn();
+  p.ads.set('off');
+  p.ads.set('on');
+  assert.equal(p.bar.hidden, true);
+});
+
+test('no ad blocker: the later looks find the banner and leave it', () => {
+  const p = page();
+  p.ads.start();
+  for (const t of p.timers) t.fn();
+  p.resized();
+  assert.equal(p.ads.blocked, false);
+  assert.equal(p.bar.hidden, false);
+  assert.equal(p.doc.body.dataset.ad, 'phone');
+});
+
+test("an ad network's script that's blocked from loading: no ad will come, the banner goes", () => {
+  globalThis.adsbygoogle = undefined;
+  const p = page({ network: { client: 'ca-pub-1234567890123456', slot: '1234567890' } });
+  p.ads.start();
+  assert.equal(p.bar.hidden, false);
+  p.loaded[0].onError();
+  assert.equal(p.ads.blocked, true);
+  assert.equal(p.bar.hidden, true);
+  assert.equal(p.doc.body.dataset.ad, undefined);
+  delete globalThis.adsbygoogle;
 });

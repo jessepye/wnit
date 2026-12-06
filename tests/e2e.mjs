@@ -246,12 +246,15 @@ if (!LIVE) {
     });
     await page.goto(`${BASE}?api=${encodeURIComponent(API)}&hoodsBase=/tests/fixtures/hoods-remote/#41.90880,-87.67960`);
     await hood(page, 'Wicker Park');
-    // the switcher shows up folded, and its pill says so, even with no map nearby yet
-    await page.locator('.hoodbar-pill', { hasText: 'Making a map' }).waitFor({ timeout: 10000 });
+    // a note over the map says so, and Settings too, even with no map nearby yet
+    await page.locator('.map-note[data-kind="making"]', { hasText: 'Making a neighborhood map of this area' }).waitFor({ timeout: 10000 });
     await page.locator('.hoodbar-pill').click();
     await page.locator('.hoodbar-status', { hasText: 'Making a neighborhood map for this area' }).waitFor({ timeout: 5000 });
     await page.waitForFunction(() => window.wnit.hoods.cityInView()?.id === 'wicker-test-us', null, { timeout: 15000 });
     await page.locator('.hoodbar-title', { hasText: 'Wicker (test)' }).waitFor({ timeout: 5000 });
+    // ...then that it's in, and goes
+    await page.locator('.map-note[data-kind="ready"]', { hasText: 'The neighborhood map of Wicker (test) is in.' }).waitFor({ timeout: 5000 });
+    await page.locator('.map-note').waitFor({ state: 'hidden', timeout: 8000 });
     // once its file is in, the spot is covered: nothing more to ask
     await page.waitForFunction(() => window.wnit.hoods.request === null, null, { timeout: 5000 });
     assert.equal(builtJobs.length, 1, 'one build');
@@ -385,7 +388,7 @@ if (!LIVE) {
   await scenario('neighborhood map: on by default in Austin, switcher remembered, its own answer in "?"', GPS, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
-    await page.locator('.hoodbar-pill', { hasText: 'Neighborhoods' }).click(); // folded at first
+    await page.locator('.hoodbar-pill', { hasText: 'Settings' }).click(); // folded at first
     await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
     await page.locator('.hoodbar [data-mode="labels"]').click();
     await page.waitForFunction(() => window.wnit.hoods.mode === 'labels');
@@ -413,12 +416,12 @@ if (!LIVE) {
   const WORLD = `${BASE}?world=tests/fixtures/world/world-test.pmtiles`;
   const blankStyle = (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'background', type: 'background' }] }) });
-  await scenario('world map: faint colors outside the cities, "Map colors" On/Off, the city map up close', STILL, async (page) => {
+  await scenario('world map: faint colors outside the cities, "Map colors" On/Off in Settings, the city map up close', STILL, async (page) => {
     await page.route('https://tiles.openfreemap.org/styles/**', blankStyle);
     await page.goto(WORLD);
     await page.waitForFunction(() => window.wnit.world.available && window.wnit.map.getLayer('world-regions'), null, { timeout: 15000 });
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-100, 31], zoom: 6 })); // West Texas
-    await page.locator('.hoodbar[data-world] .hoodbar-pill', { hasText: 'Map colors' }).click();
+    await page.locator('.hoodbar[data-world] .hoodbar-pill', { hasText: 'Settings' }).click();
     await page.locator('.hoodbar-title', { hasText: 'Map colors · Texas' }).waitFor({ timeout: 10000 });
     assert.deepEqual(await page.locator('.hoodbar-modes button:visible').allTextContents(), ['OnOn', 'OffOff'], 'just On and Off');
     await page.locator('.hoodbar [data-mode="auto"][aria-pressed="true"]').waitFor();
@@ -473,14 +476,15 @@ if (!LIVE) {
     assert.equal(nominatim.length, 0, 'no OpenStreetMap lookups');
   });
 
-  await scenario('world map: no file yet -> the site as before (no switcher out in the country)', STILL, async (page) => {
+  await scenario('world map: no file yet -> the site as before (no map colors to set out in the country)', STILL, async (page) => {
     await page.route('https://tiles.openfreemap.org/styles/**', blankStyle);
     await page.goto(`${BASE}?world=tests/fixtures/world/missing.pmtiles`);
     await page.waitForFunction(() => window.wnit.map.getLayer('hood-fill'), null, { timeout: 15000 });
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-100, 31], zoom: 6 }));
     await page.waitForTimeout(1500);
     assert.equal(await page.evaluate(() => window.wnit.world.available), false);
-    assert.equal(await page.locator('.hoodbar').isHidden(), true);
+    assert.equal(await page.evaluate(() => document.querySelector('.hoodbar-map').hidden), true, 'no map section');
+    assert.equal(await page.locator('.hoodbar-pill', { hasText: 'Settings' }).isVisible(), true, 'Settings still there (ads)');
     assert.equal(await page.evaluate(() => window.wnit.map.getLayer('world-regions')), undefined);
   });
 
@@ -500,7 +504,7 @@ if (!LIVE) {
     assert.equal(await page.locator('.debug').count(), 0, 'only with ?debug');
   });
 
-  await scenario('clear the spot with × or Esc; fold the neighborhood switcher', GPS, async (page) => {
+  await scenario('clear the spot with × or Esc; fold Settings', GPS, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
     await page.click('#close');
@@ -513,7 +517,7 @@ if (!LIVE) {
     await page.keyboard.press('Escape');
     await page.locator('#card').waitFor({ state: 'hidden' });
 
-    // the switcher starts folded; opening and folding it is remembered
+    // Settings starts folded; opening and folding it is remembered
     await page.locator('.hoodbar-pill').waitFor();
     assert.equal(await page.locator('.hoodbar-modes').isVisible(), false, 'folded by default');
     await page.locator('.hoodbar-pill').click();
@@ -570,8 +574,13 @@ if (!LIVE) {
   // ----- banner ads (src/ads.js)
   const box = (page, sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().toJSON(), sel);
   const AD_CLIENT = 'ca-pub-1234567890123456/1234567890';
+  // the ads switch lives in Settings (the pill in the corner)
+  const settings = async (page) => {
+    if (!(await page.isVisible('#ads-toggle'))) await page.click('.hoodbar-pill');
+    await page.locator('#ads-toggle').waitFor();
+  };
 
-  await scenario('ads: a banner below the map on a phone; "Hide ads" is remembered; "Show ads" and "?" turn them back on', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+  await scenario('ads: a banner below the map on a phone; "Hide ads" in Settings is remembered; "Show ads" turns them back on', { ...devices['Pixel 7'], ...GPS }, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);
     await page.locator('#ad .house-ad').waitFor();
@@ -584,8 +593,12 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => location.hash), '#30.30600,-97.72900', 'no ad network: the pin stays in the address');
 
     assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'no "Show ads" while they show');
-    await page.click('#ad-hide');
-    await page.locator('#toast', { hasText: 'Ads are off on this device' }).waitFor();
+    assert.equal(await page.locator('#ad button').count(), 0, 'nothing to tap next to the ad');
+    await settings(page);
+    assert.equal(await text(page, '#ads-state'), 'Ads are on.');
+    await page.click('#ads-toggle');
+    assert.equal(await text(page, '#ads-state'), 'Ads are off on this device.');
+    assert.equal(await text(page, '#ads-toggle'), 'Show ads');
     assert.equal(await page.isHidden('#ad'), true);
     assert.equal(Math.round((await box(page, '#map')).bottom), height, 'the map takes the room back');
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), 'off');
@@ -601,19 +614,17 @@ if (!LIVE) {
     assert.equal(await page.isVisible('#ad'), true);
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null);
     assert.equal(await page.isVisible('.credits [data-show-ads]'), false);
-    // ...the switch in "?"...
-    await page.click('#why');
+    // ...the switch in Settings...
+    await settings(page);
     assert.equal(await text(page, '#ads-state'), 'Ads are on.');
     await page.click('#ads-toggle');
-    assert.equal(await text(page, '#ads-state'), 'Ads are off on this device.');
-    assert.equal(await text(page, '#ads-toggle'), 'Show ads');
     assert.equal(await page.isHidden('#ad'), true);
     await page.click('#ads-toggle');
     assert.equal(await text(page, '#ads-toggle'), 'Hide ads');
     assert.equal(await page.isVisible('#ad'), true);
-    await page.keyboard.press('Escape');
     // ...and in the map's corner once the card is closed
-    await page.click('#ad-hide');
+    await page.click('#ads-toggle');
+    await page.click('.hoodbar-fold');
     await page.click('#close');
     assert.equal(await page.isHidden('#card'), true);
     await page.click('.ads-corner');
@@ -665,6 +676,44 @@ if (!LIVE) {
     await page.evaluate(() => window.wnit.go({ lat: 40.787, lon: -73.9754 }));
     await hood(page, /^Upper West Side$/);
     assert.equal(await page.evaluate(() => location.hash), '');
+  });
+
+  // Ad blockers (uBlock Origin with EasyList: `###ad-slot`, `##.house-ad`, `##.adsbygoogle`...)
+  // hide what's named like an ad, or stop the ad network's script. The banner steps aside then.
+  const blockerCss = '#ad-slot, .house-ad, .adsbygoogle { display: none !important; }';
+  const fullHeight = async (page) => {
+    await page.waitForFunction(() => document.querySelector('#ad').hidden && !('ad' in document.body.dataset));
+    assert.equal(Math.round((await box(page, '#map')).bottom), await page.evaluate(() => innerHeight), 'the map gets the whole screen');
+    assert.equal(await page.evaluate(() => window.wnit.ads.blocked), true);
+    assert.equal(await page.isVisible('.credits [data-show-ads]'), false, 'ads are still on: no "Show ads"');
+    assert.equal(await page.evaluate(() => localStorage.getItem('wnit.ads')), null, 'nothing remembered');
+  };
+
+  await scenario('ads: an ad blocker hiding the banner from the start -> no empty strip, the map gets the room', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.addInitScript((css) => {
+      document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: css })));
+    }, blockerCss);
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await fullHeight(page);
+    await settings(page);
+    assert.equal(await text(page, '#ads-state'), 'Ads are on, but this browser blocks them.');
+  });
+
+  await scenario('ads: an ad blocker hiding the banner a moment after it shows -> it goes then', { ...devices['Pixel 7'], ...GPS }, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    await page.locator('#ad .house-ad').waitFor();
+    assert.equal(await page.evaluate(() => document.body.dataset.ad), 'phone');
+    await page.addStyleTag({ content: '.house-ad { display: none !important; }' });
+    await fullHeight(page);
+  });
+
+  await scenario("ads: an ad blocker stopping AdSense's script -> no ad will come, the banner goes", {}, async (page) => {
+    await page.route('https://pagead2.googlesyndication.com/**', (route) => route.abort('blockedbyclient'));
+    await page.goto(`${BASE}?adClient=${AD_CLIENT}#30.30600,-97.72900`);
+    await hood(page, /^Hyde Park$/);
+    await fullHeight(page);
   });
 } else {
   await scenario('LIVE: Austin via GPS + compare sources', { ...GPS, deviceScaleFactor: 2 }, async (page) => {

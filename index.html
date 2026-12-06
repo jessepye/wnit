@@ -144,16 +144,20 @@
         <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
         <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       </p>
-      <p class="small ads-setting">
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <p class="hoodbar-title">Ads</p>
+      <p class="ads-line">
         <span id="ads-state">Ads are on.</span>
         <button id="ads-toggle" type="button" class="link-btn">Hide ads</button>
-        <span class="hint">Free, no account needed. The choice stays on this device.</span>
       </p>
-    </dialog>
+      <p class="hoodbar-status">Free, no account needed. The choice stays on this device.</p>
+    </section>
 
     <aside id="ad" class="ad" aria-label="Advertisement" hidden>
       <div id="ad-slot" class="ad-slot"></div>
-      <button id="ad-hide" type="button" class="ad-hide" title="Turn ads off on this device. Free, no account needed.">Hide ads</button>
     </aside>
 
     <div id="toast" class="toast" role="status" hidden></div>
