@@ -3,7 +3,23 @@ import { test } from 'node:test';
 
 import { THEME } from '../src/hoodmap.js';
 import { openPmtilesFile } from './helpers.mjs';
-import { WORLD_FILL, createWorldLayers, createWorldLookup, nameLayer, opacities, pickName, tilesOver, worldUrl } from '../src/worldmap.js';
+import {
+  ANY_WAY,
+  NAMES,
+  ON_POINT,
+  UP_DOWN,
+  WORLD_FILL,
+  createWorldLayers,
+  createWorldLookup,
+  nameLayer,
+  nameMoves,
+  opacities,
+  pickName,
+  sizeAt,
+  spots,
+  tilesOver,
+  worldUrl,
+} from '../src/worldmap.js';
 
 const at = (href) => new URL(href);
 
@@ -213,6 +229,90 @@ test('nameLayer: states and counties written like a city map\'s names', () => {
   assert.equal(l.layout['text-transform'], 'uppercase');
   assert.deepEqual([l.paint['text-color'], l.paint['text-halo-color']], [t.text, t.halo], "the city maps' colors");
   assert.deepEqual(l.layout['symbol-sort-key'], ['-', ['to-number', ['get', 'area']]], 'bigger places first');
+  assert.equal(l.layout['text-variable-anchor-offset'][0], 'step', 'where a name may move, by zoom (nameMoves)');
+});
+
+/** Rooms in the real file (scripts/worldmap/build.py): pixels at zoom 8 from a name's point to its nearest border. */
+const ROOM = {
+  schleicher: { room: 68, east: 68, west: 239 },
+  louisiana: { room: 408, east: 388, west: 371 },
+  texas: { room: 1056, east: 1265, west: 1001 },
+  pennsylvania: { room: 414, east: 1520, west: 414 },
+};
+
+/** Just enough of MapLibre's expression language to read nameMoves' answer for one name at one zoom. */
+function evaluate(e, props, zoom) {
+  if (!Array.isArray(e)) return e;
+  const [op, ...a] = e;
+  const v = (x) => evaluate(x, props, zoom);
+  const ops = {
+    literal: () => a[0],
+    get: () => props[a[0]],
+    has: () => a[0] in props,
+    zoom: () => zoom,
+    length: () => v(a[0]).length,
+    'to-number': () => Number(v(a[0])),
+    '!': () => !v(a[0]),
+    '>=': () => v(a[0]) >= v(a[1]),
+    '+': () => a.reduce((s, x) => s + v(x), 0),
+    '*': () => a.reduce((s, x) => s * v(x), 1),
+    '/': () => v(a[0]) / v(a[1]),
+    '^': () => v(a[0]) ** v(a[1]),
+    sqrt: () => Math.sqrt(v(a[0])),
+    min: () => Math.min(...a.map(v)),
+    ceil: () => Math.ceil(v(a[0])),
+    any: () => a.some(v),
+    all: () => a.every(v),
+    match: () => {
+      const x = v(a[0]);
+      for (let i = 1; i + 1 < a.length; i += 2) if (a[i] === x) return v(a[i + 1]);
+      return v(a.at(-1));
+    },
+    case: () => {
+      for (let i = 0; i + 1 < a.length; i += 2) if (v(a[i])) return v(a[i + 1]);
+      return v(a.at(-1));
+    },
+    step: () => {
+      let out = a[1];
+      for (let i = 2; i < a.length; i += 2) if (v(a[0]) >= a[i]) out = a[i + 1];
+      return v(out);
+    },
+  };
+  if (!ops[op]) throw new Error(`evaluate: no ${op}`);
+  return ops[op]();
+}
+
+test('sizeAt: a zoom-interpolated size at one zoom', () => {
+  const size = ['interpolate', ['linear'], ['zoom'], 3, 10, 5, 12, 7, 13];
+  assert.deepEqual([2, 3, 4, 6, 7, 9].map((z) => sizeAt(size, z)), [10, 10, 11, 12.5, 13, 13]);
+  assert.equal(sizeAt(10, 5), 10);
+});
+
+test("nameMoves: a name leaves its point only as far as it stays inside its own state or county", () => {
+  const where = (level, name, room, zoom) => {
+    const { size, spacing, minzoom, maxzoom } = NAMES[level];
+    return evaluate(nameMoves(size, spacing, minzoom, maxzoom), { name, ...room }, zoom);
+  };
+  // Schleicher County, Texas: its name sat on the border with Menard County, 0.19° east of its point
+  assert.deepEqual(where('district', 'Schleicher County', ROOM.schleicher, 7.5), spots(['right']),
+    'far out, only west of its point, where the county goes on for 0.66°');
+  assert.deepEqual(where('district', 'Schleicher County', ROOM.schleicher, 8.6), spots(['top', 'bottom', 'right']),
+    'never east: Menard County');
+  assert.deepEqual(where('district', 'Schleicher County', ROOM.schleicher, 10), ANY_WAY, 'up close there is room all round');
+  // Louisiana: its name sat over East Texas
+  assert.deepEqual(where('region', 'Louisiana', ROOM.louisiana, 4.5), ON_POINT);
+  const louisiana = where('region', 'Louisiana', ROOM.louisiana, 5.5);
+  assert.ok(!louisiana.includes('left') && !louisiana.includes('right'), 'never beside it there');
+  // a big state, a short name; a longer name needs more room beside it
+  assert.deepEqual(where('region', 'Texas', ROOM.texas, 4.5), ANY_WAY);
+  assert.deepEqual(where('region', 'Pennsylvania', ROOM.texas, 4.5), UP_DOWN);
+  // Pennsylvania's point is near its west end: beside it only to the east, where the state goes on for 4°
+  assert.deepEqual(where('region', 'Pennsylvania', ROOM.pennsylvania, 5.5), spots(['top', 'bottom', 'left']));
+  // a file from before rooms: below or above, never beside
+  assert.deepEqual(where('district', 'Schleicher County', {}, 8), UP_DOWN);
+  assert.deepEqual(where('district', 'Schleicher County', {}, 12), UP_DOWN);
+  // past the last step it stays as it was
+  assert.deepEqual(where('district', 'Schleicher County', ROOM.schleicher, 20), ANY_WAY);
 });
 
 test('createWorldLayers: no file (yet) -> nothing drawn, not available', async () => {

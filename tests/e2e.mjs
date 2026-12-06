@@ -530,6 +530,16 @@ if (!LIVE) {
     await page.locator('.hoodbar [data-mode="auto"]').click();
     await page.waitForFunction(() => window.wnit.hoods.mode === 'auto' && window.wnit.world.visible);
 
+    // a county's name knows how far it may move out of a town's way and stay inside (nameMoves)
+    await page.evaluate(() => window.wnit.map.jumpTo({ center: [-100.3, 30.9], zoom: 8.5 }));
+    const schleicher = await page
+      .waitForFunction(() => window.wnit.map.querySourceFeatures('world', { sourceLayer: 'district-labels' })
+        .find((f) => f.properties.name === 'Schleicher County')?.properties, null, { timeout: 10000 })
+      .then((h) => h.jsonValue());
+    assert.deepEqual([schleicher.room, schleicher.east, schleicher.west], [68, 68, 239], 'Menard County just east');
+    const moves = await page.evaluate(() => window.wnit.map.getLayoutProperty('world-district-labels', 'text-variable-anchor-offset'));
+    assert.equal(moves[0], 'step');
+
     // the Gulf: water stays plain, so no color and no name
     await page.evaluate(() => window.wnit.map.jumpTo({ center: [-94, 26], zoom: 6 }));
     await page.waitForFunction(() => document.querySelector('.hoodbar-title').textContent.trim() === 'Map colors', null, { timeout: 10000 });

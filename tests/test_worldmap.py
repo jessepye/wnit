@@ -161,8 +161,12 @@ class Land(unittest.TestCase):
         # a point for each county's name, inside it, with the county's size (bigger ones are named first)
         labels = {f['properties']['name']: f['geometry']['coordinates'] for f in layers['district-labels']}
         self.assertEqual(set(labels), set(districts))
-        self.assertEqual(set(layers['district-labels'][0]['properties']), {'name', 'area'})
+        self.assertEqual(set(layers['district-labels'][0]['properties']), {'name', 'area', 'room', 'east', 'west'})
         self.assertEqual(labels['Upper'], [0.5, 1.5], 'the middle of a square')
+        room = {f['properties']['name']: f['properties'] for f in layers['district-labels']}
+        self.assertEqual([room['Upper'][k] for k in ('room', 'east', 'west')], [182, 182, 182],
+                         'half a degree to every edge: 182 pixels at zoom 8')
+        self.assertLess(room['Isle']['room'], 20, 'a small island: little room')
         self.assertTrue(box(4.1, 0.5, 4.2, 0.6).contains(shapely.Point(labels['Isle'])))
         # and one for each state's
         states = {f['properties']['name']: f['properties']['area'] for f in layers['region-labels']}
@@ -191,6 +195,31 @@ class Land(unittest.TestCase):
         # several parts: in the biggest
         two = shapely.MultiPolygon([box(0, 0, 1, 1), box(5, 5, 9, 9)])
         self.assertTrue(box(5, 5, 9, 9).contains(shapely.Point(world.label_point(two))))
+
+    def test_label_room(self):
+        px = 512 * 2 ** 8 / 360  # pixels per degree at zoom 8
+        # a long, thin shape: little room around the point, a long way to either end
+        point, room = world.label_spot(box(0, 0, 4, 0.5))
+        self.assertAlmostEqual(point[1], 0.25, places=2)
+        self.assertAlmostEqual(room['room'], 0.25 * px, delta=1)
+        self.assertAlmostEqual(room['east'] + room['west'], 4 * px, delta=2)
+        self.assertAlmostEqual(room['east'], (4 - point[0]) * px, delta=1)
+        # a lake in the middle counts as an edge
+        whole = world.label_spot(box(0, 0, 3, 3))[1]['room']
+        self.assertAlmostEqual(whole, 1.5 * px, delta=1)
+        self.assertLess(world.label_spot(box(0, 0, 3, 3).difference(box(1, 1, 2, 2)))[1]['room'], whole / 2)
+        # beside the point, the first edge anywhere in the band counts: a notch cut into the
+        # east half, just above the point, stops it there; one well above the band doesn't
+        notched = box(0, 0, 6, 2).difference(box(4, 1.05, 4.5, 2))
+        point, room = world.label_spot(notched)
+        self.assertLess(point[0], 4, 'the point west of the notch')
+        self.assertAlmostEqual(room['east'], (4 - point[0]) * px, delta=1)
+        self.assertAlmostEqual(room['west'], point[0] * px, delta=1)
+        far = box(0, 0, 6, 2).difference(box(4, 1.9, 4.5, 2))
+        point, room = world.label_spot(far)
+        self.assertAlmostEqual(room['east'], (6 - point[0]) * px, delta=1, msg='above the band: in the clear')
+        self.assertEqual(world.label_spot(shapely.LineString([(0, 0), (1, 1)]))[1], {'room': 0, 'east': 0, 'west': 0},
+                         'no area: no room')
 
     def test_bbox_keeps_only_shapes_touching_it(self):
         layers = world.land_layers(self.src, bbox=(-1, -1, 3, 3))
