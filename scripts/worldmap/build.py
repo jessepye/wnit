@@ -319,7 +319,9 @@ ALIAS_MIN_POP = 100_000   # short names people use for big cities ("NYC", "LA")
 def read_towns(path, bbox=None):
     """GeoNames' towns of 1,000 people or more, from cities1000.txt in the npm package's .tgz
     (fetch.sh): dicts with the name, its plain-letters spelling, the short all-caps names
-    of big cities among its other names, kind (feature code), country code, people, [lon, lat]."""
+    of big cities among its other names, kind (feature code), country code, people, [lon, lat],
+    and how many other names it has (alts: its names in other languages and spellings, a sign
+    of how well known it is: Paris has 107, Berkeley 32, a town of its size 15)."""
     with tarfile.open(path) as tgz:
         member = next(m for m in tgz.getmembers() if m.name.endswith('cities1000.txt'))
         for line in io.TextIOWrapper(tgz.extractfile(member), encoding='utf-8'):
@@ -330,10 +332,11 @@ def read_towns(path, bbox=None):
             if bbox and not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]):
                 continue
             pop = int(c[14] or 0)
-            alias = sorted({a for a in c[3].split(',') if 2 <= len(a) <= 5 and a.isascii() and a.isupper() and a.isalpha()}) \
+            others = {a for a in c[3].split(',') if a}
+            alias = sorted({a for a in others if 2 <= len(a) <= 5 and a.isascii() and a.isupper() and a.isalpha()}) \
                 if pop >= ALIAS_MIN_POP else []
             yield {'id': int(c[0]), 'name': c[1], 'ascii': c[2], 'alias': alias, 'fc': c[7], 'cc': c[8].lower(),
-                   'pop': pop, 'll': [round(lon, 4), round(lat, 4)]}
+                   'pop': pop, 'alts': len(others), 'll': [round(lon, 4), round(lat, 4)]}
 
 
 def locate(points, geoms, near=0.1):
@@ -369,15 +372,28 @@ def place_bbox(g):
 def places(layers, shapes, towns=()):
     """What search finds without asking anyone: {'countries', 'regions', 'districts', 'towns'},
     each a list of dicts with a name, the point it goes on (ll: [lon, lat]), and the places it's in.
-    Countries, states and counties also have a bounding box and size (km²); towns their people,
-    kind and country code, with the state and county they're in by the map's own shapes."""
+    Countries, states and counties also have a bounding box, size (km²) and people (pop: the
+    sum of their towns', parts of cities left out); towns their people, kind and country code,
+    with the state and county they're in by the map's own shapes."""
     out = {'version': 1}
-    out['countries'] = [{'name': p['name'], 'iso': p['iso'], 'll': label_point(g), 'bbox': place_bbox(g), 'km2': area_km2(g)}
-                        for p, g in zip(layers['countries'], shapes['countries']) if p['name']]
+    towns = list(towns)
+    points = [shapely.Point(t['ll']) for t in towns]
+    where = {layer: locate(points, shapes[layer]) for layer in ('districts', 'regions', 'countries')}
+    # people in each shape: its towns' (GeoNames' parts of cities, PPLX, are in their city's count already)
+    pop = {layer: [0] * len(shapes[layer]) for layer in where}
+    for i, t in enumerate(towns):
+        if t['fc'] == 'PPLX':
+            continue
+        for layer, found in where.items():
+            if found[i] is not None:
+                pop[layer][found[i]] += t['pop']
+    out['countries'] = [{'name': p['name'], 'iso': p['iso'], 'll': label_point(g), 'bbox': place_bbox(g), 'km2': area_km2(g),
+                         'pop': n}
+                        for p, g, n in zip(layers['countries'], shapes['countries'], pop['countries']) if p['name']]
     for layer, labels in (('regions', 'region-labels'), ('districts', 'district-labels')):
         names = iter(layers[labels])  # (one per named shape, in the same order)
         rows = []
-        for p, g in zip(layers[layer], shapes[layer]):
+        for p, g, n in zip(layers[layer], shapes[layer], pop[layer]):
             if not p['name']:
                 continue
             label = next(names)
@@ -385,15 +401,10 @@ def places(layers, shapes, towns=()):
             if layer == 'districts':
                 row['region'] = p['region']
             row.update({'country': p['country'], 'll': label['geometry']['coordinates'], 'bbox': place_bbox(g),
-                        'km2': label['properties']['area']})
+                        'km2': label['properties']['area'], 'pop': n})
             rows.append(row)
         out[layer] = rows
-    towns = list(towns)
-    points = [shapely.Point(t['ll']) for t in towns]
-    district = locate(points, shapes['districts'])
-    region = locate(points, shapes['regions'])
-    country = locate(points, shapes['countries'])
-    for t, d, r, c in zip(towns, district, region, country):
+    for t, d, r, c in zip(towns, where['districts'], where['regions'], where['countries']):
         # a county knows its state and country, so the three always agree
         if d is not None:
             p = layers['districts'][d]
