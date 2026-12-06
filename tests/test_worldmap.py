@@ -46,6 +46,16 @@ class Names(unittest.TestCase):
         for name in ['Texas', 'Zürich', 'Neuchâtel', 'Москва', 'Lâm Đồng', 'Naâma', '']:
             self.assertEqual(world.fix_text(name), name)
 
+    def test_country_names_as_people_say_them(self):
+        # geoBoundaries' index style and short forms ("Korea, North", "Solomon Is"), turned around
+        self.assertEqual(world.COUNTRY_NAMES['Congo, Dem Rep of the'], 'Democratic Republic of the Congo')
+        self.assertEqual(world.COUNTRY_NAMES['Bahamas, The'], 'The Bahamas')
+        for old, new in world.COUNTRY_NAMES.items():
+            self.assertNotRegex(new, r',|\(| Is\.?$| Rep\b|^St ', old)
+            self.assertNotIn(new, world.COUNTRY_NAMES, 'once is enough')
+        for name in ['United States', 'Mexico', 'Trinidad & Tobago']:
+            self.assertNotIn(name, world.COUNTRY_NAMES, 'as it is (src/search.js looks for "United States")')
+
 
 class ReadFeatures(unittest.TestCase):
     def test_one_per_line_and_whole_file_read_the_same(self):
@@ -106,12 +116,15 @@ class Land(unittest.TestCase):
             feature({'shapeName': 'Westland', 'shapeGroup': 'WST'}, box(0, 0, 2, 2)),
             feature({'shapeName': 'Eastland', 'shapeGroup': 'EST'}, box(2, 0, 4, 2)),
             feature({'shapeName': 'Farland', 'shapeGroup': 'FAR'}, box(50, 50, 51, 51)),
+            # as geoBoundaries has it: index style
+            feature({'shapeName': 'Korea, North', 'shapeGroup': 'PRK'}, box(60, 40, 61, 41)),
         ])
         write_one_per_line(self.src / 'adm1.geojson', [
             feature({'shapeName': 'North', 'shapeGroup': 'WST'}, box(0, 1, 2, 2)),
             feature({'shapeName': 'SÃ£o Sul', 'shapeGroup': 'WST'}, box(0, 0, 2, 1)),
             feature({'shapeName': 'East', 'shapeGroup': 'EST'}, box(2, 0, 4, 2)),
             feature({'shapeName': 'Orphan', 'shapeGroup': 'ZZZ'}, box(5, 5, 6, 6)),
+            feature({'shapeName': 'Ryanggang', 'shapeGroup': 'PRK'}, box(60, 40, 61, 41)),
         ])
         write_one_per_line(self.src / 'adm2.geojson', [
             feature({'shapeName': 'Upper', 'shapeGroup': 'WST'}, box(0, 1, 1, 2)),
@@ -121,6 +134,7 @@ class Land(unittest.TestCase):
             feature({'shapeName': 'Borderland', 'shapeGroup': 'EST'}, box(1.9, 0, 3, 2)),
             # an island off the simplified coast
             feature({'shapeName': 'Isle', 'shapeGroup': 'EST'}, box(4.1, 0.5, 4.2, 0.6)),
+            feature({'shapeName': 'Hyesan', 'shapeGroup': 'PRK'}, box(60, 40, 61, 41)),
         ])
 
     def tearDown(self):
@@ -128,7 +142,7 @@ class Land(unittest.TestCase):
 
     def test_properties(self):
         layers = world.land_layers(self.src)
-        self.assertEqual([p['name'] for p in layers['countries']], ['Westland', 'Eastland', 'Farland'])
+        self.assertEqual([p['name'] for p in layers['countries']], ['Westland', 'Eastland', 'Farland', 'North Korea'])
         self.assertEqual(set(layers['countries'][0]), {'name', 'color', 'iso'})
         regions = {p['name']: p for p in layers['regions']}
         self.assertEqual(set(layers['regions'][0]), {'name', 'color', 'country', 'iso', 'bbox'})
@@ -154,6 +168,15 @@ class Land(unittest.TestCase):
         states = {f['properties']['name']: f['properties']['area'] for f in layers['region-labels']}
         self.assertEqual(set(states), set(regions))
         self.assertGreater(states['North'], states['Orphan'])
+
+    def test_country_names_on_every_shape(self):
+        layers = world.land_layers(self.src)
+        country = layers['countries'][-1]
+        self.assertEqual((country['name'], country['iso']), ('North Korea', 'PRK'), 'not "Korea, North"')
+        state = next(p for p in layers['regions'] if p['name'] == 'Ryanggang')
+        county = next(p for p in layers['districts'] if p['name'] == 'Hyesan')
+        self.assertEqual(state['country'], 'North Korea')
+        self.assertEqual((county['region'], county['country']), ('Ryanggang', 'North Korea'))
 
     def test_area_km2(self):
         self.assertEqual(world.area_km2(box(0, 0, 1, 1)), 12392, 'a square degree at the equator')
@@ -238,16 +261,18 @@ class Places(Land):
             geonames_line(2, 'Shore', 4.05, 1.0, cc='ES'),             # just off Eastland's coast
             geonames_line(3, 'Nowhere', 30, 30, cc='XX'),              # at sea
             geonames_line(4, 'Méze', 0.5, 0.5, ascii_name='Meze'),     # São Sul, in no county
-            geonames_line(5, 'Upton Heights', 0.6, 1.6, fc='PPLX', pop=900),   # a part of Upton
+            geonames_line(5, 'Hyesan', 60.5, 40.5, cc='KP'),           # in Hyesan, Ryanggang, North Korea
+            geonames_line(6, 'Upton Heights', 0.6, 1.6, fc='PPLX', pop=900),   # a part of Upton
         ])
         out = world.places(layers, shapes, world.read_towns(path))
         self.assertEqual(out['version'], 1)
-        self.assertEqual([c['name'] for c in out['countries']], ['Westland', 'Eastland', 'Farland'])
+        self.assertEqual([c['name'] for c in out['countries']], ['Westland', 'Eastland', 'Farland', 'North Korea'])
         west = out['countries'][0]
         self.assertEqual(west['bbox'], [0.0, 0.0, 2.0, 2.0])
         self.assertTrue(box(0, 0, 2, 2).contains(shapely.Point(west['ll'])))
         self.assertAlmostEqual(west['km2'], 4 * 12392, delta=200)
-        self.assertEqual([r['name'] for r in out['regions']], ['North', 'São Sul', 'East', 'Orphan'])
+        self.assertEqual([r['name'] for r in out['regions']], ['North', 'São Sul', 'East', 'Orphan', 'Ryanggang'])
+        self.assertEqual(out['regions'][-1]['country'], 'North Korea')
         self.assertEqual(out['regions'][0]['country'], 'Westland')
         upper = next(d for d in out['districts'] if d['name'] == 'Upper')
         self.assertEqual((upper['region'], upper['country']), ('North', 'Westland'))
@@ -264,6 +289,10 @@ class Places(Land):
         self.assertNotIn('region', towns['Nowhere'])
         self.assertNotIn('country', towns['Nowhere'])
         self.assertEqual((towns['Méze']['ascii'], towns['Méze']['region']), ('Meze', 'São Sul'))
+        # (search's "where" for it: "Ryanggang, North Korea")
+        self.assertEqual((towns['Hyesan']['region'], towns['Hyesan']['country']), ('Ryanggang', 'North Korea'))
+        hyesan = next(d for d in out['districts'] if d['name'] == 'Hyesan')
+        self.assertEqual(hyesan['country'], 'North Korea')
         json.dumps(out)  # (all plain data)
 
 
