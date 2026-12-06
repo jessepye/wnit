@@ -173,7 +173,8 @@ function whereWords(where) {
  */
 export function matchQuality(e, q) {
   const key = e[7] ?? (e.key ??= normalize(e[0]));
-  if (key[0] === '=') return key.slice(1) === q ? 3 : 0;
+  // ("NYC": a short name, exactly; no bonus, since some are only airport codes, like Dolisie's "DIS")
+  if (key[0] === '=') return key.slice(1) === q ? 2 : 0;
   if (key === q) return 3;
   if (key.startsWith(q)) return 2;
   if (q.startsWith(`${key} `)) {
@@ -181,14 +182,14 @@ export function matchQuality(e, q) {
     const words = (e.words ??= whereWords(e[1]));
     if (rest.every((r) => words.some((w) => w.startsWith(r)))) return 2.5;
   }
-  // a later word of the name ("square" in Berkley Square), from three letters
-  if (q.length >= 3 && key.includes(` ${q}`)) return 1;
+  // a later word of the name ("square" in Berkley Square), from four letters
+  if (q.length >= 4 && key.includes(` ${q}`)) return 1;
   return 0;
 }
 
 // How far a place's pull on nearby searches reaches (km), and how strong it is.
 const REACH = { hood: 40, town: 120, city: 400, county: 300, state: 1500, country: 4000 };
-const PULL = { hood: 50, town: 30, city: 30, county: 25, state: 20, country: 15 };
+const PULL = { hood: 40, town: 30, city: 30, county: 25, state: 20, country: 15 };
 const NEAR_WORLD = 10;
 const NEAR_WORLD_KM = 2000;
 
@@ -201,11 +202,11 @@ export function kmBetween(a, b) {
 
 /** Score an entry for a query near a spot (the map's center): better known, closer and fuller matches first. */
 export function scoreOf(e, quality, center) {
-  let score = e[5] + { 3: 15, 2.5: 10, 2: 0, 1: -10 }[quality];
+  let score = e[5] + { 3: 15, 2.5: 10, 2: 0, 1: -20 }[quality];
   if (center) {
     const km = kmBetween(center, { lon: e[3], lat: e[4] });
     // a little-known neighborhood pulls less: nearby, it shows, but not ahead of Berkeley
-    const weight = e[2] === 'hood' ? Math.min(1, Math.max(0.3, (e[5] - 30) / 15)) : 1;
+    const weight = e[2] === 'hood' ? Math.min(1, Math.max(0.5, (e[5] - 30) / 15)) : 1;
     score += (PULL[e[2]] ?? 20) * weight * Math.exp(-km / (REACH[e[2]] ?? 300));
     // and, for every kind, a little for being on this side of the world (Berkeley over Berkane)
     score += NEAR_WORLD * Math.exp(-km / NEAR_WORLD_KM);
