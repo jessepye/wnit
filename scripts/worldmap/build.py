@@ -163,6 +163,37 @@ def read_land(path, simplify, bbox=None):
     return out
 
 
+# Countries as people say them. geoBoundaries CGAZ has the US State Department's names, some
+# in an index's word order ("Korea, North") or cut short ("Solomon Is"), and a few the
+# countries have since changed. These names go on the card, the map's `country` property and
+# search's "where" text. Names not here stay as they are, "&" included ("Trinidad & Tobago",
+# as Intl.DisplayNames says it too, which names a town outside every shape in search:
+# scripts/search/build.mjs). src/search.js looks for "United States", so it stays as it is.
+COUNTRY_NAMES = {
+    'Bahamas, The': 'The Bahamas',
+    'Central African Rep': 'Central African Republic',
+    'Congo, Dem Rep of the': 'Democratic Republic of the Congo',
+    'Congo, Rep of the': 'Republic of the Congo',
+    'Falkland Islands (UK)': 'Falkland Islands',
+    'Gambia, The': 'The Gambia',
+    'Korea, North': 'North Korea',
+    'Korea, South': 'South Korea',
+    'Marshall Is': 'Marshall Islands',
+    'Micronesia, Fed States of': 'Micronesia',
+    'Paracel Is': 'Paracel Islands',
+    'Sanafir & Tiran Is.': 'Sanafir & Tiran Islands',
+    'Solomon Is': 'Solomon Islands',
+    'Spratly Is': 'Spratly Islands',
+    'St Kitts & Nevis': 'St. Kitts & Nevis',
+    'St Lucia': 'St. Lucia',
+    'St Vincent & the Grenadines': 'St. Vincent & the Grenadines',
+    # renamed since
+    'Burma': 'Myanmar',
+    'Macedonia': 'North Macedonia',
+    'Swaziland': 'Eswatini',
+}
+
+
 def parents(children, child_isos, above, above_isos):
     """For each shape, the shape of the level above that it's in: the one it overlaps most,
     in its own country. (None if nothing above touches it.)"""
@@ -267,8 +298,9 @@ def label_point(g):
 
 
 def land_layers(src, bbox=None, shapes=None):
-    """{layer: [properties]} in input order, colored: every shape with its country's name and
-    code, a county with its state's name too, states and counties with their bounding box.
+    """{layer: [properties]} in input order, colored: every shape with its country's name (as
+    COUNTRY_NAMES puts it) and code, a county with its state's name too, states and counties
+    with their bounding box.
     Plus 'region-labels' and 'district-labels': a GeoJSON point for each state's and county's name.
     `shapes`, a dict, gets each layer's simplified shapes, in the same order ({layer: [shape]})."""
     layers = {}
@@ -283,11 +315,12 @@ def land_layers(src, bbox=None, shapes=None):
         up = parents(geoms, isos, *above) if layer == 'districts' and rows and above[0] else [None] * len(rows)
         props = []
         for (p, g), c, u in zip(rows, slots, up):
-            q = {'name': p['name'], 'color': c}
+            name = COUNTRY_NAMES.get(p['name'], p['name']) if layer == 'countries' else p['name']
+            q = {'name': name, 'color': c}
             if layer == 'districts':
                 q['region'] = layers['regions'][u]['name'] if u is not None else ''
             if layer == 'countries':
-                countries[p['iso']] = p['name']
+                countries[p['iso']] = name
             else:
                 q['country'] = countries.get(p['iso'], p['iso'])
             q['iso'] = p['iso']
