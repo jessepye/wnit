@@ -105,6 +105,16 @@ jobs:
           fi
           node scripts/search/build.mjs "${places[@]}" --remote "$(output HoodsUrl)" --cache .cache/hoods --out out/search
 
+      # How well it ranks: searches with a known best answer (a measure, not a gate)
+      - name: Golden searches
+        run: |
+          {
+            echo '### Golden searches'
+            echo '```'
+            node scripts/search/golden.mjs --index out/search --maps data/hoods --maps .cache/hoods
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload
         run: |
           resource() {

@@ -47,15 +47,22 @@ const VARIANTS = [
 ];
 
 /** The keys a name is found by: its own, and its "St."/"Saint" twin. */
-export function keysFor(name) {
+export function keysFor(name, { city = '' } = {}) {
   const key = normalize(name);
   const keys = [key];
   for (const [a, b] of VARIANTS) {
     if (key.startsWith(a)) keys.push(b + key.slice(a.length));
     else if (key.startsWith(b)) keys.push(a + key.slice(b.length));
   }
+  // Also by the word people start with: "Le Marais" by "marais", "Las Vegas" by "vegas", and on
+  // a city's map, "Berlin-Mitte" by "mitte".
+  const first = key.split(' ', 1)[0];
+  const rest = key.slice(first.length + 1);
+  if (rest.length >= 3 && (ARTICLES.has(first) || (city && first === normalize(city)))) keys.push(rest);
   return keys;
 }
+
+const ARTICLES = new Set(['the', 'le', 'la', 'les', 'el', 'los', 'las', 'il', 'lo', 'gli', 'der', 'die', 'das', 'het', 'de']);
 
 // ------------------------------------------------------------ entries
 
@@ -64,6 +71,8 @@ export function keysFor(name) {
 // kind: country | state | county | city | town | hood. score: how well known, 0-100.
 // key: what it's found by, when that isn't normalize(name); "=nyc" matches only exactly.
 export const KINDS = ['country', 'state', 'county', 'city', 'town', 'hood'];
+
+const HOOD_SCORE = { 1: 50, 2: 52, 3: 36 };
 
 /** The names on a city map (its label points), as index entries: each name once, its biggest shape. */
 export function cityMapEntries(data, meta = {}) {
@@ -89,9 +98,11 @@ export function cityMapEntries(data, meta = {}) {
   for (const f of best.values()) {
     const p = f.properties;
     const [lon, lat] = f.geometry.coordinates;
-    // areas and neighborhoods ahead of the smallest labels
-    const score = { 1: 44, 2: 46, 3: 38 }[p.level] ?? 38;
-    for (const key of keysFor(p.name)) {
+    // A name the map shows as an area or a neighborhood is one people know (Hyde Park, Mueller);
+    // one only among the smallest labels, much less (Berkley Square - Headway). On the same
+    // scale as towns (scripts/search/build.mjs): about a city of 100,000 people, or a town.
+    const score = HOOD_SCORE[p.level] ?? HOOD_SCORE[3];
+    for (const key of keysFor(p.name, { city })) {
       out.push(entry(p.name, where, 'hood', lon, lat, score, boxes.get(p.id) || 0, key));
     }
   }
@@ -157,7 +168,8 @@ function whereWords(where) {
 
 /**
  * How an entry matches a typed query (normalized), or 0:
- * 3 the whole name, 2 the start of it, 2.5 the whole name then words of where it is ("paris tx").
+ * 3 the whole name, 2 the start of it, 2.5 the whole name then words of where it is ("paris tx"),
+ * 1 the start of a later word ("square" in Berkley Square).
  */
 export function matchQuality(e, q) {
   const key = e[7] ?? (e.key ??= normalize(e[0]));
@@ -169,12 +181,16 @@ export function matchQuality(e, q) {
     const words = (e.words ??= whereWords(e[1]));
     if (rest.every((r) => words.some((w) => w.startsWith(r)))) return 2.5;
   }
+  // a later word of the name ("square" in Berkley Square), from three letters
+  if (q.length >= 3 && key.includes(` ${q}`)) return 1;
   return 0;
 }
 
 // How far a place's pull on nearby searches reaches (km), and how strong it is.
-const REACH = { hood: 30, town: 120, city: 400, county: 300, state: 1500, country: 4000 };
+const REACH = { hood: 40, town: 120, city: 400, county: 300, state: 1500, country: 4000 };
 const PULL = { hood: 50, town: 30, city: 30, county: 25, state: 20, country: 15 };
+const NEAR_WORLD = 10;
+const NEAR_WORLD_KM = 2000;
 
 export function kmBetween(a, b) {
   const rad = Math.PI / 180;
@@ -185,10 +201,14 @@ export function kmBetween(a, b) {
 
 /** Score an entry for a query near a spot (the map's center): better known, closer and fuller matches first. */
 export function scoreOf(e, quality, center) {
-  let score = e[5] + (quality === 3 ? 15 : quality === 2.5 ? 10 : 0);
+  let score = e[5] + { 3: 15, 2.5: 10, 2: 0, 1: -10 }[quality];
   if (center) {
     const km = kmBetween(center, { lon: e[3], lat: e[4] });
-    score += (PULL[e[2]] ?? 20) * Math.exp(-km / (REACH[e[2]] ?? 300));
+    // a little-known neighborhood pulls less: nearby, it shows, but not ahead of Berkeley
+    const weight = e[2] === 'hood' ? Math.min(1, Math.max(0.3, (e[5] - 30) / 15)) : 1;
+    score += (PULL[e[2]] ?? 20) * weight * Math.exp(-km / (REACH[e[2]] ?? 300));
+    // and, for every kind, a little for being on this side of the world (Berkeley over Berkane)
+    score += NEAR_WORLD * Math.exp(-km / NEAR_WORLD_KM);
   }
   return score;
 }
@@ -207,7 +227,9 @@ export function rank(entries, q, { center, limit = 6 } = {}) {
     const id = `${e[2]}|${e[0]}|${e[3]}|${e[4]}`; // (a "St."/"Saint" twin is the same place)
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ ...suggestionOf(e), score });
+    const s = suggestionOf(e);
+    if (out.some((o) => samePlace(o, s))) continue; // Berlin the city and Berlin the state: once
+    out.push({ ...s, score });
     if (out.length >= limit) break;
   }
   return out;
@@ -427,7 +449,7 @@ export function createSuggester({
     const all = [...fromPage, ...fromIndex].sort((a, b) => b.score - a.score);
     const out = [];
     for (const s of all) {
-      if (!out.some((o) => o.kind === s.kind && samePlace(o, s))) out.push(s);
+      if (!out.some((o) => samePlace(o, s))) out.push(s);
       if (out.length >= 6) break;
     }
     return out;

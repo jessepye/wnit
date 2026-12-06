@@ -52,6 +52,15 @@ test('keysFor: "St." and "Saint" find each other', () => {
   assert.deepEqual(keysFor('Austin'), ['austin']);
 });
 
+test('keysFor: also by the word people start with', () => {
+  assert.deepEqual(keysFor('Le Marais'), ['le marais', 'marais']);
+  assert.deepEqual(keysFor('Las Vegas'), ['las vegas', 'vegas']);
+  assert.deepEqual(keysFor('Berlin-Mitte', { city: 'Berlin' }), ['berlin mitte', 'mitte'], "on Berlin's map");
+  assert.deepEqual(keysFor('Berlin-Mitte'), ['berlin mitte']);
+  assert.deepEqual(keysFor('La Paz'), ['la paz', 'paz']);
+  assert.deepEqual(keysFor('El Al'), ['el al'], 'not down to two letters');
+});
+
 test('matchQuality: the start of a name, all of it, or it and where it is', () => {
   const paris = entry('Paris', 'Texas, United States', 'town', -95.55, 33.66, 45, null);
   assert.equal(matchQuality(paris, 'par'), 2);
@@ -60,23 +69,38 @@ test('matchQuality: the start of a name, all of it, or it and where it is', () =
   assert.equal(matchQuality(paris, 'paris tex'), 2.5);
   assert.equal(matchQuality(paris, 'paris usa'), 2.5);
   assert.equal(matchQuality(paris, 'paris france'), 0);
-  assert.equal(matchQuality(paris, 'aris'), 0, 'from the start only');
+  assert.equal(matchQuality(paris, 'aris'), 0, 'from the start of a word only');
+  const square = entry('Berkley Square - Headway', 'Austin, Texas', 'hood', -97.69, 30.33, 36, null);
+  assert.equal(matchQuality(square, 'squ'), 1, 'a later word, less');
+  assert.equal(matchQuality(square, 'sq'), 0, 'from three letters');
   const nyc = entry('New York City', 'New York, United States', 'city', -74, 40.7, 69, null, '=nyc');
   assert.equal(matchQuality(nyc, 'nyc'), 3, 'a short name: exactly');
   assert.equal(matchQuality(nyc, 'ny'), 0);
 });
 
-test('rank: the nearby neighborhood first, each place once', () => {
+test('rank: well known and nearby first, each place once', () => {
+  // scores as the index has them (scripts/search/build.mjs)
   const entries = [
-    entry('Hyde Park', 'Austin, Texas', 'hood', -97.72, 30.31, 44, null),
-    entry('Hyde Park', 'Cook County, Illinois, United States', 'hood', -87.59, 41.79, 38, null),
-    entry('Hyderabad', 'Telangāna, India', 'city', 78.47, 17.38, 73, null),
-    ...['saint louis', 'st louis'].map((k) => entry('St. Louis', 'Missouri, United States', 'city', -90.2, 38.6, 57, null, k)),
+    entry('Hyde Park', 'Austin, Texas', 'hood', -97.72, 30.31, 50, null),
+    entry('Hyde Park', 'Chicago, Illinois', 'hood', -87.59, 41.79, 50, null),
+    entry('Hyderabad', 'Telangāna, India', 'city', 78.47, 17.38, 86, null),
+    entry('Berkley Square - Headway', 'Austin, Texas', 'hood', -97.69, 30.33, 36, null),
+    entry('Berkeley', 'California, United States', 'city', -122.27, 37.87, 66, null),
+    entry('Berkane', 'Oriental, Morocco', 'town', -2.32, 34.92, 60, null),
+    entry('Berlin', 'Berlin, Germany', 'city', 13.41, 52.52, 92, null),
+    entry('Berlin', 'Germany', 'state', 13.4, 52.5, 81, null),
+    ...['saint louis', 'st louis'].map((k) => entry('St. Louis', 'Missouri, United States', 'city', -90.2, 38.6, 80, null, k)),
   ];
   const fromAustin = rank(entries, 'hyde', { center: AUSTIN });
-  assert.deepEqual(fromAustin.map((s) => s.where), ['Austin, Texas', 'Telangāna, India', 'Cook County, Illinois, United States']);
-  assert.equal(rank(entries, 'hyde', { center: CHICAGO })[0].where, 'Cook County, Illinois, United States');
+  assert.deepEqual(fromAustin.map((s) => s.where), ['Austin, Texas', 'Telangāna, India', 'Chicago, Illinois']);
+  assert.equal(rank(entries, 'hyde', { center: CHICAGO })[0].where, 'Chicago, Illinois');
   assert.equal(rank(entries, 'hyd', { center: { lat: 17, lon: 78 } })[0].name, 'Hyderabad');
+  // a little-known label nearby: in the list, but not ahead of a well-known city far away,
+  // and ahead of a town about as known on the other side of the world
+  assert.deepEqual(rank(entries, 'berk', { center: AUSTIN }).map((s) => s.name), ['Berkeley', 'Berkley Square - Headway', 'Berkane']);
+  assert.deepEqual(rank(entries, 'ber', { center: AUSTIN }).map((s) => `${s.name} ${s.kind}`).slice(0, 1), ['Berlin city']);
+  assert.equal(rank(entries, 'berlin').length, 1, 'the city and the state of the same name: once');
+  assert.equal(rank(entries, 'squ', { center: AUSTIN })[0].name, 'Berkley Square - Headway');
   const louis = rank(entries, 'saint lo', { center: AUSTIN });
   assert.equal(louis.length, 1, 'its two keys are one place');
   assert.deepEqual(Object.keys(louis[0]).sort(), ['bbox', 'from', 'kind', 'lat', 'lon', 'name', 'score', 'where']);
@@ -96,7 +120,8 @@ const CITY = {
 
 test('cityMapEntries: each name once, its biggest shape, with the city and state', () => {
   const entries = cityMapEntries(CITY);
-  assert.deepEqual(entries[0], ['Hyde Park', 'Austin, Texas', 'hood', -97.7223, 30.3107, 44, [-97.73, 30.3, -97.71, 30.32]]);
+  assert.deepEqual(entries[0], ['Hyde Park', 'Austin, Texas', 'hood', -97.7223, 30.3107, 50, [-97.73, 30.3, -97.71, 30.32]]);
+  assert.equal(entries.find((e) => e[0] === 'St. Johns')[5], 52, 'a neighborhood');
   assert.equal(entries.filter((e) => e[0] === 'Hyde Park').length, 1, 'level 1 wins over level 3');
   assert.deepEqual(entries.filter((e) => e[0] === 'St. Johns').map((e) => e[7] ?? null), [null, 'saint johns'], '"St." and "Saint"');
   const paris = cityMapEntries({ ...CITY, properties: { city: 'Paris', region: 'Île-de-France', country: 'France', countryCode: 'fr' } });
@@ -107,10 +132,10 @@ test('cityMapEntries: each name once, its biggest shape, with the city and state
 const PLACES = {
   version: 1,
   countries: [{ name: 'United States', iso: 'USA', ll: [-98, 39], bbox: [-125, 24, -66, 49], km2: 9_000_000 }],
-  regions: [{ name: 'Texas', country: 'United States', ll: [-98.5, 31], bbox: [-106.6, 25.8, -93.5, 36.5], km2: 690_000 }],
+  regions: [{ name: 'Texas', country: 'United States', ll: [-98.5, 31], bbox: [-106.6, 25.8, -93.5, 36.5], km2: 690_000, pop: 21_431_431 }],
   districts: [{ name: 'Travis County', region: 'Texas', country: 'United States', ll: [-97.7, 30.3], bbox: [-98.2, 30, -97.4, 30.6], km2: 2692 }],
   towns: [
-    { id: 1, name: 'Austin', alias: ['AUS'], fc: 'PPLA', cc: 'us', pop: 931830, ll: [-97.74, 30.27], district: 'Travis County', region: 'Texas', country: 'United States' },
+    { id: 1, name: 'Austin', alias: ['AUS'], fc: 'PPLA', cc: 'us', pop: 931830, alts: 51, ll: [-97.74, 30.27], district: 'Travis County', region: 'Texas', country: 'United States' },
     { id: 2, name: 'Hyde Park', fc: 'PPLX', cc: 'us', pop: 26893, ll: [-87.59, 41.79], district: 'Cook County', region: 'Illinois', country: 'United States' },
     { id: 3, name: 'Hyde Park', fc: 'PPLX', cc: 'us', pop: 5000, ll: [-97.7223, 30.3107], region: 'Texas', country: 'United States' },
     { id: 4, name: 'Sainte-Foy', ascii: 'Sainte-Foy', fc: 'PPL', cc: 'ca', pop: 2000, ll: [-71.3, 46.8] },
@@ -124,7 +149,11 @@ test('placeEntries: kinds, where, how well known, a box to show', () => {
   assert.equal(by('Travis County', 'county')[1], 'Texas, United States');
   const austin = by('Austin', 'city');
   assert.equal(austin[1], 'Texas, United States');
-  assert.equal(austin[5], 65, '10 per tenfold people, +5 for a state capital');
+  assert.equal(austin[5], 82, '10 per tenfold people, +5 for a state capital, +17 for its 51 other names');
+  assert.equal(by('Hyde Park', 'hood')[5], 36, "a part of a city: as a town, less 8");
+  assert.equal(by('Texas', 'state')[5], 78, 'by the people in its towns');
+  assert.equal(by('United States', 'country')[5], 78, 'without that count, by size');
+  assert.equal(by('Travis County', 'county')[5], 40);
   const [w, s, e, n] = austin[6];
   assert.ok(e - w > 0.4 && e - w < 0.7 && n - s > 0.35 && n - s < 0.5, 'a box about 50 km across for a city of a million');
   assert.ok(placeEntries(PLACES).some((x) => x[0] === 'Austin' && x[7] === '=aus'), 'its short name, exactly');
