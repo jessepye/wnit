@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Delhi Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 585 neighborhoods in Delhi, India on one map, from Acharya Niketan to Yusuf Sarai Market. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/delhi-in" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Delhi Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 585 neighborhoods in Delhi, India on one map, from Acharya Niketan to Yusuf Sarai Market. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/delhi-in" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Delhi</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">India</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="76.83884,28.40463,77.34486,28.88345">
+        <p class="city-count">585 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 585, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#28.52225,77.24430">Alaknanda</a></h2><p><a href="#28.53037,77.25600">DDA Flats</a> · <a href="#28.52158,77.24423">Gangotri Apartments</a> · <a href="#28.52459,77.25524">Godavari Apartments</a> · <a href="#28.52696,77.24874">Narmada Apartments</a> · <a href="#28.52645,77.25078">Nilgiri Apartments</a> · <a href="#28.52340,77.25894">Tughlakabad Extension</a> · <a href="#28.52751,77.25236">Yamuna Apartments</a></p></section>
+            <section><h2><a href="#28.79146,77.12677">Alipur</a></h2></section>
+            <section><h2><a href="#28.66046,77.17302">Anand Parbat</a></h2><p><a href="#28.66934,77.16466">Amar Park</a> · <a href="#28.66576,77.15011">DLF Capital Greens</a> · <a href="#28.66643,77.16096">DLF Midtown</a> · <a href="#28.67269,77.16503">Lakhu Nagar</a> · <a href="#28.67380,77.16111">Onkar Nagar</a></p></section>
+            <section><h2><a href="#28.64085,77.31026">Anand Vihar</a></h2></section>
+            <section><h2><a href="#28.56335,77.22770">Andrews Ganj</a></h2><p><a href="#28.56330,77.22775">Andrews Ganj</a> <span class="parts">(<a href="#28.55728,77.22027">Anand Lok</a>, <a href="#28.56103,77.23045">Andrews Ganj Extension</a>, <a href="#28.56441,77.23262">Defence Colony Police Quarters</a>, <a href="#28.56228,77.22542">Hudco Place</a>, <a href="#28.55703,77.22528">Sadiq Nagar</a>, <a href="#28.55932,77.22771">Sanwal Nagar</a>)</span> · <a href="#28.56203,77.23690">Vikram Vihar</a> <span class="parts">(<a href="#28.56006,77.23854">Lajpat Nagar IV</a>)</span></p></section>
+            <section><h2><a href="#28.68749,77.17892">Ashok Vihar</a></h2><p><a href="#28.68749,77.17888">Ashok Vihar</a> <span class="parts">(<a href="#28.68359,77.19120">DVB Colony</a>, <a href="#28.68729,77.19059">Rana Pratap Bagh</a>, <a href="#28.68527,77.19432">Vir Nagar Jain Colony</a>)</span> · <a href="#28.68561,77.15948">Keshav Puram</a> <span class="parts">(<a href="#28.67557,77.16486">Dena Ram Park</a>, <a href="#28.67740,77.16169">Ganeshpura</a>, <a href="#28.68024,77.16455">Kanhaiya Nagar</a>, <a href="#28.67696,77.16621">Shanti Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.46487,77.21042">Asola</a></h2><p><a href="#28.46487,77.21042">Asola</a> <span class="parts">(<a href="#28.45782,77.18142">Fatehpur Beri</a>, <a href="#28.45372,77.18271">Harswaroop Colony</a>, <a href="#28.46864,77.21319">Kharak</a>, <a href="#28.43257,77.22780">Sanjay Colony</a>)</span> · <a href="#28.46757,77.18373">Chandan Hola</a></p></section>
+            <section><h2><a href="#28.81700,76.99118">Auchandi</a></h2></section>
+            <section><h2><a href="#28.71582,77.17644">Azadpur</a></h2><p><a href="#28.69966,77.17739">Jailer Wala Bagh</a> · <a href="#28.70562,77.17663">Victoria Gardens</a></p></section>
+            <section><h2><a href="#28.68659,77.28383">Babarpur</a></h2><p><a href="#28.68339,77.29093">Balbir Nagar</a> · <a href="#28.68692,77.28962">Balbir Nagar Extension</a> · <a href="#28.68293,77.28247">Gorakh Park</a> · <a href="#28.68314,77.28705">Shivaji Park</a> · <a href="#28.67968,77.27744">Subash Park Extension</a> · <a href="#28.69767,77.28756">West Jyoti Nagar</a></p></section>
+            <section><h2><a href="#28.50178,77.32420">Badarpur</a></h2></section>
+            <section><h2><a href="#28.73285,77.13768">Badli</a></h2><p><a href="#28.73285,77.13768">Badli</a> <span class="parts">(<a href="#28.72677,77.14987">Ambedkar Nagar</a>)</span> · <a href="#28.74645,77.13256">Badli Industrial Area Phase</a></p></section>
+            <section><h2><a href="#28.77841,77.01159">Bajitpur Thakran</a></h2></section>
+            <section><h2><a href="#28.81703,77.17619">Bakhtawar Pur</a></h2></section>
+            <section><h2><a href="#28.86919,77.08578">Bankner</a></h2></section>
+            <section><h2><a href="#28.76521,77.07069">Barwala</a></h2></section>
+            <section><h2><a href="#28.79094,77.03595">Bawana</a></h2></section>
+            <section><h2><a href="#28.72723,77.07858">Begampur</a></h2></section>
+            <section><h2><a href="#28.72157,77.04158">Begum Pur</a></h2></section>
+            <section><h2><a href="#28.69287,77.26061">Bhajanpura</a></h2><p><a href="#28.69093,77.25898">Gamri Village</a></p></section>
+            <section><h2><a href="#28.74876,77.16146">Bhalswa</a></h2><p><a href="#28.74026,77.16147">Basant Dada Patil Nagar</a> · <a href="#28.74925,77.15565">Bhalswa</a> · <a href="#28.74119,77.16388">Kalander Colony</a> · <a href="#28.75179,77.16939">Rajiv Nagar Extension</a> · <a href="#28.74099,77.16145">Vishwanath Puri</a></p></section>
+            <section><h2><a href="#28.42022,77.17859">Bhati Kalan</a></h2></section>
+            <section><h2><a href="#28.44012,77.18441">Bhati Khurd</a></h2></section>
+            <section><h2><a href="#28.48285,77.16926">Chattarpur Farms</a></h2><p><a href="#28.48228,77.17368">DLF Farms</a></p></section>
+            <section><h2><a href="#28.49927,77.17793">Chhattarpur</a></h2></section>
+            <section><h2><a href="#28.55863,76.98873">Chhawla</a></h2></section>
+            <section><h2><a href="#28.59401,77.28537">Chilla</a></h2></section>
+            <section><h2><a href="#28.53246,77.22779">Chirag Delhi</a></h2><p><a href="#28.53250,77.22779">Chirag Delhi</a> <span class="parts">(<a href="#28.54154,77.22473">Soami Nagar</a>)</span> · <a href="#28.52131,77.23146">Madangir</a></p></section>
+            <section><h2><a href="#28.53940,77.24778">Chittaranjan Park</a></h2><p><a href="#28.53632,77.24245">Greater Kailash II</a></p></section>
+            <section><h2><a href="#28.67507,77.22339">Civil Lines</a></h2><p><a href="#28.69573,77.22549">Chandrawal</a></p></section>
+            <section><h2><a href="#28.55511,76.92010">Daryapur</a></h2></section>
+            <section><h2><a href="#28.81781,77.01381">Daryapur Kalan</a></h2></section>
+            <section><h2><a href="#28.57424,77.23338">Defence Colony</a></h2></section>
+            <section><h2><a href="#28.43556,77.17247">Dera</a></h2></section>
+            <section><h2><a href="#28.56222,76.86710">Dhansa</a></h2></section>
+            <section><h2><a href="#28.68593,77.32016">Dilshad Garden</a></h2><p><a href="#28.69018,77.31670">Dilshad Colony</a> · <a href="#28.68079,77.31849">Dilshad Garden</a> <span class="parts">(<a href="#28.67891,77.32564">Chikamberpur</a>, <a href="#28.67883,77.31119">Jeevan Sarita</a>, <a href="#28.68046,77.33001">Vijay Colony</a>)</span></p></section>
+            <section><h2><a href="#28.59868,77.04180">Dwarka</a></h2><p><a href="#28.55964,77.04235">Amberhai</a> · <a href="#28.59037,77.04857">Pocket 5</a></p></section>
+            <section><h2><a href="#28.66233,77.27556">Gandhi Nagar</a></h2><p><a href="#28.65618,77.27005">Gandhi Nagar</a> <span class="parts">(<a href="#28.65356,77.26809">Safeda Basti</a>)</span> · <a href="#28.66517,77.26432">Seelampur subdivision</a> <span class="parts">(<a href="#28.66518,77.26570">Ajit Nagar</a>, <a href="#28.66618,77.28121">Kanti Nagar Extension</a>, <a href="#28.66804,77.26785">Old Selampur West</a>, <a href="#28.66544,77.25963">Valmiki Colony</a>)</span></p></section>
+            <section><h2><a href="#28.65032,77.28108">Geeta Colony</a></h2><p><a href="#28.65116,77.28203">Geeta Colony</a> · <a href="#28.64430,77.27387">Shastri Nagar</a> <span class="parts">(<a href="#28.64396,77.27847">Arjun Park</a>, <a href="#28.64489,77.27327">New Lahore Mohalla</a>, <a href="#28.64591,77.28023">Sarojini Park</a>)</span></p></section>
+            <section><h2><a href="#28.53138,76.87871">Ghalibpur</a></h2></section>
+            <section><h2><a href="#28.60887,77.33413">Gharoli</a></h2><p><a href="#28.60862,77.33449">Gharoli</a> · <a href="#28.62470,77.32451">Vasundhara Enclave</a></p></section>
+            <section><h2><a href="#28.63229,77.32074">Ghazipur</a></h2><p><a href="#28.63175,77.32588">Seemant Vihar</a></p></section>
+            <section><h2><a href="#28.53063,76.94783">Ghumanhera</a></h2><p><a href="#28.53583,76.98739">Sector 115</a></p></section>
+            <section><h2><a href="#28.61293,76.96663">Gopal Nagar</a></h2><p><a href="#28.61618,76.96514">Saraswati Enclave</a></p></section>
+            <section><h2><a href="#28.53201,77.26535">Govindpuri</a></h2><p><a href="#28.53993,77.26431">Giri Nagar</a> · <a href="#28.52903,77.26471">Kalkaji Extension</a> · <a href="#28.53143,77.26049">Navjeevan Camp</a> · <a href="#28.53702,77.27556">Okhla Phase II</a> · <a href="#28.53688,77.25932">Rampuri</a></p></section>
+            <section><h2><a href="#28.58561,77.00126">Goyla Khurd</a></h2></section>
+            <section><h2><a href="#28.55280,77.23904">Greater Kailash</a></h2><p><a href="#28.55890,77.25097">East of Kailash</a> · <a href="#28.55669,77.24491">Greater Kailash</a> · <a href="#28.55002,77.23404">Kailash Colony</a> <span class="parts">(<a href="#28.55002,77.23404">Greater Kailash I</a>)</span></p></section>
+            <section><h2><a href="#28.55846,77.20383">Green Park</a></h2><p><a href="#28.55858,77.20377">Green Park</a> <span class="parts">(<a href="#28.56123,77.19965">Arjun Nagar</a>, <a href="#28.56123,77.20476">Green Park Extension</a>)</span> · <a href="#28.55899,77.20872">Gulmohar Enclave</a> <span class="parts">(<a href="#28.56116,77.20712">Yusuf Sarai Market</a>)</span></p></section>
+            <section><h2><a href="#28.85174,77.13452">Hamidpur</a></h2></section>
+            <section><h2><a href="#28.62668,77.10990">Hari Nagar</a></h2><p><a href="#28.63204,77.10103">Fateh Nagar</a> <span class="parts">(<a href="#28.63790,77.10517">Ajay Enclave</a>, <a href="#28.63664,77.10500">Ajay Enclave Extension</a>, <a href="#28.63529,77.10323">Manak Vihar</a>, <a href="#28.63848,77.10323">Meenakshi Garden</a>, <a href="#28.63443,77.10681">Tihar Village</a>)</span> · <a href="#28.62657,77.11124">Hari Nagar</a> <span class="parts">(<a href="#28.63737,77.11013">Block 4</a>, <a href="#28.61796,77.10990">EA Pocket</a>, <a href="#28.61925,77.10675">Maya Enclave</a>, <a href="#28.63642,77.11602">Subhash Nagar</a>, <a href="#28.63248,77.11733">Vikrant Enclave</a>)</span></p></section>
+            <section><h2><a href="#28.64227,77.04700">Hastsal</a></h2><p><a href="#28.63447,77.05663">Hastsal Village</a></p></section>
+            <section><h2><a href="#28.55139,77.19208">Hauz Khas</a></h2><p><a href="#28.54850,77.18147">Ber Sarai</a> · <a href="#28.55139,77.19208">Hauz Khas</a> <span class="parts">(<a href="#28.54828,77.20022">Hauz Khas Enclave</a>, <a href="#28.54229,77.19384">Jia Sarai</a>, <a href="#28.54216,77.18599">Katwaria Sarai</a>)</span></p></section>
+            <section><h2><a href="#28.77176,77.19231">Ibrahimpur</a></h2><p><a href="#28.79359,77.17247">Ibrahimpur</a> · <a href="#28.77098,77.19349">Shastri Park</a></p></section>
+            <section><h2><a href="#28.63068,77.30480">Indraprastha Extension</a></h2><p><a href="#28.62294,77.30971">East Vinod Nagar</a> · <a href="#28.63068,77.30481">Indraprastha Extension</a> <span class="parts">(<a href="#28.63478,77.30775">Chhota Hasanpur</a>, <a href="#28.63407,77.29926">East School Block</a>, <a href="#28.62383,77.29823">West Vinod Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.57531,76.84762">Issapur</a></h2></section>
+            <section><h2><a href="#28.59356,76.92723">Jaffarpur Kalan</a></h2></section>
+            <section><h2><a href="#28.72786,77.17466">Jahangir Puri</a></h2></section>
+            <section><h2><a href="#28.57763,77.27969">Jamia Nagar</a></h2></section>
+            <section><h2><a href="#28.62294,77.08711">Janakpuri</a></h2><p><a href="#28.62385,77.07239">Asalatpur Gaon</a> · <a href="#28.61565,77.10165">Institutional Area</a> · <a href="#28.61011,77.09086">Raghu Nagar</a> · <a href="#28.61299,77.08278">Syndicate Enclave</a></p></section>
+            <section><h2><a href="#28.54262,77.29504">Jasola Vihar</a></h2></section>
+            <section><h2><a href="#28.46212,77.14249">Jaunpur</a></h2><p><a href="#28.46210,77.14254">Jaunpur</a> · <a href="#28.48858,77.15435">Sultanpur</a></p></section>
+            <section><h2><a href="#28.64769,76.96716">Jharoda Kalan</a></h2></section>
+            <section><h2><a href="#28.53788,76.89711">Jhuljhuli</a></h2></section>
+            <section><h2><a href="#28.61053,76.92393">Kair</a></h2></section>
+            <section><h2><a href="#28.54983,77.25606">Kalkaji</a></h2></section>
+            <section><h2><a href="#28.61678,77.31528">Kalyan Puri</a></h2></section>
+            <section><h2><a href="#28.68218,77.20703">Kamla Nagar, New Delhi</a></h2><p><a href="#28.68218,77.20703">Kamla Nagar, New Delhi</a> <span class="parts">(<a href="#28.68960,77.19498">CC Colony</a>, <a href="#28.68632,77.19661">Gur Mandi</a>, <a href="#28.69402,77.19655">Ishwar Colony</a>, <a href="#28.67373,77.20302">Jaipuria Mill</a>, <a href="#28.67134,77.20977">Kabir Basti</a>, <a href="#28.69321,77.19774">Kalyan Vihar</a>, <a href="#28.67721,77.20925">Malka Ganj</a>, <a href="#28.68629,77.20444">Maurice Nagar</a>, <a href="#28.67586,77.20548">Nehru Kutia</a>, <a href="#28.68238,77.20874">New Chandrawal</a>, <a href="#28.69272,77.19566">New Gupta Colony</a>, <a href="#28.68040,77.20099">New Lines</a>, <a href="#28.69190,77.19942">Old Gupta Colony</a>, <a href="#28.69097,77.19326">Priyadarshini Vihar</a>, <a href="#28.68854,77.19921">Rajpura</a>, <a href="#28.68517,77.20076">Roop Nagar</a>, <a href="#28.67887,77.20533">Sarai Danish Mand Khan</a>)</span> · <a href="#28.68042,77.19501">Shakti Nagar</a> <span class="parts">(<a href="#28.67917,77.19789">Gilahri Bagh</a>)</span></p></section>
+            <section><h2><a href="#28.73393,77.00284">Kanjhawala</a></h2></section>
+            <section><h2><a href="#28.52515,77.06058">Kapas Hera</a></h2></section>
+            <section><h2><a href="#28.66046,77.29634">Karkarduma</a></h2><p><a href="#28.66309,77.29977">Vishwas Nagar</a></p></section>
+            <section><h2><a href="#28.65249,77.18876">Karol Bagh</a></h2><p><a href="#28.65000,77.17992">Bapa Nagar</a></p></section>
+            <section><h2><a href="#28.79440,76.99016">Katewada</a></h2></section>
+            <section><h2><a href="#28.59941,76.97093">Khaira</a></h2></section>
+            <section><h2><a href="#28.72029,77.26012">Khajuri</a></h2></section>
+            <section><h2><a href="#28.57654,77.21393">Kidwai Nagar</a></h2><p><a href="#28.57649,77.21387">INA Colony</a> <span class="parts">(<a href="#28.57684,77.21592">INA Market</a>, <a href="#28.57340,77.21436">Kidwai Nagar East</a>, <a href="#28.57831,77.21987">Tyagraj Nagar</a>)</span> · <a href="#28.57336,77.20947">Kidwai Nagar</a></p></section>
+            <section><h2><a href="#28.65269,77.14349">Kirti Nagar</a></h2><p><a href="#28.65720,77.14947">Kathputli Colony</a> <span class="parts">(<a href="#28.65844,77.14820">Moti Nagar Industrial Area</a>, <a href="#28.64544,77.14677">Naraina Industrial Area - II</a>, <a href="#28.63963,77.14211">Naraina Loha Mandi</a>, <a href="#28.65237,77.15525">New Patel Nagar</a>, <a href="#28.65124,77.15206">Shadipur</a>)</span> · <a href="#28.65259,77.14287">Kirti Nagar</a> <span class="parts">(<a href="#28.65671,77.14319">DLF Industrial Area</a>, <a href="#28.65246,77.14772">Kirti Nagar Industrial Area</a>, <a href="#28.65029,77.13189">Ramesh Nagar</a>, <a href="#28.64638,77.13742">Saraswati Garden Extension</a>)</span> · <a href="#28.64269,77.13991">Ware Housing Scheme Block</a> <span class="parts">(<a href="#28.64566,77.14215">Ware Housing Scheme Furniture Block</a>)</span></p></section>
+            <section><h2><a href="#28.50527,77.15083">Kishangarh</a></h2></section>
+            <section><h2><a href="#28.52697,77.19483">Lado Sarai</a></h2><p><a href="#28.53804,77.19754">Adchini</a> · <a href="#28.53878,77.18337">Qutab Institutional Area</a></p></section>
+            <section><h2><a href="#28.56950,77.24142">Lajpat Nagar</a></h2><p><a href="#28.56450,77.25462">Dayanand Colony</a> <span class="parts">(<a href="#28.56150,77.24273">Amar Colony</a>, <a href="#28.56412,77.24501">Double Storey</a>, <a href="#28.56446,77.25462">Sriniwaspuri</a>)</span> · <a href="#28.56968,77.24140">Lajpat Nagar</a> <span class="parts">(<a href="#28.56945,77.22439">Chuni Lahri Basti</a>, <a href="#28.57541,77.24897">Jal Vihar</a>, <a href="#28.57721,77.22701">Kasturba Nagar</a>, <a href="#28.57326,77.22345">Kotla Mubarak</a>, <a href="#28.57016,77.24398">Lajpat Nagar II</a>, <a href="#28.56855,77.23784">Lajpat Nagar III</a>, <a href="#28.57476,77.22699">Mahavir Nagar</a>, <a href="#28.57220,77.22643">Nanak Chand Basti</a>, <a href="#28.56845,77.25234">Nehru Nagar</a>, <a href="#28.57528,77.21951">Pir Ganj</a>, <a href="#28.57108,77.21995">South Extension I</a>, <a href="#28.56740,77.24842">Vinobapuri</a>, <a href="#28.57044,77.22553">Wazir Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.84043,77.06205">Lampur</a></h2></section>
+            <section><h2><a href="#28.63605,77.27038">Laxmi Nagar</a></h2></section>
+            <section><h2><a href="#28.59330,77.25476">Lodhi Colony</a></h2><p><a href="#28.58553,77.23170">Lodhi Colony</a> · <a href="#28.59888,77.24637">Nizamuddin East</a> <span class="parts">(<a href="#28.58785,77.25196">Jaipur Estate</a>, <a href="#28.60456,77.24186">Sunder Nagar</a>)</span> · <a href="#28.59094,77.26022">Sarai Kale Khan</a></p></section>
+            <section><h2><a href="#28.66871,76.99159">Lok Nayak Puram</a></h2><p><a href="#28.67469,76.98357">Hiran Kudna</a> · <a href="#28.66455,77.01415">JJ Colony</a></p></section>
+            <section><h2><a href="#28.60257,77.07350">Mahavir Enclave</a></h2><p><a href="#28.59737,77.07805">Bengali Colony</a> · <a href="#28.60849,77.08495">Dabri Village</a> · <a href="#28.60457,77.09258">Durga Park</a> · <a href="#28.60559,77.07891">Vijay Enclave</a></p></section>
+            <section><h2><a href="#28.53480,77.13810">Mahipalpur</a></h2></section>
+            <section><h2><a href="#28.49655,77.19089">Maidan Garhi</a></h2><p><a href="#28.49986,77.19018">Tara Market</a></p></section>
+            <section><h2><a href="#28.70045,77.22543">Majnu-ka-tilla</a></h2><p><a href="#28.69927,77.22645">Majnu-ka-tilla</a> <span class="parts">(<a href="#28.69733,77.22621">Aruna Nagar</a>, <a href="#28.70247,77.22842">Tibetan Colony</a>)</span> · <a href="#28.70261,77.21838">Timarpur</a> <span class="parts">(<a href="#28.69706,77.21868">Banarsi Dass Estate</a>, <a href="#28.70140,77.22232">Old Market</a>, <a href="#28.70687,77.22235">Patrachar</a>, <a href="#28.70565,77.22464">Sanjay Basti</a>, <a href="#28.70293,77.22364">Shiv Vatika</a>)</span></p></section>
+            <section><h2><a href="#28.55150,76.90408">Malikpur</a></h2></section>
+            <section><h2><a href="#28.53675,77.20309">Malviya Nagar</a></h2><p><a href="#28.54015,77.21054">Bhavishya Nidhi Enclave</a> · <a href="#28.52991,77.21057">Hauz Rani</a> · <a href="#28.53793,77.22266">Jagdamba Camp</a> · <a href="#28.54114,77.20256">Kalu Sarai</a> · <a href="#28.53337,77.21789">Khirki</a> · <a href="#28.53343,77.19904">Navjeevan Vihar</a> · <a href="#28.53920,77.21491">Sadhna Enclave</a> · <a href="#28.54071,77.20638">Sarvapriya Vihar</a> · <a href="#28.53962,77.21880">Savitri Nagar</a> · <a href="#28.53497,77.20715">Shivalik</a></p></section>
+            <section><h2><a href="#28.44061,77.14594">Mandi</a></h2></section>
+            <section><h2><a href="#28.61451,77.11298">Mayapuri</a></h2><p><a href="#28.61460,77.11237">Khajan Basti</a> · <a href="#28.62792,77.12483">Mayapuri Industrial Area I</a> · <a href="#28.61919,77.11797">Mayapuri Industrial Area II</a> · <a href="#28.63406,77.12516">Press Colony</a></p></section>
+            <section><h2><a href="#28.60829,77.28640">Mayur Vihar</a></h2><p><a href="#28.60808,77.29297">Mayur Vihar</a> <span class="parts">(<a href="#28.60822,77.29450">Acharya Niketan</a>, <a href="#28.61055,77.29492">Shashi Garden</a>)</span> · <a href="#28.61167,77.29720">Mayur Vihar Phase 1 Pocket</a> · <a href="#28.60529,77.28208">Patparganj</a> <span class="parts">(<a href="#28.61764,77.29895">Mayur Vihar II</a>, <a href="#28.61423,77.28576">Samaspur</a>)</span> · <a href="#28.60092,77.29432">Pocket - 4, Mayur Vihar Phase</a> <span class="parts">(<a href="#28.60522,77.29074">IFS Apartments</a>, <a href="#28.60496,77.29307">Pratap Nagar</a>)</span> · <a href="#28.60763,77.29831">Pocket 3, Mayur Vihar Phase</a></p></section>
+            <section><h2><a href="#28.53186,77.17826">Mehrauli</a></h2><p><a href="#28.52251,77.17268">Gharwal Colony</a> · <a href="#28.52261,77.16970">Prajapati Colony</a></p></section>
+            <section><h2><a href="#28.59549,76.95026">Mitraon</a></h2></section>
+            <section><h2><a href="#28.71316,77.19344">Model Town</a></h2><p><a href="#28.69957,77.18870">Derawal Nagar</a> <span class="parts">(<a href="#28.70213,77.18892">Gujranwalan Town</a>)</span> · <a href="#28.71316,77.19344">Model Town</a> <span class="parts">(<a href="#28.69581,77.18596">GT Karnal Road Industrial Area</a>, <a href="#28.71397,77.20497">Indira Vikas Colony</a>, <a href="#28.70288,77.18436">Mahendru Enclave</a>, <a href="#28.69453,77.19116">SBI Colony</a>)</span></p></section>
+            <section><h2><a href="#28.58394,77.16779">Moti Bagh</a></h2><p><a href="#28.57899,77.16338">Anand Niketan</a> · <a href="#28.58600,77.17031">Arakpur Bagh</a> · <a href="#28.58064,77.17462">North Moti Bagh</a> · <a href="#28.58699,77.16806">Satya Niketan</a> · <a href="#28.57597,77.17512">Sector 12</a> · <a href="#28.57745,77.16880">Shantiniketan</a> · <a href="#28.58252,77.16643">South Moti Bagh</a> · <a href="#28.57444,77.16259">West End</a></p></section>
+            <section><h2><a href="#28.66194,77.13976">Moti Nagar</a></h2><p><a href="#28.66531,77.14657">Karampura</a> · <a href="#28.66625,77.14144">Karampura West</a> · <a href="#28.66363,77.14319">New Moti Nagar</a> · <a href="#28.65575,77.13324">Rattan Park</a> · <a href="#28.66280,77.12510">Sudarshan Park</a></p></section>
+            <section><h2><a href="#28.60449,76.88616">Mundhela Kalan</a></h2></section>
+            <section><h2><a href="#28.62385,76.89211">Mundhela Khurd</a></h2></section>
+            <section><h2><a href="#28.69776,77.01201">Mundka</a></h2><p><a href="#28.70103,77.00908">Mubarak Pur Dabas</a> · <a href="#28.67202,77.03257">Mundka</a></p></section>
+            <section><h2><a href="#28.81785,76.97230">Mungeshpur</a></h2></section>
+            <section><h2><a href="#28.62256,76.98966">Najafgarh</a></h2><p><a href="#28.62158,77.00467">Gemini Park</a></p></section>
+            <section><h2><a href="#28.70301,77.30748">Nand Nagri</a></h2></section>
+            <section><h2><a href="#28.66490,77.05273">Nangloi Extension</a></h2><p><a href="#28.67391,77.05577">Kammruddin Nagar</a></p></section>
+            <section><h2><a href="#28.67810,77.07179">Nangloi Jat</a></h2></section>
+            <section><h2><a href="#28.52312,77.00330">Nankheri</a></h2><p><a href="#28.52106,77.00776">Sector 112</a></p></section>
+            <section><h2><a href="#28.63197,77.13738">Naraina</a></h2><p><a href="#28.63501,77.13302">Naraina</a> <span class="parts">(<a href="#28.62240,77.13704">CB Block</a>, <a href="#28.63505,77.13304">Lohar Basti</a>)</span> · <a href="#28.62851,77.14029">Naraina Vihar</a> <span class="parts">(<a href="#28.63135,77.13561">Naraina Industrial Area - I</a>)</span></p></section>
+            <section><h2><a href="#28.84110,77.10788">Narela</a></h2></section>
+            <section><h2><a href="#28.62629,77.03492">Nawada</a></h2></section>
+            <section><h2><a href="#28.50847,77.20244">Neb Sarai</a></h2><p><a href="#28.51105,77.19917">Freedom Fighters Enclave</a> · <a href="#28.49948,77.20630">Indira Enclave</a> · <a href="#28.51600,77.20343">Said-ul-Ajaib</a></p></section>
+            <section><h2><a href="#28.59280,77.30786">New Ashok Nagar</a></h2></section>
+            <section><h2><a href="#28.56898,77.26924">New Friends Colony</a></h2><p><a href="#28.57806,77.25948">Maharani Bagh</a> <span class="parts">(<a href="#28.56638,77.26263">Friends Colony</a>, <a href="#28.57513,77.26712">Kalindi Colony</a>, <a href="#28.58008,77.25944">Kilokri</a>, <a href="#28.57613,77.25906">Siddharth Enclave</a>, <a href="#28.56419,77.25934">Sriniwaspuri Extension</a>, <a href="#28.58091,77.26392">Vidyut Vihar</a>)</span> · <a href="#28.56870,77.27071">New Friends Colony</a> <span class="parts">(<a href="#28.56598,77.26896">Bharat Nagar</a>, <a href="#28.57245,77.27395">Khizrabad</a>, <a href="#28.57257,77.27012">Taimur Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.59104,77.24261">Nizamuddin</a></h2><p><a href="#28.59116,77.24224">Nizamuddin</a> · <a href="#28.58874,77.24474">Nizamuddin West</a></p></section>
+            <section><h2><a href="#28.69094,77.21293">North Campus</a></h2><p><a href="#28.69610,77.20523">Hakikat Nagar</a> <span class="parts">(<a href="#28.70300,77.20769">Outram Line, Guru Tegh Bahadur Nagar</a>, <a href="#28.69258,77.20335">Vijay Nagar</a>)</span> · <a href="#28.69087,77.21309">North Campus</a> <span class="parts">(<a href="#28.69334,77.21532">Cavalry Line</a>)</span></p></section>
+            <section><h2><a href="#28.55248,77.28257">Okhla</a></h2><p><a href="#28.55613,77.28345">Gaffar Manzil</a> · <a href="#28.55919,77.26945">Ishwar Nagar</a> · <a href="#28.54737,77.29238">Jasola</a> · <a href="#28.55654,77.27517">Masihgarh</a> · <a href="#28.55885,77.28853">Noor Nagar</a> · <a href="#28.55566,77.27864">Pocket A</a> · <a href="#28.55483,77.27648">Pocket B</a></p></section>
+            <section><h2><a href="#28.63867,77.24400">Old Delhi</a></h2><p><a href="#28.65846,77.23515">Chandni Chowk</a> <span class="parts">(<a href="#28.65367,77.23153">Dharampura</a>)</span> · <a href="#28.64553,77.23130">Chawri Bazar</a> <span class="parts">(<a href="#28.65207,77.22579">Ballimaran</a>, <a href="#28.64541,77.22918">Sita Ram Bazaar</a>)</span> · <a href="#28.65427,77.24064">Dariba Kalan</a> <span class="parts">(<a href="#28.65154,77.23536">Meena Bazar, Old Delhi</a>, <a href="#28.65227,77.23251">Vakilpura</a>)</span> · <a href="#28.64018,77.24731">Daryaganj</a> <span class="parts">(<a href="#28.62743,77.24453">Indraprastha Estate</a>)</span> · <a href="#28.63828,77.22660">Garstin Bastion Road</a> <span class="parts">(<a href="#28.63940,77.22858">Hazrat Khwaja Mir Dard Colony</a>, <a href="#28.63650,77.22519">Shankar Market</a>)</span> · <a href="#28.66482,77.22920">Kashmiri Gate</a> <span class="parts">(<a href="#28.66454,77.22326">Mori Gate</a>)</span> · <a href="#28.65870,77.22186">Old Delhi</a> <span class="parts">(<a href="#28.65907,77.22103">Naya Bazaar</a>)</span> · <a href="#28.66521,77.21642">Tis Hazari</a></p></section>
+            <section><h2><a href="#28.65135,77.21365">Paharganj</a></h2><p><a href="#28.64332,77.20758">Aram Bagh</a> · <a href="#28.64595,77.21444">Arya Nagar</a> · <a href="#28.64922,77.21103">Multani Dhanda</a> · <a href="#28.65328,77.21384">Nabi Karim</a> · <a href="#28.63933,77.21115">Palika Niketan</a> · <a href="#28.64873,77.21423">Ram Nagar</a></p></section>
+            <section><h2><a href="#28.59342,77.08975">Palam</a></h2><p><a href="#28.58620,77.07233">Palam Village</a></p></section>
+            <section><h2><a href="#28.57716,76.96896">Paprawat</a></h2></section>
+            <section><h2><a href="#28.66943,77.09158">Paschim Vihar</a></h2><p><a href="#28.66551,77.08866">Paschim Vihar</a> <span class="parts">(<a href="#28.65900,77.10237">Khyala</a>, <a href="#28.66084,77.09410">State Bank Nagar</a>, <a href="#28.66353,77.08412">Sunder Vihar</a>, <a href="#28.69155,77.09696">Vidya Vihar</a>)</span> · <a href="#28.67015,77.10852">West Paschim Vihar</a></p></section>
+            <section><h2><a href="#28.63771,77.15726">Patel Nagar</a></h2><p><a href="#28.64577,77.17373">East Patel Nagar</a> · <a href="#28.64957,77.16501">Patel Nagar</a> · <a href="#28.63766,77.15727">South Patel Nagar</a> <span class="parts">(<a href="#28.64960,77.15586">DTC Colony</a>, <a href="#28.64938,77.15931">Guru Arjun Nagar</a>, <a href="#28.64797,77.16174">Khaampur Gaon</a>, <a href="#28.64780,77.15821">New Ranjeet Nagar</a>, <a href="#28.64524,77.16258">Ranjeet Nagar</a>)</span> · <a href="#28.65431,77.16137">West Patel Nagar</a> <span class="parts">(<a href="#28.65606,77.16048">Baljeet Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.70221,77.13002">Pitam Pura</a></h2><p><a href="#28.69314,77.12329">Pitam Pura</a> <span class="parts">(<a href="#28.69241,77.11484">Pushpanjali Enclave</a>)</span> · <a href="#28.68868,77.13530">Rani Bagh</a> <span class="parts">(<a href="#28.69786,77.13627">Kapil Vihar</a>, <a href="#28.69218,77.14068">Rohit Kunj</a>)</span></p></section>
+            <section><h2><a href="#28.64033,77.28861">Preet Vihar</a></h2><p><a href="#28.63705,77.29124">Bharti Artist Colony</a> · <a href="#28.64038,77.29782">D Block</a></p></section>
+            <section><h2><a href="#28.67376,77.13336">Punjabi Bagh</a></h2><p><a href="#28.68056,77.15001">Block C</a> <span class="parts">(<a href="#28.67735,77.15650">Bodh Nagar</a>, <a href="#28.67750,77.15848">Hansa Puri</a>, <a href="#28.67519,77.15874">Jor Bagh</a>, <a href="#28.67585,77.15521">Rampura</a>, <a href="#28.67992,77.15279">Sarup Nagar</a>)</span> · <a href="#28.67377,77.13335">Punjabi Bagh</a> <span class="parts">(<a href="#28.67199,77.15701">Ashok Park</a>, <a href="#28.67047,77.14799">Bhagwan Das Nagar</a>, <a href="#28.67044,77.15345">Manohar Park</a>, <a href="#28.67132,77.15262">New Ashok Park</a>, <a href="#28.67055,77.14266">Punjabi Bagh West</a>, <a href="#28.67388,77.13285">Railway Colony</a>)</span></p></section>
+            <section><h2><a href="#28.57224,77.02177">Qutub Vihar</a></h2><p><a href="#28.57620,77.01167">Tajpur Khurd</a></p></section>
+            <section><h2><a href="#28.78280,76.95960">Qutubgarh</a></h2></section>
+            <section><h2><a href="#28.57189,77.06935">Raj Nagar II</a></h2></section>
+            <section><h2><a href="#28.63621,77.18129">Rajendra Nagar</a></h2><p><a href="#28.63409,77.14447">Budh Nagar</a> · <a href="#28.62881,77.14764">Indrapuri</a> · <a href="#28.62084,77.16841">Todapur</a></p></section>
+            <section><h2><a href="#28.65679,77.11612">Rajouri Garden</a></h2><p><a href="#28.65374,77.12772">Bali Nagar</a> <span class="parts">(<a href="#28.65221,77.12574">Raja Garden</a>)</span> · <a href="#28.64286,77.12215">Rajouri Garden</a> <span class="parts">(<a href="#28.63954,77.13090">Bank Enclave</a>, <a href="#28.64398,77.13391">Mansarovar Garden</a>, <a href="#28.64330,77.12879">Marble Market</a>, <a href="#28.63674,77.12637">Rajouri Apartments</a>, <a href="#28.64734,77.13411">Sharda Puri</a>, <a href="#28.64176,77.11350">Tartarpur</a>)</span> · <a href="#28.65670,77.11589">Shivaji Place</a> <span class="parts">(<a href="#28.64693,77.11098">Tagore Garden</a>, <a href="#28.65380,77.11307">Tagore Garden Extension</a>, <a href="#28.64790,77.11715">Vishal Enclave</a>)</span></p></section>
+            <section><h2><a href="#28.56400,77.17412">Rama Krishna Puram</a></h2><p><a href="#28.57240,77.17764">Aradhna Enclave</a> · <a href="#28.55833,77.17842">Sector 3</a> · <a href="#28.56131,77.17280">Sector 5</a> · <a href="#28.56507,77.16944">Sector 6</a> · <a href="#28.56816,77.16781">Sector 7</a> · <a href="#28.57213,77.16718">Sector 8</a> · <a href="#28.57345,77.17138">Sector 9</a> · <a href="#28.57129,77.18170">Sector 13</a> · <a href="#28.56759,77.17937">West Block</a></p></section>
+            <section><h2><a href="#28.52515,77.12305">Rangpuri</a></h2></section>
+            <section><h2><a href="#28.51710,76.89584">Raota</a></h2></section>
+            <section><h2><a href="#28.60606,76.90601">Rawata Mor</a></h2></section>
+            <section><h2><a href="#28.70841,77.10806">Rohini</a></h2><p><a href="#28.72005,77.13009">Razapur</a> · <a href="#28.71994,77.11076">Sector 10</a></p></section>
+            <section><h2><a href="#28.66160,77.21091">Sadar Bazar</a></h2><p><a href="#28.65747,77.20467">Bara Hindu Rao</a> · <a href="#28.65706,77.20884">Pahari Dhiraj</a> · <a href="#28.64699,77.22033">Teliwara</a></p></section>
+            <section><h2><a href="#28.56327,77.19328">Safdarjung Enclave</a></h2><p><a href="#28.56124,77.18469">Safdarjung</a> <span class="parts">(<a href="#28.56809,77.18789">Bikaji Cama Place</a>, <a href="#28.56627,77.18399">East Block</a>, <a href="#28.56061,77.19415">Humayunpur</a>, <a href="#28.56541,77.18762">Madhavpuram Village</a>, <a href="#28.56299,77.18269">Sector 1</a>, <a href="#28.55917,77.18463">Sector 2</a>)</span> · <a href="#28.56537,77.19660">Safdarjung Enclave</a></p></section>
+            <section><h2><a href="#28.50790,77.22223">Sainik Farms</a></h2><p><a href="#28.50189,77.22872">Khanpur</a> · <a href="#28.50283,77.21578">Sainik Farms</a></p></section>
+            <section><h2><a href="#28.52411,77.22191">Saket</a></h2><p><a href="#28.51640,77.21116">Geetanjali Enclave</a> · <a href="#28.52537,77.22110">Saket</a> <span class="parts">(<a href="#28.52510,77.21012">Press Enclave</a>, <a href="#28.52540,77.22111">Pushp Vihar</a>)</span></p></section>
+            <section><h2><a href="#28.55059,77.06980">Samalkha</a></h2><p><a href="#28.54127,77.06144">Shahbad Muhammadpur</a></p></section>
+            <section><h2><a href="#28.58273,76.89751">Samaspur Khalsa</a></h2></section>
+            <section><h2><a href="#28.50700,77.24472">Sangam Vihar</a></h2><p><a href="#28.50012,77.24284">Sangam Vihar</a> · <a href="#28.50945,77.23721">Tigri</a></p></section>
+            <section><h2><a href="#28.66748,77.19075">Sarai Rohilla</a></h2><p><a href="#28.66046,77.19978">Beri Wala Bagh</a> · <a href="#28.67081,77.18561">DDA SFS Flats</a> · <a href="#28.67308,77.19807">Dharampur Lodge</a> · <a href="#28.67471,77.18158">Shrinagar Colony</a> · <a href="#28.66839,77.18530">Vivekanand Puri</a></p></section>
+            <section><h2><a href="#28.54583,76.87475">Sarangpur</a></h2></section>
+            <section><h2><a href="#28.52238,77.32201">Sarita Vihar</a></h2><p><a href="#28.53585,77.29811">Haddu Mohalla</a> · <a href="#28.54604,77.27531">Harkesh Nagar</a> · <a href="#28.53348,77.30170">Madanpur Khadar</a> · <a href="#28.55038,77.26972">Okhla Phase III</a> · <a href="#28.54004,77.29875">Pocket M</a> · <a href="#28.53745,77.29879">Pocket N</a></p></section>
+            <section><h2><a href="#28.48546,77.18473">Satbari</a></h2></section>
+            <section><h2><a href="#28.67565,77.24956">Seelampur</a></h2></section>
+            <section><h2><a href="#28.68524,77.29676">Shahdara</a></h2><p><a href="#28.66944,77.28535">Naveen Shahdara</a> <span class="parts">(<a href="#28.66943,77.28518">Bihari Colony</a>, <a href="#28.66974,77.29299">Jwala Nagar</a>, <a href="#28.67204,77.29880">Jwala Nagar Extn</a>, <a href="#28.67061,77.30009">Maharathi Colony</a>)</span> · <a href="#28.68527,77.29677">Shahdara</a></p></section>
+            <section><h2><a href="#28.54540,77.30197">Shaheen Bagh</a></h2></section>
+            <section><h2><a href="#28.54903,77.21914">Shahpur Jat</a></h2><p><a href="#28.55766,77.21388">Gulmohar Park</a> · <a href="#28.54903,77.21914">Shahpur Jat</a> <span class="parts">(<a href="#28.54641,77.20606">Mayfair Gardens</a>, <a href="#28.54342,77.22913">Panchsheel Enclave</a>, <a href="#28.54303,77.21308">Panchsheel Park</a>, <a href="#28.54979,77.22269">Siri</a>)</span></p></section>
+            <section><h2><a href="#28.61807,77.27009">Shakarpur</a></h2><p><a href="#28.60952,77.26579">Pandav Nagar</a> <span class="parts">(<a href="#28.62514,77.28513">Ganesh Nagar</a>)</span> · <a href="#28.62197,77.26548">Shakarpur</a></p></section>
+            <section><h2><a href="#28.71057,77.16346">Shalimar Bagh</a></h2><p><a href="#28.71894,77.15386">Govind Mohalla</a> · <a href="#28.71656,77.14859">Haiderpur</a> · <a href="#28.69156,77.15094">Netaji Subhash Place</a></p></section>
+            <section><h2><a href="#28.59810,77.00174">Shyam Vihar</a></h2></section>
+            <section><h2><a href="#28.75640,77.10986">Siras Pur</a></h2><p><a href="#28.75878,77.14032">Libas Pur</a> · <a href="#28.75640,77.10986">Siras Pur</a> <span class="parts">(<a href="#28.74546,77.14200">Samaipur Badli</a>, <a href="#28.73755,77.15035">Sanjay Gandhi Transport Nagar</a>)</span></p></section>
+            <section><h2><a href="#28.56386,77.22091">South Extension</a></h2><p><a href="#28.56310,77.21428">Gautam Nagar</a> · <a href="#28.55966,77.21681">Neeti Bagh</a> · <a href="#28.56624,77.21831">South Extension II</a> · <a href="#28.56147,77.21949">Uday Park</a></p></section>
+            <section><h2><a href="#28.70314,77.07625">Sultanpuri</a></h2></section>
+            <section><h2><a href="#28.64071,76.94218">Surakhpur</a></h2></section>
+            <section><h2><a href="#28.76214,77.15601">Swaroop Nagar</a></h2></section>
+            <section><h2><a href="#28.63912,77.09002">Tilak Nagar</a></h2><p><a href="#28.63587,77.09890">Ashok Nagar</a> <span class="parts">(<a href="#28.63471,77.09634">Prem Nagar</a>)</span> · <a href="#28.63921,77.09015">Tilak Nagar</a> <span class="parts">(<a href="#28.64359,77.09627">Chaukhandi</a>, <a href="#28.64929,77.08688">Guru Nanak Nagar</a>, <a href="#28.65246,77.08316">Major Bhupinder Singh Nagar</a>, <a href="#28.64949,77.09578">Ravi Nagar</a>, <a href="#28.64843,77.09230">Sant Nagar</a>, <a href="#28.64768,77.08830">Santgarh</a>, <a href="#28.65065,77.08988">Shahpura</a>, <a href="#28.64241,77.10560">Tilak Nagar Industrial Area</a>, <a href="#28.65111,77.10167">Vishnu Garden</a>, <a href="#28.64256,77.08805">Widow Colony</a>)</span></p></section>
+            <section><h2><a href="#28.60216,77.31846">Trilok Puri</a></h2></section>
+            <section><h2><a href="#28.51422,77.27100">Tughlakabad</a></h2><p><a href="#28.50019,77.28595">Vishwakarma Colony</a></p></section>
+            <section><h2><a href="#28.61959,77.06205">Uttam Nagar</a></h2><p><a href="#28.62700,77.06012">Uttam Nagar</a> · <a href="#28.61746,77.06904">Uttam Nagar East</a> <span class="parts">(<a href="#28.61745,77.07193">Bindapur Village</a>)</span> · <a href="#28.61662,77.05477">Uttam Nagar West</a></p></section>
+            <section><h2><a href="#28.53493,77.16291">Vasant Kunj</a></h2></section>
+            <section><h2><a href="#28.55977,77.15886">Vasant Vihar</a></h2><p><a href="#28.54737,77.13003">Bana Singh Enclave</a></p></section>
+            <section><h2><a href="#28.63895,77.07289">Vikaspuri</a></h2><p><a href="#28.63732,77.06803">Budella</a></p></section>
+            <section><h2><a href="#28.66640,77.31349">Vivek Vihar</a></h2><p><a href="#28.66962,77.31028">Jhilmil Colony</a></p></section>
+            <section><h2><a href="#28.73537,77.21952">Wazirabad</a></h2><p><a href="#28.72097,77.21404">Gandhi Vihar</a> · <a href="#28.71441,77.21995">Mukherjee Nagar</a> · <a href="#28.73515,77.21961">Wazirabad</a></p></section>
+            <section><h2><a href="#28.69972,77.27367">Yamuna Vihar</a></h2><p><a href="#28.70731,77.28005">Brijpuri</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/islamabad-pk">Islamabad</a> · <a href="/neighborhoods/kathmandu-np">Kathmandu</a> · <a href="/neighborhoods/kabul-af">Kabul</a> · <a href="/neighborhoods/karachi-pk">Karachi</a> · <a href="/neighborhoods/mumbai-in">Mumbai</a> · <a href="/neighborhoods/kolkata-in">Kolkata</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

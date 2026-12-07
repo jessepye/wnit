@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jakarta Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 293 neighborhoods in Jakarta, Indonesia on one map, from Ancol to Wijaya Kusuma. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/jakarta-id" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Jakarta Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 293 neighborhoods in Jakarta, Indonesia on one map, from Ancol to Wijaya Kusuma. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/jakarta-id" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Jakarta</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Indonesia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="106.68564,-6.37446,106.97398,-5.97026">
+        <p class="city-count">293 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 293, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#-6.12639,106.83626">Ancol</a></h2></section>
+            <section><h2><a href="#-6.14473,106.79480">Angke</a></h2></section>
+            <section><h2><a href="#-6.27492,106.85279">Balekambang</a></h2></section>
+            <section><h2><a href="#-6.22004,106.86697">Bali Mester</a></h2></section>
+            <section><h2><a href="#-6.31548,106.90416">Bambu Apus</a></h2></section>
+            <section><h2><a href="#-6.26652,106.82005">Bangka</a></h2></section>
+            <section><h2><a href="#-6.32419,106.84797">Baru</a></h2></section>
+            <section><h2><a href="#-6.27770,106.86287">Batu Ampar</a></h2></section>
+            <section><h2><a href="#-6.20650,106.80781">Bendungan Hilir</a></h2></section>
+            <section><h2><a href="#-6.23235,106.86724">Bidara Cina</a></h2></section>
+            <section><h2><a href="#-6.26892,106.76177">Bintaro</a></h2></section>
+            <section><h2><a href="#-6.22268,106.85678">Bukit Duri</a></h2></section>
+            <section><h2><a href="#-6.17165,106.84734">Bungur</a></h2></section>
+            <section><h2><a href="#-6.24944,106.86832">Cawang</a></h2></section>
+            <section><h2><a href="#-6.31452,106.88808">Ceger</a></h2></section>
+            <section><h2><a href="#-6.16826,106.86302">Cempaka Baru</a></h2></section>
+            <section><h2><a href="#-6.35760,106.88362">Cibubur</a></h2></section>
+            <section><h2><a href="#-6.17398,106.80906">Cideng</a></h2></section>
+            <section><h2><a href="#-6.33718,106.80857">Ciganjur</a></h2></section>
+            <section><h2><a href="#-6.32292,106.85947">Cijantung</a></h2></section>
+            <section><h2><a href="#-6.19024,106.83856">Cikini</a></h2></section>
+            <section><h2><a href="#-6.24386,106.85594">Cikoko</a></h2></section>
+            <section><h2><a href="#-6.33348,106.91044">Cilangkap</a></h2></section>
+            <section><h2><a href="#-6.26284,106.86528">Cililitan</a></h2></section>
+            <section><h2><a href="#-6.11193,106.94900">Cilincing</a></h2></section>
+            <section><h2><a href="#-6.32809,106.89439">Cipayung, Cipayung</a></h2></section>
+            <section><h2><a href="#-6.35530,106.80645">Cipedak</a></h2></section>
+            <section><h2><a href="#-6.20980,106.89116">Cipinang</a></h2></section>
+            <section><h2><a href="#-6.23764,106.87376">Cipinang Cempedak</a></h2></section>
+            <section><h2><a href="#-6.25115,106.90594">Cipinang Melayu</a></h2></section>
+            <section><h2><a href="#-6.22333,106.89251">Cipinang Muara</a></h2></section>
+            <section><h2><a href="#-6.23620,106.77266">Cipulir</a></h2></section>
+            <section><h2><a href="#-6.32591,106.87260">Ciracas</a></h2></section>
+            <section><h2><a href="#-6.28944,106.85475">Condet</a></h2></section>
+            <section><h2><a href="#-6.29412,106.87732">Dukuh</a></h2></section>
+            <section><h2><a href="#-6.23509,106.91634">Duren Sawit</a></h2></section>
+            <section><h2><a href="#-6.25870,106.82956">Duren Tiga</a></h2></section>
+            <section><h2><a href="#-6.17513,106.77293">Duri Kepa</a></h2></section>
+            <section><h2><a href="#-6.17503,106.72008">Duri Kosambi</a></h2></section>
+            <section><h2><a href="#-6.16509,106.80541">Duri Pulo</a></h2></section>
+            <section><h2><a href="#-6.16932,106.95653">East Cakung</a></h2></section>
+            <section><h2><a href="#-6.17522,106.87048">East Cempaka Putih</a></h2></section>
+            <section><h2><a href="#-6.14307,106.73637">East Cengkareng</a></h2></section>
+            <section><h2><a href="#-6.28612,106.81462">East Cilandak</a></h2></section>
+            <section><h2><a href="#-6.16817,106.90273">East Kelapa Gading</a></h2></section>
+            <section><h2><a href="#-6.23144,106.83145">East Kuningan</a></h2></section>
+            <section><h2><a href="#-6.13857,106.84919">East Pademangan</a></h2></section>
+            <section><h2><a href="#-6.28033,106.84362">East Pejaten</a></h2></section>
+            <section><h2><a href="#-6.20605,106.87905">East Pisangan</a></h2></section>
+            <section><h2><a href="#-6.11744,106.93501">East Semper</a></h2></section>
+            <section><h2><a href="#-6.23294,106.85488">East Tebet</a></h2></section>
+            <section><h2><a href="#-6.17503,106.85418">Galur</a></h2></section>
+            <section><h2><a href="#-6.16985,106.81977">Gambir</a></h2></section>
+            <section><h2><a href="#-6.30082,106.85895">Gedong</a></h2></section>
+            <section><h2><a href="#-6.21874,106.80308">Gelora</a></h2></section>
+            <section><h2><a href="#-6.14379,106.81291">Glodok</a></h2></section>
+            <section><h2><a href="#-6.19025,106.82622">Gondangdia</a></h2></section>
+            <section><h2><a href="#-6.16262,106.79422">Grogol</a></h2></section>
+            <section><h2><a href="#-6.20707,106.83227">Guntur</a></h2></section>
+            <section><h2><a href="#-6.23675,106.78955">Gunung</a></h2><p><a href="#-6.23897,106.78841">Blok E</a> · <a href="#-6.23561,106.79601">Blok F</a> · <a href="#-6.23336,106.78891">Blok G</a> · <a href="#-6.23179,106.79635">Blok H</a></p></section>
+            <section><h2><a href="#-6.27582,106.89490">Halim Perdana Kusuma</a></h2></section>
+            <section><h2><a href="#-6.16981,106.85654">Harapan Mulia</a></h2></section>
+            <section><h2><a href="#-6.32470,106.82048">Jagakarsa</a></h2></section>
+            <section><h2><a href="#-6.19199,106.89742">Jati</a></h2></section>
+            <section><h2><a href="#-6.28746,106.83025">Jati Padang</a></h2></section>
+            <section><h2><a href="#-6.20696,106.91542">Jatinegara</a></h2></section>
+            <section><h2><a href="#-6.20374,106.90228">Jatinegara Kaum</a></h2></section>
+            <section><h2><a href="#-6.17453,106.80297">Jatipulo</a></h2></section>
+            <section><h2><a href="#-6.15949,106.78392">Jelambar</a></h2></section>
+            <section><h2><a href="#-6.14807,106.78636">Jelambar Baru</a></h2></section>
+            <section><h2><a href="#-6.15084,106.79634">Jembatan Besi</a></h2></section>
+            <section><h2><a href="#-6.14393,106.80289">Jembatan Lima</a></h2></section>
+            <section><h2><a href="#-6.21970,106.74131">Joglo</a></h2></section>
+            <section><h2><a href="#-6.18764,106.85619">Johar Baru</a></h2></section>
+            <section><h2><a href="#-6.15855,106.79971">Kali Anyar</a></h2></section>
+            <section><h2><a href="#-6.10759,106.92495">Kalibaru</a></h2></section>
+            <section><h2><a href="#-6.26491,106.84312">Kalibata</a></h2></section>
+            <section><h2><a href="#-6.15134,106.69602">Kalideres</a></h2></section>
+            <section><h2><a href="#-6.33333,106.85170">Kalisari</a></h2></section>
+            <section><h2><a href="#-6.10233,106.70593">Kamal</a></h2></section>
+            <section><h2><a href="#-6.10937,106.73365">Kamal Muara</a></h2><p><a href="#-6.10803,106.74462">Pantai Indah Kapuk</a></p></section>
+            <section><h2><a href="#-6.18366,106.81663">Kampung Bali</a></h2></section>
+            <section><h2><a href="#-6.21649,106.86285">Kampung Melayu</a></h2></section>
+            <section><h2><a href="#-6.18039,106.85594">Kampung Rawa</a></h2></section>
+            <section><h2><a href="#-6.13900,106.75863">Kapuk</a></h2></section>
+            <section><h2><a href="#-6.12202,106.76269">Kapuk Muara</a></h2></section>
+            <section><h2><a href="#-6.15281,106.82931">Karang Anyar</a></h2></section>
+            <section><h2><a href="#-6.21426,106.82341">Karet</a></h2></section>
+            <section><h2><a href="#-6.22112,106.82830">Karet Kuningan</a></h2></section>
+            <section><h2><a href="#-6.22043,106.81738">Karet Semanggi</a></h2></section>
+            <section><h2><a href="#-6.20807,106.81701">Karet Tengsin</a></h2></section>
+            <section><h2><a href="#-6.15727,106.83422">Kartini</a></h2></section>
+            <section><h2><a href="#-6.19926,106.86171">Kayu Manis</a></h2></section>
+            <section><h2><a href="#-6.17856,106.88419">Kayu Putih</a></h2></section>
+            <section><h2><a href="#-6.14857,106.81385">Keagungan</a></h2></section>
+            <section><h2><a href="#-6.30602,106.83326">Kebagusan</a></h2></section>
+            <section><h2><a href="#-6.24977,106.79832">Kebayoran Baru</a></h2><p><a href="#-6.25342,106.79580">Blok A</a> · <a href="#-6.24908,106.79485">Blok B</a> · <a href="#-6.25154,106.80036">Blok N</a></p></section>
+            <section><h2><a href="#-6.23610,106.86139">Kebon Baru</a></h2></section>
+            <section><h2><a href="#-6.11931,106.88867">Kebon Bawang</a></h2></section>
+            <section><h2><a href="#-6.19383,106.77405">Kebon Jeruk</a></h2></section>
+            <section><h2><a href="#-6.19066,106.81935">Kebon Kacang</a></h2></section>
+            <section><h2><a href="#-6.16379,106.82501">Kebon Kelapa</a></h2></section>
+            <section><h2><a href="#-6.15820,106.85054">Kebon Kosong</a></h2></section>
+            <section><h2><a href="#-6.20898,106.85876">Kebon Manggis</a></h2></section>
+            <section><h2><a href="#-6.19812,106.81904">Kebon Melati</a></h2></section>
+            <section><h2><a href="#-6.25681,106.88036">Kebon Pala</a></h2></section>
+            <section><h2><a href="#-6.18264,106.82845">Kebon Sirih</a></h2></section>
+            <section><h2><a href="#-6.15615,106.75307">Kedaung Kali Angke</a></h2></section>
+            <section><h2><a href="#-6.21220,106.76479">Kelapa Dua</a></h2></section>
+            <section><h2><a href="#-6.34120,106.88129">Kelapa Dua Wetan</a></h2></section>
+            <section><h2><a href="#-6.18985,106.78885">Kemanggisan</a></h2></section>
+            <section><h2><a href="#-6.16471,106.84711">Kemayoran</a></h2></section>
+            <section><h2><a href="#-6.19308,106.84604">Kenari</a></h2><p><a href="#-6.19472,106.84611">Kenari</a> · <a href="#-6.18918,106.84896">Salemba</a></p></section>
+            <section><h2><a href="#-6.22166,106.90776">Klender</a></h2></section>
+            <section><h2><a href="#-6.10413,106.89893">Koja</a></h2></section>
+            <section><h2><a href="#-6.18515,106.84701">Kramat</a></h2></section>
+            <section><h2><a href="#-6.24651,106.79077">Kramat Pela</a></h2><p><a href="#-6.24248,106.79560">Blok C</a> · <a href="#-6.24360,106.79003">Blok D</a></p></section>
+            <section><h2><a href="#-6.27387,106.86999">Kramatjati</a></h2></section>
+            <section><h2><a href="#-6.15001,106.80275">Krendang</a></h2></section>
+            <section><h2><a href="#-6.15688,106.81455">Krukut</a></h2></section>
+            <section><h2><a href="#-6.18289,106.84054">Kwitang</a></h2></section>
+            <section><h2><a href="#-6.11347,106.91283">Lagoa</a></h2><p><a href="#-6.11531,106.90468">Pasar Maja</a></p></section>
+            <section><h2><a href="#-6.29579,106.77732">Lebak Bulus</a></h2></section>
+            <section><h2><a href="#-6.32760,106.83908">Lenteng Agung</a></h2></section>
+            <section><h2><a href="#-6.29113,106.90309">Lubang Buaya</a></h2></section>
+            <section><h2><a href="#-6.28506,106.87400">Makasar</a></h2></section>
+            <section><h2><a href="#-6.22305,106.93820">Malaka Jaya</a></h2></section>
+            <section><h2><a href="#-6.22404,106.92806">Malaka Sari</a></h2></section>
+            <section><h2><a href="#-6.24082,106.82873">Mampang Prapatan</a></h2></section>
+            <section><h2><a href="#-6.14398,106.81817">Mangga Besar</a></h2></section>
+            <section><h2><a href="#-6.21475,106.85321">Manggarai</a></h2></section>
+            <section><h2><a href="#-6.15333,106.81958">Maphar</a></h2></section>
+            <section><h2><a href="#-6.12110,106.96252">Marunda</a></h2></section>
+            <section><h2><a href="#-6.24428,106.80334">Melawai</a></h2><p><a href="#-6.24206,106.80034">Blok M</a> · <a href="#-6.24397,106.80540">Melawai</a> <span class="parts">(<a href="#-6.24208,106.80464">Blok L</a>, <a href="#-6.24558,106.80667">Blok O</a>)</span></p></section>
+            <section><h2><a href="#-6.19881,106.83424">Menteng</a></h2></section>
+            <section><h2><a href="#-6.22006,106.84045">Menteng Atas</a></h2></section>
+            <section><h2><a href="#-6.23415,106.83970">Menteng Dalam</a></h2></section>
+            <section><h2><a href="#-6.34490,106.89895">Munjul</a></h2></section>
+            <section><h2><a href="#-6.26216,106.80229">North Cipete</a></h2></section>
+            <section><h2><a href="#-6.21787,106.87916">North Cipinang Besar</a></h2></section>
+            <section><h2><a href="#-6.15331,106.80468">North Duri</a></h2></section>
+            <section><h2><a href="#-6.25851,106.79085">North Gandaria</a></h2></section>
+            <section><h2><a href="#-6.21708,106.78732">North Grogol</a></h2></section>
+            <section><h2><a href="#-6.14547,106.83697">North Gunung Sahari</a></h2></section>
+            <section><h2><a href="#-6.24439,106.77274">North Kebayoran Lama</a></h2></section>
+            <section><h2><a href="#-6.16717,106.76053">North Kedoya</a></h2></section>
+            <section><h2><a href="#-6.17305,106.74453">North Kembangan</a></h2></section>
+            <section><h2><a href="#-6.18225,106.80408">North Kota Bambu</a></h2></section>
+            <section><h2><a href="#-6.19859,106.73967">North Meruya</a></h2></section>
+            <section><h2><a href="#-6.16368,106.81342">North Petojo</a></h2></section>
+            <section><h2><a href="#-6.22460,106.75299">North Petukangan</a></h2></section>
+            <section><h2><a href="#-6.11668,106.89763">North Rawa Badak</a></h2><p><a href="#-6.11921,106.90224">Sawah Baru</a></p></section>
+            <section><h2><a href="#-6.20655,106.77805">North Sukabumi</a></h2></section>
+            <section><h2><a href="#-6.16967,106.78376">North Tanjung Duren</a></h2></section>
+            <section><h2><a href="#-6.12340,106.91210">North Tugu</a></h2><p><a href="#-6.12004,106.90741">Lontar</a></p></section>
+            <section><h2><a href="#-6.19546,106.87110">North Utan Kayu</a></h2></section>
+            <section><h2><a href="#-6.22714,106.86817">Otista</a></h2></section>
+            <section><h2><a href="#-6.20370,106.79243">Palmerah</a></h2></section>
+            <section><h2><a href="#-6.20611,106.86336">Palmeriam</a></h2></section>
+            <section><h2><a href="#-6.24809,106.84152">Pancoran</a></h2></section>
+            <section><h2><a href="#-6.12534,106.86101">Papanggo</a></h2></section>
+            <section><h2><a href="#-6.16681,106.83479">Pasar Baru</a></h2></section>
+            <section><h2><a href="#-6.21041,106.84261">Pasar Manggis</a></h2></section>
+            <section><h2><a href="#-6.29655,106.83653">Pasar Minggu</a></h2></section>
+            <section><h2><a href="#-6.19509,106.85406">Paseban</a></h2></section>
+            <section><h2><a href="#-6.13380,106.70114">Pegadungan</a></h2></section>
+            <section><h2><a href="#-6.20217,106.84783">Pegangsaan</a></h2></section>
+            <section><h2><a href="#-6.15869,106.91432">Pegangsaan Dua</a></h2></section>
+            <section><h2><a href="#-6.13906,106.78116">Pejagalan</a></h2></section>
+            <section><h2><a href="#-6.34446,106.86471">Pekayon</a></h2></section>
+            <section><h2><a href="#-6.13701,106.80097">Pekojan</a></h2></section>
+            <section><h2><a href="#-6.25118,106.81822">Pela Mampang</a></h2></section>
+            <section><h2><a href="#-6.25048,106.85233">Pengadegan</a></h2></section>
+            <section><h2><a href="#-6.19927,106.93858">Penggilingan</a></h2></section>
+            <section><h2><a href="#-6.13160,106.79019">Penjaringan</a></h2></section>
+            <section><h2><a href="#-6.25691,106.75934">Pesanggrahan</a></h2></section>
+            <section><h2><a href="#-6.19767,106.80700">Petamburan</a></h2></section>
+            <section><h2><a href="#-6.24214,106.81453">Petogogan</a></h2></section>
+            <section><h2><a href="#-6.28775,106.88211">Pinangranti</a></h2></section>
+            <section><h2><a href="#-6.12422,106.82214">Pinangsia</a></h2><p><a href="#-6.13492,106.81273">Kota Tua Jakarta</a> · <a href="#-6.12422,106.82214">Pinangsia</a></p></section>
+            <section><h2><a href="#-6.21121,106.87001">Pisangan Baru</a></h2></section>
+            <section><h2><a href="#-6.11380,106.78002">Pluit</a></h2></section>
+            <section><h2><a href="#-6.23592,106.90356">Pondok Bambu</a></h2></section>
+            <section><h2><a href="#-6.24565,106.93281">Pondok Kelapa</a></h2></section>
+            <section><h2><a href="#-6.23073,106.94204">Pondok Kopi</a></h2></section>
+            <section><h2><a href="#-6.30946,106.79722">Pondok Labu</a></h2></section>
+            <section><h2><a href="#-6.27783,106.77876">Pondok Pinang</a></h2><p><a href="#-6.28381,106.77810">Pondok Indah</a> · <a href="#-6.27448,106.77749">Pondok Pinang</a></p></section>
+            <section><h2><a href="#-6.35910,106.90077">Pondok Ranggon</a></h2></section>
+            <section><h2><a href="#-5.97399,106.69255">Pulau Untung Jawa</a></h2></section>
+            <section><h2><a href="#-6.25167,106.80591">Pulo</a></h2><p><a href="#-6.25067,106.80651">Blok P</a></p></section>
+            <section><h2><a href="#-6.18121,106.90318">Pulo Gadung</a></h2></section>
+            <section><h2><a href="#-6.19256,106.95026">Pulo Gebang</a></h2></section>
+            <section><h2><a href="#-6.30440,106.81964">Ragunan</a></h2></section>
+            <section><h2><a href="#-6.30444,106.87158">Rambutan</a></h2></section>
+            <section><h2><a href="#-6.15900,106.73645">Rawa Buaya</a></h2></section>
+            <section><h2><a href="#-6.21878,106.87228">Rawa Bunga</a></h2></section>
+            <section><h2><a href="#-6.18982,106.92730">Rawa Terate</a></h2></section>
+            <section><h2><a href="#-6.25946,106.85389">Rawajati</a></h2></section>
+            <section><h2><a href="#-6.19407,106.88539">Rawamangun</a></h2></section>
+            <section><h2><a href="#-6.18898,106.86541">Rawasari</a></h2></section>
+            <section><h2><a href="#-6.28303,106.76519">Rempoa</a></h2></section>
+            <section><h2><a href="#-6.13453,106.80894">Roa Malaka</a></h2></section>
+            <section><h2><a href="#-6.14590,106.96018">Rorotan</a></h2></section>
+            <section><h2><a href="#-6.23704,106.80108">Selong</a></h2><p><a href="#-6.22898,106.80195">Blok I</a> · <a href="#-6.23722,106.80577">Blok J</a> · <a href="#-6.23816,106.80038">Blok K</a> · <a href="#-6.23388,106.80845">Blok R</a></p></section>
+            <section><h2><a href="#-6.16751,106.70339">Semanan</a></h2></section>
+            <section><h2><a href="#-6.22538,106.81091">Senayan</a></h2></section>
+            <section><h2><a href="#-6.17647,106.83662">Senen</a></h2></section>
+            <section><h2><a href="#-6.15879,106.86089">Serdang</a></h2></section>
+            <section><h2><a href="#-6.20705,106.82537">Setiabudi</a></h2></section>
+            <section><h2><a href="#-6.30824,106.91542">Setu</a></h2></section>
+            <section><h2><a href="#-6.19466,106.79860">Slipi</a></h2></section>
+            <section><h2><a href="#-6.27448,106.80600">South Cipete</a></h2></section>
+            <section><h2><a href="#-6.23163,106.88140">South Cipinang Besar</a></h2></section>
+            <section><h2><a href="#-6.15919,106.80486">South Duri</a></h2></section>
+            <section><h2><a href="#-6.27190,106.78885">South Gandaria</a></h2></section>
+            <section><h2><a href="#-6.22880,106.78021">South Grogol</a></h2></section>
+            <section><h2><a href="#-6.15620,106.84465">South Gunung Sahari</a></h2></section>
+            <section><h2><a href="#-6.25742,106.77947">South Kebayoran Lama</a></h2></section>
+            <section><h2><a href="#-6.18328,106.76052">South Kedoya</a></h2></section>
+            <section><h2><a href="#-6.18694,106.74211">South Kembangan</a></h2></section>
+            <section><h2><a href="#-6.18844,106.80446">South Kota Bambu</a></h2></section>
+            <section><h2><a href="#-6.13850,106.82749">South Mangga Dua</a></h2></section>
+            <section><h2><a href="#-6.22605,106.84927">South Manggarai</a></h2></section>
+            <section><h2><a href="#-6.20786,106.73142">South Meruya</a></h2></section>
+            <section><h2><a href="#-6.17650,106.81569">South Petojo</a></h2></section>
+            <section><h2><a href="#-6.24432,106.75333">South Petukangan</a></h2></section>
+            <section><h2><a href="#-6.13460,106.89733">South Rawa Badak</a></h2></section>
+            <section><h2><a href="#-6.22068,106.77081">South Sukabumi</a></h2></section>
+            <section><h2><a href="#-6.17952,106.78872">South Tanjung Duren</a></h2></section>
+            <section><h2><a href="#-6.13930,106.91127">South Tugu</a></h2></section>
+            <section><h2><a href="#-6.20415,106.86755">South Utan Kayu</a></h2></section>
+            <section><h2><a href="#-6.20574,106.75186">Srengseng</a></h2></section>
+            <section><h2><a href="#-6.34482,106.82497">Srengseng Sawah</a></h2></section>
+            <section><h2><a href="#-6.14647,106.93063">Sukapura</a></h2></section>
+            <section><h2><a href="#-6.16315,106.87039">Sumur Batu</a></h2></section>
+            <section><h2><a href="#-6.13357,106.88496">Sungai Bambu</a></h2></section>
+            <section><h2><a href="#-6.14134,106.86352">Sunter Agung</a></h2><p><a href="#-6.13383,106.85986">Sunter</a> · <a href="#-6.14294,106.86564">Sunter Agung</a></p></section>
+            <section><h2><a href="#-6.15146,106.88039">Sunter Jaya</a></h2></section>
+            <section><h2><a href="#-6.31205,106.86649">Susukan</a></h2></section>
+            <section><h2><a href="#-6.15628,106.82472">Taman Sari</a></h2></section>
+            <section><h2><a href="#-6.14335,106.80848">Tambora</a></h2></section>
+            <section><h2><a href="#-6.15245,106.80965">Tanah Sereal</a></h2></section>
+            <section><h2><a href="#-6.17843,106.84881">Tanah Tinggi</a></h2></section>
+            <section><h2><a href="#-6.14519,106.82290">Tangki</a></h2></section>
+            <section><h2><a href="#-6.11160,106.88204">Tanjung Priok</a></h2></section>
+            <section><h2><a href="#-6.12097,106.71854">Tegal Alur</a></h2></section>
+            <section><h2><a href="#-6.25041,106.82913">Tegal Parang</a></h2></section>
+            <section><h2><a href="#-6.29315,106.86640">Tengah</a></h2></section>
+            <section><h2><a href="#-6.17149,106.79580">Tomang</a></h2></section>
+            <section><h2><a href="#-6.18935,106.96593">Ujung Menteng</a></h2></section>
+            <section><h2><a href="#-6.23568,106.76107">Ulujami</a></h2></section>
+            <section><h2><a href="#-6.16355,106.85494">Utan Panjang</a></h2></section>
+            <section><h2><a href="#-6.12128,106.87687">Warakas</a></h2></section>
+            <section><h2><a href="#-6.17186,106.93533">West Cakung</a></h2></section>
+            <section><h2><a href="#-6.18002,106.86286">West Cempaka Putih</a></h2></section>
+            <section><h2><a href="#-6.14208,106.72044">West Cengkareng</a></h2></section>
+            <section><h2><a href="#-6.29351,106.79375">West Cilandak</a></h2></section>
+            <section><h2><a href="#-6.15041,106.89870">West Kelapa Gading</a></h2></section>
+            <section><h2><a href="#-6.23670,106.82219">West Kuningan</a></h2></section>
+            <section><h2><a href="#-6.13465,106.83665">West Pademangan</a></h2></section>
+            <section><h2><a href="#-6.27273,106.83271">West Pejaten</a></h2></section>
+            <section><h2><a href="#-6.23408,106.81351">West Rawa</a></h2><p><a href="#-6.23806,106.80831">Blok Q</a> · <a href="#-6.23538,106.81669">Blok S</a></p></section>
+            <section><h2><a href="#-6.12823,106.92499">West Semper</a></h2></section>
+            <section><h2><a href="#-6.30649,106.84710">West Tanjung</a></h2></section>
+            <section><h2><a href="#-6.23700,106.84790">West Tebet</a></h2></section>
+            <section><h2><a href="#-6.15742,106.77258">Wijaya Kusuma</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/singapore-sg">Singapore</a> · <a href="/neighborhoods/kuala-lumpur-my">Kuala Lumpur</a> · <a href="/neighborhoods/ho-chi-minh-city-vn">Ho Chi Minh City</a> · <a href="/neighborhoods/phnom-penh-kh">Phnom Penh</a> · <a href="/neighborhoods/bangkok-th">Bangkok</a> · <a href="/neighborhoods/vientiane-la">Vientiane</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>San Francisco Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 84 neighborhoods in San Francisco, California on one map, from Anza Vista to Yerba Buena Island. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/san-francisco-ca" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="San Francisco Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 84 neighborhoods in San Francisco, California on one map, from Anza Vista to Yerba Buena Island. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/san-francisco-ca" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">San Francisco</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">California, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-122.51774,37.70823,-122.35701,37.83378">
+        <p class="city-count">84 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 84, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#37.73538,-122.39063">Bayview-Hunters Point</a></h2><p><a href="#37.73065,-122.38353">Bayview-Hunters Point</a> · <a href="#37.73925,-122.39865">Silver Terrace</a> <span class="parts">(<a href="#37.74138,-122.39289">Bayview District</a>)</span></p></section>
+            <section><h2><a href="#37.74172,-122.41588">Bernal Heights</a></h2><p><a href="#37.73388,-122.42512">St. Mary&#39;s Park</a></p></section>
+            <section><h2><a href="#37.76189,-122.43788">Castro District</a></h2><p><a href="#37.76025,-122.43111">Castro District</a> · <a href="#37.76717,-122.43296">Duboce Triangle</a></p></section>
+            <section><h2><a href="#37.79533,-122.40740">Chinatown</a></h2></section>
+            <section><h2><a href="#37.71173,-122.43984">Crocker Amazon</a></h2></section>
+            <section><h2><a href="#37.74348,-122.44298">Diamond Heights</a></h2></section>
+            <section><h2><a href="#37.78470,-122.41526">Downtown</a></h2><p><a href="#37.77985,-122.41742">Civic Center</a> · <a href="#37.78431,-122.41705">Downtown</a> <span class="parts">(<a href="#37.78372,-122.41762">Little Saigon</a>)</span> · <a href="#37.78208,-122.42240">Hayes Valley</a> · <a href="#37.78804,-122.41419">Lower Nob Hill Apartment Hotel District</a> · <a href="#37.78400,-122.41176">Tenderloin</a> · <a href="#37.78821,-122.40915">Union Square</a></p></section>
+            <section><h2><a href="#37.79146,-122.39798">Financial District</a></h2></section>
+            <section><h2><a href="#37.79642,-122.46888">Fisherman&#39;s Wharf</a></h2><p><a href="#37.80578,-122.43008">Fisherman&#39;s Wharf</a> · <a href="#37.79471,-122.46858">Presidio of San Francisco</a></p></section>
+            <section><h2><a href="#37.73922,-122.45895">Forest Hill</a></h2><p><a href="#37.73052,-122.46607">Balboa Terrace</a> · <a href="#37.74698,-122.46316">Forest Hill</a> · <a href="#37.73510,-122.46752">St. Francis Wood</a> · <a href="#37.73877,-122.45586">West Portal</a> · <a href="#37.72789,-122.45736">Westwood Park</a> <span class="parts">(<a href="#37.72691,-122.46372">Mount Davidson Manor</a>)</span></p></section>
+            <section><h2><a href="#37.73792,-122.43169">Glen Park</a></h2></section>
+            <section><h2><a href="#37.77027,-122.44675">Haight-Ashbury</a></h2><p><a href="#37.76419,-122.44883">Cole Valley</a> · <a href="#37.77170,-122.44303">Haight-Ashbury</a></p></section>
+            <section><h2><a href="#37.78010,-122.46694">Inner Richmond</a></h2><p><a href="#37.77913,-122.46531">Inner Richmond</a> · <a href="#37.77723,-122.47508">Richmond District</a></p></section>
+            <section><h2><a href="#37.76100,-122.45831">Inner Sunset</a></h2><p><a href="#37.75893,-122.45862">Forest Knolls</a> · <a href="#37.75341,-122.47166">Golden Gate Heights</a></p></section>
+            <section><h2><a href="#37.72569,-122.48285">Lakeshore</a></h2></section>
+            <section><h2><a href="#37.80086,-122.43981">Marina District</a></h2><p><a href="#37.79773,-122.43765">Cow Hollow</a></p></section>
+            <section><h2><a href="#37.75624,-122.41544">Mission District</a></h2></section>
+            <section><h2><a href="#37.79280,-122.41761">Nob Hill</a></h2><p><a href="#37.79031,-122.42016">Polk Gulch</a></p></section>
+            <section><h2><a href="#37.74937,-122.43289">Noe Valley</a></h2></section>
+            <section><h2><a href="#37.80162,-122.40504">North Beach</a></h2><p><a href="#37.80642,-122.41352">North Beach</a> · <a href="#37.80097,-122.40289">Telegraph Hill</a></p></section>
+            <section><h2><a href="#37.71453,-122.46355">Ocean View</a></h2><p><a href="#37.72324,-122.46739">Ingleside Terraces</a> · <a href="#37.71429,-122.46007">Ocean View</a> <span class="parts">(<a href="#37.72083,-122.45439">Ingleside</a>)</span></p></section>
+            <section><h2><a href="#37.72698,-122.44304">Outer Mission</a></h2><p><a href="#37.72947,-122.44167">Sunnyside</a></p></section>
+            <section><h2><a href="#37.77825,-122.48546">Outer Richmond</a></h2></section>
+            <section><h2><a href="#37.75553,-122.48946">Outer Sunset</a></h2><p><a href="#37.76040,-122.50551">Outer Sunset</a> · <a href="#37.75554,-122.48927">Sunset District</a></p></section>
+            <section><h2><a href="#37.79237,-122.43586">Pacific Heights</a></h2></section>
+            <section><h2><a href="#37.74005,-122.49662">Parkside</a></h2></section>
+            <section><h2><a href="#37.72491,-122.42465">Portola</a></h2><p><a href="#37.72173,-122.43146">Excelsior District</a> · <a href="#37.72832,-122.40965">Portola</a></p></section>
+            <section><h2><a href="#37.75775,-122.39359">Potrero Hill</a></h2><p><a href="#37.75820,-122.38709">Dogpatch</a> <span class="parts">(<a href="#37.75831,-122.38482">Pier</a>)</span> · <a href="#37.76106,-122.39930">Potrero Hill</a> <span class="parts">(<a href="#37.75220,-122.39885">Potrero Terrace</a>)</span></p></section>
+            <section><h2><a href="#37.78626,-122.45315">Presidio Heights</a></h2><p><a href="#37.78437,-122.45070">Laurel Heights</a> <span class="parts">(<a href="#37.78448,-122.45737">Jordan Park</a>)</span> · <a href="#37.78870,-122.45296">Presidio Heights</a> · <a href="#37.78821,-122.46091">Presidio Terrace</a></p></section>
+            <section><h2><a href="#37.80069,-122.41894">Russian Hill</a></h2></section>
+            <section><h2><a href="#37.78415,-122.49452">Seacliff</a></h2><p><a href="#37.78828,-122.48615">Sea Cliff</a> · <a href="#37.78410,-122.49453">Seacliff</a></p></section>
+            <section><h2><a href="#37.77646,-122.40118">South Of Market</a></h2><p><a href="#37.77046,-122.39105">Mission Bay</a> · <a href="#37.78190,-122.39146">Rincon Hill</a> <span class="parts">(<a href="#37.78125,-122.39350">South Beach</a>)</span> · <a href="#37.77820,-122.40587">South of Market</a> <span class="parts">(<a href="#37.77406,-122.41226">West SoMa</a>)</span></p></section>
+            <section><h2><a href="#37.75169,-122.44939">Twin Peaks</a></h2><p><a href="#37.74904,-122.45535">Midtown Terrace</a></p></section>
+            <section><h2><a href="#37.71476,-122.40693">Visitacion Valley</a></h2><p><a href="#37.71081,-122.39896">Little Hollywood</a> · <a href="#37.71668,-122.40722">Visitacion Valley</a> <span class="parts">(<a href="#37.70899,-122.41879">Bayshore</a>)</span></p></section>
+            <section><h2><a href="#37.78240,-122.43988">Western Addition</a></h2><p><a href="#37.78003,-122.44265">Anza Vista</a> <span class="parts">(<a href="#37.77727,-122.44249">North of Panhandle</a>)</span> · <a href="#37.78233,-122.43399">Fillmore District</a> · <a href="#37.78614,-122.42713">Japantown</a> · <a href="#37.78625,-122.43667">Lower Pacific Heights</a> · <a href="#37.77556,-122.42927">Western Addition</a></p></section>
+            <section><h2><a href="#37.82511,-122.37133">Yerba Buena Island</a></h2><p><a href="#37.82664,-122.37328">Treasure Island</a> · <a href="#37.81028,-122.36461">Yerba Buena Island</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/berkeley-ca">Berkeley</a> · <a href="/neighborhoods/oakland-ca">Oakland</a> · <a href="/neighborhoods/richmond-ca">Richmond</a> · <a href="/neighborhoods/san-mateo-ca">San Mateo</a> · <a href="/neighborhoods/hayward-ca">Hayward</a> · <a href="/neighborhoods/fremont-ca">Fremont</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

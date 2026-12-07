@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kolkata Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 182 neighborhoods in Kolkata, India on one map, from AA Block to Watgunge. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/kolkata-in" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Kolkata Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 182 neighborhoods in Kolkata, India on one map, from AA Block to Watgunge. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/kolkata-in" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Kolkata</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">West Bengal, India</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="88.24219,22.43353,88.45895,22.63257">
+        <p class="city-count">182 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 182, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#22.52745,88.33439">Alipore</a></h2></section>
+            <section><h2><a href="#22.49107,88.37073">Ananda Pally</a></h2></section>
+            <section><h2><a href="#22.48798,88.36075">Arabinda Nagar</a></h2></section>
+            <section><h2><a href="#22.48368,88.34360">Ashok Nagar</a></h2><p><a href="#22.48517,88.34722">Ashok Nagar</a> · <a href="#22.48348,88.34287">Kudghat</a></p></section>
+            <section><h2><a href="#22.48358,88.35524">Aswini Nagar</a></h2><p><a href="#22.48227,88.35831">Aswini Nagar</a> · <a href="#22.48305,88.35504">Ranikuthi</a></p></section>
+            <section><h2><a href="#22.48090,88.41179">Atghara</a></h2></section>
+            <section><h2><a href="#22.48818,88.35452">Azadgarh</a></h2></section>
+            <section><h2><a href="#22.57168,88.34936">B. B. D. Bagh</a></h2></section>
+            <section><h2><a href="#22.59959,88.36305">Bag Bazar</a></h2><p><a href="#22.59959,88.36305">Bag Bazar</a> · <a href="#22.60312,88.36622">Bagbazar</a></p></section>
+            <section><h2><a href="#22.48000,88.37993">Baghajatin</a></h2><p><a href="#22.47643,88.37201">Baghajatin</a> · <a href="#22.47727,88.38247">Baishnabghata Patuli Township</a> · <a href="#22.48836,88.38838">Chak Garia</a></p></section>
+            <section><h2><a href="#22.57492,88.37071">Baitakkhana North</a></h2><p><a href="#22.57470,88.37040">Baitakkhana North</a> · <a href="#22.57402,88.37396">Rajabazar</a></p></section>
+            <section><h2><a href="#22.56985,88.36817">Baithakkhana</a></h2><p><a href="#22.57094,88.36786">Baithakkhana</a> · <a href="#22.56831,88.36860">Entally</a></p></section>
+            <section><h2><a href="#22.52408,88.36713">Ballygunge</a></h2></section>
+            <section><h2><a href="#22.48754,88.37188">Bapuji Nagar</a></h2></section>
+            <section><h2><a href="#22.57956,88.35158">Bara Bazar</a></h2></section>
+            <section><h2><a href="#22.46178,88.37184">Barhans Fartabad</a></h2><p><a href="#22.46521,88.38340">Barhans Fartabad</a> · <a href="#22.46178,88.37184">Naktala</a> <span class="parts">(<a href="#22.46169,88.37157">Brahmapur</a>)</span></p></section>
+            <section><h2><a href="#22.50073,88.31279">Behala</a></h2></section>
+            <section><h2><a href="#22.54779,88.36858">Beniapukur</a></h2></section>
+            <section><h2><a href="#22.49263,88.36660">Bidhanpally</a></h2></section>
+            <section><h2><a href="#22.48324,88.36695">Bijoygarh</a></h2></section>
+            <section><h2><a href="#22.49885,88.35987">Bikramgarh</a></h2></section>
+            <section><h2><a href="#22.57558,88.36573">Bow Bazar North</a></h2></section>
+            <section><h2><a href="#22.57160,88.36412">Bowbazar</a></h2></section>
+            <section><h2><a href="#22.57349,88.36018">Central Avenue 2</a></h2></section>
+            <section><h2><a href="#22.52233,88.40936">Chak Kolarkhal</a></h2><p><a href="#22.51911,88.40713">Anandapur</a> · <a href="#22.51874,88.44567">Chak Kolarkhal</a></p></section>
+            <section><h2><a href="#22.45011,88.32825">Chak Ramnagar</a></h2></section>
+            <section><h2><a href="#22.45660,88.31948">Chak Thakurani</a></h2></section>
+            <section><h2><a href="#22.56307,88.36041">Chandni Chowk</a></h2></section>
+            <section><h2><a href="#22.56544,88.36629">Chandni Chowk East</a></h2></section>
+            <section><h2><a href="#22.50448,88.34833">Charu Market Area</a></h2></section>
+            <section><h2><a href="#22.51201,88.33713">Chetla</a></h2></section>
+            <section><h2><a href="#22.62932,88.36831">Chitpur</a></h2></section>
+            <section><h2><a href="#22.60603,88.37293">Chitpur North</a></h2></section>
+            <section><h2><a href="#22.58095,88.37762">Circular Canal</a></h2></section>
+            <section><h2><a href="#22.57993,88.37121">City College</a></h2></section>
+            <section><h2><a href="#22.62826,88.37511">Cossipore</a></h2></section>
+            <section><h2><a href="#22.51350,88.36604">Dhakuria</a></h2></section>
+            <section><h2><a href="#22.55798,88.35355">Dharmatala</a></h2></section>
+            <section><h2><a href="#22.55633,88.36973">Entali</a></h2></section>
+            <section><h2><a href="#22.56549,88.34918">Esplanade</a></h2><p><a href="#22.56633,88.35396">Bow Barracks</a> · <a href="#22.56573,88.34292">Esplanade</a></p></section>
+            <section><h2><a href="#22.47732,88.39583">Garagacha</a></h2><p><a href="#22.47175,88.39374">Garagacha</a> · <a href="#22.47914,88.39753">Panchasayar</a> · <a href="#22.47705,88.40421">Srinagar</a></p></section>
+            <section><h2><a href="#22.47149,88.38991">Garia</a></h2></section>
+            <section><h2><a href="#22.58790,88.36513">Girish Park</a></h2></section>
+            <section><h2><a href="#22.49200,88.36256">Golf Green</a></h2></section>
+            <section><h2><a href="#22.44268,88.32292">Gopalnagar</a></h2></section>
+            <section><h2><a href="#22.44913,88.29508">Hanspukuria</a></h2></section>
+            <section><h2><a href="#22.47038,88.33303">Haridevpur</a></h2><p><a href="#22.46760,88.33966">Kewrapukur</a> · <a href="#22.48131,88.33342">Paschim Putiary</a></p></section>
+            <section><h2><a href="#22.52863,88.34930">Hazra</a></h2></section>
+            <section><h2><a href="#22.54211,88.34517">Ho Chi Minh Sarani</a></h2></section>
+            <section><h2><a href="#22.49889,88.37523">Jadavpur</a></h2><p><a href="#22.49418,88.37346">Garfa</a> · <a href="#22.49496,88.36998">Jadavpur</a> · <a href="#22.49847,88.37913">Santoshpur</a></p></section>
+            <section><h2><a href="#22.50146,88.40511">Jagatipata</a></h2></section>
+            <section><h2><a href="#22.58503,88.35238">Jagganath Ghat</a></h2></section>
+            <section><h2><a href="#22.45025,88.33645">Jiadargot</a></h2></section>
+            <section><h2><a href="#22.50594,88.36293">Jodhpur Park</a></h2><p><a href="#22.50643,88.36360">Jodhpur Park</a> · <a href="#22.50578,88.35619">Lake Gardens</a></p></section>
+            <section><h2><a href="#22.44798,88.30435">Joka</a></h2></section>
+            <section><h2><a href="#22.58426,88.35646">Jorasanko</a></h2></section>
+            <section><h2><a href="#22.58103,88.35923">Jorasanko East</a></h2></section>
+            <section><h2><a href="#22.58902,88.35868">Jorasanko North</a></h2><p><a href="#22.59136,88.35476">Jorasanko North</a> · <a href="#22.58801,88.36048">Sonagachi</a></p></section>
+            <section><h2><a href="#22.43565,88.34776">Joykrishnapur Chairi</a></h2></section>
+            <section><h2><a href="#22.49336,88.34813">Jubilee Park</a></h2></section>
+            <section><h2><a href="#22.51579,88.32852">Kala Bagan</a></h2></section>
+            <section><h2><a href="#22.51302,88.34745">Kalighat</a></h2></section>
+            <section><h2><a href="#22.45051,88.31633">Kalua</a></h2></section>
+            <section><h2><a href="#22.50813,88.41052">Karimpur</a></h2></section>
+            <section><h2><a href="#22.50708,88.38816">Kasbah North</a></h2><p><a href="#22.50723,88.38009">Kabardanga</a> · <a href="#22.51728,88.38344">Kasba</a> · <a href="#22.51527,88.37568">Kasbah North</a> · <a href="#22.50748,88.39072">Nandi Bagan</a> <span class="parts">(<a href="#22.51257,88.38212">Ruby Park</a>, <a href="#22.51177,88.38505">Ruby Park East</a>)</span></p></section>
+            <section><h2><a href="#22.49940,88.36365">Katju Nagar</a></h2></section>
+            <section><h2><a href="#22.53201,88.31946">Kidderpore</a></h2><p><a href="#22.53681,88.32965">Ekbalpur</a> · <a href="#22.53075,88.30566">Kidderpore</a></p></section>
+            <section><h2><a href="#22.45886,88.33692">Krishnanagar</a></h2></section>
+            <section><h2><a href="#22.52995,88.38420">Kushtia</a></h2><p><a href="#22.52336,88.37744">Kushtia</a> · <a href="#22.53231,88.37784">Picnic Garden</a> · <a href="#22.51719,88.39662">Tiljala</a> · <a href="#22.53806,88.39015">Topsia</a></p></section>
+            <section><h2><a href="#22.58029,88.36326">Machua Bazar</a></h2></section>
+            <section><h2><a href="#22.58388,88.36198">Machua Bazar North</a></h2></section>
+            <section><h2><a href="#22.49499,88.35533">Madar Tala Colony</a></h2></section>
+            <section><h2><a href="#22.43825,88.34344">Magurkhali</a></h2></section>
+            <section><h2><a href="#22.54394,88.33672">Maidan</a></h2></section>
+            <section><h2><a href="#22.53850,88.41679">Makaltala</a></h2></section>
+            <section><h2><a href="#22.58854,88.38473">Maniktala</a></h2></section>
+            <section><h2><a href="#22.51833,88.35531">Manoharpukur</a></h2></section>
+            <section><h2><a href="#22.54648,88.26615">Metiabruz</a></h2><p><a href="#22.55268,88.24964">Badartala</a> · <a href="#22.54540,88.26085">Bartala</a> · <a href="#22.54345,88.28549">Metiabruz</a> · <a href="#22.55156,88.26899">Rajabagan</a> · <a href="#22.54264,88.31310">South Eastern Railway Colony</a> <span class="parts">(<a href="#22.54204,88.31123">BNR South Colony</a>)</span></p></section>
+            <section><h2><a href="#22.55200,88.40520">Milan Nagar</a></h2></section>
+            <section><h2><a href="#22.51960,88.31711">Mominpur</a></h2><p><a href="#22.52259,88.32205">Mominpur</a> · <a href="#22.52026,88.31137">Taratala</a></p></section>
+            <section><h2><a href="#22.47669,88.34771">Moore Avenue</a></h2><p><a href="#22.47676,88.34684">Purba Putiary</a></p></section>
+            <section><h2><a href="#22.49068,88.40194">Mukundapur</a></h2><p><a href="#22.48813,88.39885">Ajoy Nagar</a> · <a href="#22.48796,88.40827">Mukundapur</a> · <a href="#22.49644,88.39522">Survey Park</a></p></section>
+            <section><h2><a href="#22.57212,88.39068">Narkeldanga</a></h2><p><a href="#22.56990,88.38284">Beliaghata</a> · <a href="#22.57617,88.38274">Narkeldanga</a> · <a href="#22.57358,88.39283">Phoolbagan</a> <span class="parts">(<a href="#22.59171,88.39275">AA Block</a>, <a href="#22.58766,88.39468">BA Block</a>, <a href="#22.58737,88.39789">CA Block</a>, <a href="#22.58280,88.39539">DA Block</a>, <a href="#22.58075,88.40120">EA Block</a>, <a href="#22.57537,88.39800">FA Block</a>, <a href="#22.56409,88.40419">KA Block</a>, <a href="#22.56032,88.40962">LA Block</a>)</span></p></section>
+            <section><h2><a href="#22.54841,88.40904">Nawabhanga</a></h2></section>
+            <section><h2><a href="#22.48709,88.34920">Nehru Colony</a></h2></section>
+            <section><h2><a href="#22.61327,88.38594">Paikpara</a></h2><p><a href="#22.61972,88.38613">Paikpara</a> <span class="parts">(<a href="#22.61673,88.39091">Paik Para</a>)</span> · <a href="#22.60919,88.38054">Tala</a></p></section>
+            <section><h2><a href="#22.53695,88.36928">Park Circus</a></h2></section>
+            <section><h2><a href="#22.50057,88.36658">Poddar Nagar</a></h2></section>
+            <section><h2><a href="#22.45959,88.30857">Purba Barisha</a></h2></section>
+            <section><h2><a href="#22.50030,88.35524">Rajendra Prasad Colony</a></h2></section>
+            <section><h2><a href="#22.46184,88.32470">Ramchandrapur</a></h2></section>
+            <section><h2><a href="#22.44462,88.34217">Ramjibanpur</a></h2></section>
+            <section><h2><a href="#22.45948,88.34862">Ramkantapur</a></h2></section>
+            <section><h2><a href="#22.44720,88.34908">Rania</a></h2></section>
+            <section><h2><a href="#22.48663,88.35283">Regent Colony</a></h2></section>
+            <section><h2><a href="#22.48823,88.35713">Regent Park</a></h2></section>
+            <section><h2><a href="#22.54861,88.35816">Ripon Street</a></h2><p><a href="#22.54406,88.36132">Mallick Bazaar</a></p></section>
+            <section><h2><a href="#22.44343,88.33247">Sajnaberia</a></h2></section>
+            <section><h2><a href="#22.48399,88.36222">Samajgarh</a></h2></section>
+            <section><h2><a href="#22.47556,88.29124">Sarsuna</a></h2><p><a href="#22.46026,88.29433">Dakshin Behala</a> <span class="parts">(<a href="#22.46497,88.28902">Paschim Barisha</a>)</span> · <a href="#22.47488,88.28404">Sarsuna</a></p></section>
+            <section><h2><a href="#22.56682,88.37450">Sealdah</a></h2></section>
+            <section><h2><a href="#22.58589,88.37046">Sealdah North</a></h2></section>
+            <section><h2><a href="#22.49037,88.36762">Shaktigarh</a></h2></section>
+            <section><h2><a href="#22.47138,88.35799">Shanti Nagar</a></h2><p><a href="#22.46946,88.35813">Bansdroni</a> · <a href="#22.47836,88.35908">Shanti Nagar</a></p></section>
+            <section><h2><a href="#22.48971,88.34662">Shantigarh</a></h2></section>
+            <section><h2><a href="#22.48391,88.27999">Shibrampur</a></h2></section>
+            <section><h2><a href="#22.59427,88.36058">Shobha Bazar</a></h2></section>
+            <section><h2><a href="#22.59209,88.36816">Shobha Bazar East</a></h2><p><a href="#22.59045,88.37069">Burtolla</a> · <a href="#22.59257,88.36717">Shobha Bazar East</a></p></section>
+            <section><h2><a href="#22.59803,88.37489">Shyam Bazar</a></h2><p><a href="#22.59815,88.37527">Hatibagan</a> · <a href="#22.59612,88.36634">Shobhabazar</a> · <a href="#22.59597,88.36919">Shyam Bazar</a> · <a href="#22.59805,88.36826">Shyambazar</a> · <a href="#22.59950,88.36889">Shyampukur</a> · <a href="#22.59743,88.36643">Sutanuti</a></p></section>
+            <section><h2><a href="#22.58980,88.37646">Simla</a></h2></section>
+            <section><h2><a href="#22.55764,88.36246">Tal Tala</a></h2><p><a href="#22.55931,88.35916">Janbazar</a> · <a href="#22.55744,88.36277">Tal Tala</a></p></section>
+            <section><h2><a href="#22.55297,88.38961">Tangra North</a></h2></section>
+            <section><h2><a href="#22.46921,88.30595">Thakurpukur</a></h2><p><a href="#22.47719,88.30799">Barisha</a> · <a href="#22.46475,88.31373">Thakurpukur</a></p></section>
+            <section><h2><a href="#22.57562,88.35510">Tiretta</a></h2><p><a href="#22.57748,88.35835">Tiretta</a> · <a href="#22.57524,88.35447">Tiretta Bazaar</a></p></section>
+            <section><h2><a href="#22.49755,88.33952">Tollygunge</a></h2></section>
+            <section><h2><a href="#22.59961,88.38595">Ultadanga</a></h2></section>
+            <section><h2><a href="#22.48365,88.35094">Vivekanada Nagar</a></h2></section>
+            <section><h2><a href="#22.54559,88.32579">Watganj</a></h2><p><a href="#22.54716,88.32759">Hastings</a> · <a href="#22.54152,88.32101">Watganj</a> · <a href="#22.54635,88.32342">Watgunge</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/dhaka-bd">Dhaka</a> · <a href="/neighborhoods/kathmandu-np">Kathmandu</a> · <a href="/neighborhoods/delhi-in">Delhi</a> · <a href="/neighborhoods/bengaluru-in">Bengaluru</a> · <a href="/neighborhoods/vientiane-la">Vientiane</a> · <a href="/neighborhoods/bangkok-th">Bangkok</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

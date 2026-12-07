@@ -219,7 +219,7 @@ export async function localMaps(dir) {
 /** The city maps on AWS: [{meta, data}], each downloaded once per build date (with --cache). */
 const cacheName = (meta) => `${meta.id}@${(meta.built || 'x').replace(/[^\w.-]/g, '')}.json`.replace(/[/\\]/g, '_');
 
-async function remoteMaps(base, cache) {
+export async function remoteMaps(base, cache) {
   const index = await (await fetchOk(new URL('index.json', base))).json();
   if (cache) await mkdir(cache, { recursive: true });
   const out = [];
@@ -256,7 +256,7 @@ async function remoteMaps(base, cache) {
 }
 
 /** One list, the newer build of a city that's in both. */
-function mergeMaps(a, b) {
+export function mergeMaps(a, b) {
   const by = new Map();
   for (const m of [...a, ...b]) {
     const had = by.get(m.meta.id);

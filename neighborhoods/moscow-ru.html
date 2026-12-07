@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Moscow Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 191 neighborhoods in Moscow, Russia on one map, from Aeroport to Zyuzino. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/moscow-ru" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Moscow Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 191 neighborhoods in Moscow, Russia on one map, from Aeroport to Zyuzino. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/moscow-ru" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Moscow</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Russia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="37.2905,55.51668,37.96743,55.95777">
+        <p class="city-count">191 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 191, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#55.61762,37.59023">Biryulyovo Zapadnoye District</a></h2><p><a href="#55.69259,37.58339">Akademichesky</a> · <a href="#55.55027,37.58299">Butovo</a> · <a href="#55.53828,37.52030">Chernevo</a> · <a href="#55.61930,37.59207">Chertanovo</a> · <a href="#55.63028,37.56552">Chertanovo Severnoye</a> · <a href="#55.61530,37.62147">Chertanovo Tsentralnoye</a> · <a href="#55.59395,37.57599">Chertanovo Yuzhnoye</a> · <a href="#55.65836,37.55694">Cheryomushki</a> · <a href="#55.72393,37.64004">Danilovsky</a> · <a href="#55.70897,37.60451">Donskoy</a> · <a href="#55.70299,37.56455">Gagarinsky</a> · <a href="#55.53123,37.49442">Gubkino</a> · <a href="#55.62180,37.52684">Konkovo</a> <span class="parts">(<a href="#55.62175,37.52687">Uzkoye</a>)</span> · <a href="#55.67591,37.58904">Kotlovka</a> · <a href="#55.65548,37.63014">Nagorny</a> · <a href="#55.54014,37.57840">Novodrozhzhino</a> · <a href="#55.65658,37.52068">Obruchevsky</a> · <a href="#55.56868,37.57323">Severnoye Butovo</a> · <a href="#55.63013,37.49404">Tyoply Stan</a> · <a href="#55.73459,37.61514">Yakimanka</a> · <a href="#55.60253,37.51661">Yasenevo</a> · <a href="#55.53863,37.55710">Yuzhnoye Butovo</a> · <a href="#55.57852,37.67199">Zagorye</a> <span class="parts">(<a href="#55.60198,37.66064">Biryulyovo</a>)</span> · <a href="#55.73779,37.63478">Zamoskvorechye</a> · <a href="#55.65387,37.58829">Zyuzino</a> · <a href="#55.53680,37.48473">квартал 192</a></p></section>
+            <section><h2><a href="#55.88623,37.38961">Kurkino District</a></h2><p><a href="#55.88623,37.38961">Планерная</a></p></section>
+            <section><h2><a href="#55.79571,37.51765">Mitino District</a></h2><p><a href="#55.80510,37.53752">Aeroport</a> · <a href="#55.78222,37.56176">Begovoy</a> · <a href="#55.83876,37.40130">Brattsevo</a> <span class="parts">(<a href="#55.83214,37.39306">Spas</a>)</span> · <a href="#55.78771,37.33682">Gol’yovo</a> · <a href="#55.78930,37.52661">Khodynka Field</a> · <a href="#55.77815,37.47544">Khoroshyovo-Mnyovniki</a> <span class="parts">(<a href="#55.74720,37.45457">Nizhnie Mnyovniki Street</a>, <a href="#55.75972,37.51886">Shelepikha</a>)</span> · <a href="#55.77160,37.52676">Khoroshyovsky</a> · <a href="#55.83194,37.52175">Koptevo</a> · <a href="#55.84247,37.37026">Novobratsevsky</a> · <a href="#55.82078,37.43162">Pokrovskoye-Streshnevo</a> · <a href="#55.76378,37.57922">Presnensky</a> · <a href="#55.77500,37.34364">Rublevo</a> · <a href="#55.79969,37.58046">Savyolovsky</a> · <a href="#55.78191,37.41600">Serebryany Bor</a> · <a href="#55.86189,37.42754">Severnoye Tushino</a> <span class="parts">(<a href="#55.86832,37.44212">Alyoshkino</a>)</span> · <a href="#55.79913,37.46411">Shchukino</a> <span class="parts">(<a href="#55.79297,37.47478">October Field</a>)</span> · <a href="#55.80415,37.49707">Sokol</a> · <a href="#55.82318,37.55139">Timiryazevsky</a> · <a href="#55.83217,37.45516">Tushino</a> · <a href="#55.82041,37.48123">Voykovsky</a> · <a href="#55.84346,37.44376">Yuzhnoye Tushino</a></p></section>
+            <section><h2><a href="#55.93680,37.38098">Molzhaninovsky District</a></h2><p><a href="#55.93680,37.38098">Novopodrezkovo</a> <span class="parts">(<a href="#55.92822,37.37279">Filino</a>)</span></p></section>
+            <section><h2><a href="#55.68190,37.48218">Novo-Peredelkino District</a></h2><p><a href="#55.71447,37.46482">Davydkovo</a> · <a href="#55.73881,37.54864">Dorogomilovo</a> · <a href="#55.74506,37.50807">Fili</a> <span class="parts">(<a href="#55.76548,37.48612">Filyovsky Boulevard</a>)</span> · <a href="#55.73286,37.46999">Fili-Davydkovo</a> · <a href="#55.75413,37.49033">Filyovsky Park</a> · <a href="#55.76286,37.42220">Krylatskoe</a> · <a href="#55.74179,37.39327">Kuntsevo</a> · <a href="#55.67991,37.52353">Lomonosovsky</a> · <a href="#55.71652,37.40399">Mozhaisky</a> · <a href="#55.70036,37.37277">Novoivanovskoe</a> · <a href="#55.69165,37.44192">Ochakovo-Matveyevskoye</a> <span class="parts">(<a href="#55.67780,37.45327">Ochakovo</a>)</span> · <a href="#55.67082,37.49939">Prospekt Vernadskogo</a> · <a href="#55.70299,37.50052">Ramenki</a> <span class="parts">(<a href="#55.70545,37.47695">Matveyevskoye</a>, <a href="#55.71243,37.48561">Жилой комплекс West Garden</a>)</span> · <a href="#55.68157,37.35268">Skolkovo</a> · <a href="#55.69658,37.35263">Skolkovo Innovation Center</a> · <a href="#55.64530,37.37418">Solntsevo</a> <span class="parts">(<a href="#55.63475,37.40410">квартал 32</a>)</span> · <a href="#55.70649,37.53799">Sparrow Hills</a> <span class="parts">(<a href="#55.70173,37.53283">Leninskie Gory</a>)</span> · <a href="#55.80611,37.40356">Strogino</a> <span class="parts">(<a href="#55.77532,37.38614">Troitse-Lykovo</a>)</span> · <a href="#55.65937,37.46203">Troparyovo-Nikulino</a></p></section>
+            <section><h2><a href="#55.61799,37.73197">Orekhovo-Borisovo Yuzhnoye District</a></h2><p><a href="#55.59267,37.69538">Biryulovo Vostochnoye</a> · <a href="#55.63435,37.76673">Brateyevo</a> · <a href="#55.64260,37.66436">Moskvorechye-Saburovo</a> · <a href="#55.67128,37.65110">Nagatino-Sadovniki</a> <span class="parts">(<a href="#55.67555,37.67403">Nagatino</a>)</span> · <a href="#55.68802,37.68923">Nagatinsky Zaton</a> · <a href="#55.61389,37.70537">Orekhovo-Borisovo Severnoye</a> · <a href="#55.62935,37.67629">Tsaritsyno</a> · <a href="#55.59156,37.72938">village of Sovkhoza imeni Lenina</a> · <a href="#55.61407,37.74146">Zyablikovo</a> <span class="parts">(<a href="#55.63266,37.72973">Borisovo</a>, <a href="#55.61860,37.72178">Orekhovo-Borisovo Severnoye District</a>)</span></p></section>
+            <section><h2><a href="#55.72945,37.77563">микрорайон 1 Мая</a></h2><p><a href="#55.74608,37.88381">10-й микрорайон</a> <span class="parts">(<a href="#55.74608,37.88381">9-й микрорайон</a>)</span> · <a href="#55.80822,37.65837">Alexeyevsky</a> · <a href="#55.88130,37.58215">Altufyevsky</a> · <a href="#55.74572,37.59572">Arbat</a> · <a href="#55.86636,37.66547">Babushkinsky</a> · <a href="#55.76658,37.66608">Basmanny</a> · <a href="#55.86578,37.56739">Beskudnikovsky</a> <span class="parts">(<a href="#55.84566,37.56802">Nizhniye Likhobory</a>, <a href="#55.85175,37.55149">Verkhniye Likhobory</a>)</span> · <a href="#55.89855,37.60028">Bibirevo</a> · <a href="#55.81552,37.71018">Bogorodskoye</a> · <a href="#55.88544,37.49511">Businovo</a> · <a href="#55.81543,37.59211">Butyrsky</a> · <a href="#55.79991,37.73333">Cherkizovo</a> · <a href="#55.89540,37.52788">Dmitrovskiy</a> · <a href="#55.77375,37.69481">German Quarter</a> · <a href="#55.84588,37.50056">Golovinsky</a> · <a href="#55.82051,37.82265">Golyanovo</a> · <a href="#55.95205,37.54286">Gribki</a> · <a href="#55.76306,37.83280">Ivanovskoye</a> · <a href="#55.79589,37.78106">Izmaylovo</a> · <a href="#55.79462,37.75774">Izmaylovo Estate</a> · <a href="#55.64722,37.80586">Kapotnya</a> · <a href="#55.72300,37.57479">Khamovniki</a> <span class="parts">(<a href="#55.71648,37.55637">Luzhniki</a>, <a href="#55.73971,37.58087">Plyushchikha</a>)</span> · <a href="#55.75299,37.64581">Khitrovka</a> <span class="parts">(<a href="#55.75582,37.64219">Ivanovskaya Gorka</a>)</span> · <a href="#55.86473,37.49234">Khovrino</a> · <a href="#55.76151,37.62768">Kitay-gorod</a> · <a href="#55.71845,37.85671">Kosino</a> · <a href="#55.71532,37.92374">Kosino-Ukhtomsky</a> <span class="parts">(<a href="#55.68592,37.94039">Luberetskie Polya</a>)</span> · <a href="#55.69649,37.64249">Kozhukhovo</a> · <a href="#55.78115,37.65581">Krasnoselsky</a> · <a href="#55.65967,37.69169">Kuryanovo</a> · <a href="#55.73190,37.79481">Kuskovo</a> · <a href="#55.69391,37.77889">Kuzminki</a> · <a href="#55.75645,37.70547">Lefortovo</a> · <a href="#55.87184,37.47140">Levoberezhny</a> · <a href="#55.90401,37.57524">Lianozovo</a> · <a href="#55.88055,37.69090">Losinoostrovsky</a> · <a href="#55.67069,37.77091">Lyublino</a> · <a href="#55.83663,37.59444">Marfino</a> <span class="parts">(<a href="#55.84128,37.59718">Ostankino</a>)</span> · <a href="#55.79485,37.61150">Maryina Roshcha</a> · <a href="#55.65306,37.73039">Maryino</a> · <a href="#55.78318,37.62556">Meshchansky</a> · <a href="#55.81452,37.75746">Metrogorodok</a> · <a href="#55.73382,37.72085">Nizhegorodsky</a> <span class="parts">(<a href="#55.74148,37.71782">Dangauerovka</a>, <a href="#55.73617,37.74097">Karacharovo</a>)</span> · <a href="#55.75156,37.80693">Novogireyevo</a> · <a href="#55.73804,37.85307">Novokosino</a> <span class="parts">(<a href="#55.74531,37.84214">8-й микрорайон</a>)</span> · <a href="#55.83040,37.62609">Ostankinsky</a> · <a href="#55.86116,37.60562">Otradnoye</a> · <a href="#55.68432,37.72346">Pechatniki</a> · <a href="#55.74900,37.76464">Perovo</a> · <a href="#55.78706,37.70846">Preobrazhenskoye</a> · <a href="#55.83174,37.66161">Rostokino</a> · <a href="#55.71820,37.77125">Ryazansky</a> · <a href="#55.80670,37.80820">Severnoye Izmaylovo</a> · <a href="#55.88892,37.65206">Severnoye Medvedkovo</a> · <a href="#55.93254,37.54283">Severny</a> · <a href="#55.77101,37.74071">Sokolinaya Gora</a> · <a href="#55.78838,37.68760">Sokolniki</a> · <a href="#55.85379,37.64023">Sviblovo</a> · <a href="#55.74447,37.67337">Tagansky</a> · <a href="#55.70451,37.73646">Tekstilshchiki</a> · <a href="#55.76848,37.61110">Tverskoy</a> · <a href="#55.70331,37.87108">Ukhtomskaya</a> · <a href="#55.73137,37.82619">Veshnyaki</a> · <a href="#55.88549,37.55363">Vostochnoye Degunino</a> · <a href="#55.79860,37.82831">Vostochnoye Izmaylovo</a> · <a href="#55.69963,37.83128">Vykhino-Zhulebino</a> <span class="parts">(<a href="#55.71165,37.80755">Vykhino</a>, <a href="#55.68496,37.85394">Zhulebino</a>)</span> · <a href="#55.85153,37.72199">Yaroslavsky</a> <span class="parts">(<a href="#55.84926,37.73354">Chernitsino</a>)</span> · <a href="#55.72049,37.67582">Yuzhnoportovy</a> · <a href="#55.77772,37.79612">Yuzhnoye Izmaylovo</a> · <a href="#55.87826,37.62439">Yuzhnoye Medvedkovo</a> · <a href="#55.87520,37.52001">Zapadnoye Degunino</a> · <a href="#55.72610,37.55587">квартал 532</a> · <a href="#55.72893,37.56722">квартал 533</a> · <a href="#55.73402,37.56922">квартал 538</a> · <a href="#55.77507,37.84046">Микрорайон 6А</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/kharkiv-ua">Kharkiv</a> · <a href="/neighborhoods/saint-petersburg-ru">Saint Petersburg</a> · <a href="/neighborhoods/minsk-by">Minsk</a> · <a href="/neighborhoods/kyiv-ua">Kyiv</a> · <a href="/neighborhoods/vilnius-lt">Vilnius</a> · <a href="/neighborhoods/helsinki-fi">Helsinki</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

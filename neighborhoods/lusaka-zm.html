@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lusaka Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 72 neighborhoods in Lusaka, Zambia on one map, from Avondale to Woodlands Extension. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/lusaka-zm" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Lusaka Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 72 neighborhoods in Lusaka, Zambia on one map, from Avondale to Woodlands Extension. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/lusaka-zm" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Lusaka</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Lusaka Province, Zambia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="28.20467,-15.58584,28.47243,-15.26553">
+        <p class="city-count">72 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 72, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#-15.37876,28.38971">Avondale</a></h2></section>
+            <section><h2><a href="#-15.41885,28.30550">Cathedral Hill</a></h2></section>
+            <section><h2><a href="#-15.40831,28.41774">Chainda</a></h2></section>
+            <section><h2><a href="#-15.38292,28.29021">Chaisa</a></h2></section>
+            <section><h2><a href="#-15.35575,28.38865">Chakunkula</a></h2></section>
+            <section><h2><a href="#-15.47509,28.35655">Chalala</a></h2></section>
+            <section><h2><a href="#-15.33633,28.35014">Chamba Valley</a></h2></section>
+            <section><h2><a href="#-15.47051,28.33175">Chandamali</a></h2></section>
+            <section><h2><a href="#-15.45875,28.27528">Chawama</a></h2></section>
+            <section><h2><a href="#-15.36889,28.39108">Chelston</a></h2></section>
+            <section><h2><a href="#-15.42687,28.26700">Chibolya</a></h2></section>
+            <section><h2><a href="#-15.56415,28.28680">Chilanga</a></h2></section>
+            <section><h2><a href="#-15.44636,28.33272">Chilenje</a></h2></section>
+            <section><h2><a href="#-15.45417,28.33517">Chilenje South</a></h2></section>
+            <section><h2><a href="#-15.35388,28.29026">Chipata</a></h2></section>
+            <section><h2><a href="#-15.39134,28.30047">Chiwala Mambwe</a></h2></section>
+            <section><h2><a href="#-15.36836,28.34008">Chudleigh</a></h2></section>
+            <section><h2><a href="#-15.35004,28.23272">Chunga</a></h2></section>
+            <section><h2><a href="#-15.39635,28.28776">Emmasdale</a></h2></section>
+            <section><h2><a href="#-15.41692,28.29395">Fairview</a></h2></section>
+            <section><h2><a href="#-15.44688,28.28386">Frank</a></h2></section>
+            <section><h2><a href="#-15.38655,28.22636">George</a></h2></section>
+            <section><h2><a href="#-15.39421,28.33391">Handsworth Park</a></h2></section>
+            <section><h2><a href="#-15.40659,28.34752">Helen Kaunda</a></h2></section>
+            <section><h2><a href="#-15.42122,28.36575">Ibex Hill</a></h2></section>
+            <section><h2><a href="#-15.39509,28.25820">Industrial Area</a></h2></section>
+            <section><h2><a href="#-15.47429,28.30460">Jack</a></h2></section>
+            <section><h2><a href="#-15.48905,28.27222">John Howard</a></h2></section>
+            <section><h2><a href="#-15.44022,28.24508">John Laing</a></h2></section>
+            <section><h2><a href="#-15.34680,28.31248">Kabanana</a></h2><p><a href="#-15.32494,28.28440">Kabangwe</a></p></section>
+            <section><h2><a href="#-15.41647,28.33980">Kabulonga</a></h2></section>
+            <section><h2><a href="#-15.39450,28.37856">Kalikiliki</a></h2></section>
+            <section><h2><a href="#-15.40480,28.33489">Kalingalinga</a></h2></section>
+            <section><h2><a href="#-15.38414,28.32058">Kalundu</a></h2></section>
+            <section><h2><a href="#-15.37035,28.37337">Kamanga</a></h2></section>
+            <section><h2><a href="#-15.42833,28.29173">Kamwala</a></h2></section>
+            <section><h2><a href="#-15.45215,28.29876">Kamwala South</a></h2></section>
+            <section><h2><a href="#-15.37562,28.35649">Kaunda Square</a></h2></section>
+            <section><h2><a href="#-15.44675,28.31733">Libala</a></h2></section>
+            <section><h2><a href="#-15.37519,28.25280">Lilanda</a></h2></section>
+            <section><h2><a href="#-15.53110,28.27603">Lilayi</a></h2></section>
+            <section><h2><a href="#-15.53445,28.23355">Linda</a></h2></section>
+            <section><h2><a href="#-15.42018,28.31408">Longacres</a></h2></section>
+            <section><h2><a href="#-15.41181,28.28418">Luneta</a></h2></section>
+            <section><h2><a href="#-15.47233,28.24282">Makeni</a></h2></section>
+            <section><h2><a href="#-15.36419,28.30040">Mandevu</a></h2></section>
+            <section><h2><a href="#-15.40791,28.31767">Mass Media</a></h2></section>
+            <section><h2><a href="#-15.43829,28.28018">Misisi</a></h2></section>
+            <section><h2><a href="#-15.38728,28.27417">Mulobela</a></h2></section>
+            <section><h2><a href="#-15.36338,28.27737">Mutambe</a></h2></section>
+            <section><h2><a href="#-15.39224,28.35072">Mutendere</a></h2></section>
+            <section><h2><a href="#-15.38338,28.33692">Mwambula</a></h2></section>
+            <section><h2><a href="#-15.40979,28.27183">Namununga</a></h2></section>
+            <section><h2><a href="#-15.48277,28.39261">New Kasama</a></h2></section>
+            <section><h2><a href="#-15.45719,28.36149">New Woodlands Extension</a></h2></section>
+            <section><h2><a href="#-15.36338,28.32701">Ngombe</a></h2></section>
+            <section><h2><a href="#-15.29562,28.33245">Ngwerere</a></h2></section>
+            <section><h2><a href="#-15.40226,28.29668">Northmead</a></h2></section>
+            <section><h2><a href="#-15.44197,28.38800">Nyumba Yanga</a></h2></section>
+            <section><h2><a href="#-15.38049,28.30206">Olympia Extension</a></h2></section>
+            <section><h2><a href="#-15.36558,28.24282">Paradise</a></h2></section>
+            <section><h2><a href="#-15.40690,28.30458">Rhodes Park</a></h2></section>
+            <section><h2><a href="#-15.43031,28.30791">Ridgeway</a></h2></section>
+            <section><h2><a href="#-15.37273,28.31227">Roma</a></h2></section>
+            <section><h2><a href="#-15.44799,28.43714">State Lodge</a></h2></section>
+            <section><h2><a href="#-15.41550,28.32770">Sunningdale</a></h2></section>
+            <section><h2><a href="#-15.40424,28.28350">Thorn Park</a></h2></section>
+            <section><h2><a href="#-15.42412,28.34891">Tukunka</a></h2></section>
+            <section><h2><a href="#-15.36825,28.41833">Waterfalls</a></h2></section>
+            <section><h2><a href="#-15.43560,28.34642">Woodlands</a></h2></section>
+            <section><h2><a href="#-15.44635,28.35171">Woodlands Extension</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/harare-zw">Harare</a> · <a href="/neighborhoods/pretoria-za">Pretoria</a> · <a href="/neighborhoods/johannesburg-za">Johannesburg</a> · <a href="/neighborhoods/maputo-mz">Maputo</a> · <a href="/neighborhoods/luanda-ao">Luanda</a> · <a href="/neighborhoods/kampala-ug">Kampala</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

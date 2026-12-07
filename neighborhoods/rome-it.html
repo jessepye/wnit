@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Rome Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 245 neighborhoods in Rome, Italy on one map, from Acilia to Vitinia. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/rome-it" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Rome Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 245 neighborhoods in Rome, Italy on one map, from Acilia to Vitinia. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/rome-it" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Rome</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Lazio, Italy</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="12.2367,41.65564,12.85576,42.12511">
+        <p class="city-count">245 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 245, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#41.78305,12.36560">Acilia</a></h2></section>
+            <section><h2><a href="#41.88705,12.58557">Alessandrino</a></h2><p><a href="#41.89241,12.57888">Quarticciolo</a> · <a href="#41.88579,12.58696">Tor Tre Teste</a></p></section>
+            <section><h2><a href="#41.76428,12.37202">Axa</a></h2></section>
+            <section><h2><a href="#41.77684,12.32144">Bagnoletto</a></h2></section>
+            <section><h2><a href="#41.86940,12.68099">Borghesiana</a></h2></section>
+            <section><h2><a href="#41.78629,12.37816">Casal Bernocchi</a></h2></section>
+            <section><h2><a href="#41.86397,12.38771">Casal Lumbroso</a></h2><p><a href="#41.89352,12.39131">Acquafredda</a> · <a href="#41.85828,12.35249">Casal Lumbroso</a> <span class="parts">(<a href="#41.85020,12.38649">Borgo dei Massimi</a>, <a href="#41.86239,12.33010">Fontignani</a>)</span> · <a href="#41.88164,12.40820">Colle Aurelio</a> · <a href="#41.85405,12.40973">Corviale</a> · <a href="#41.87707,12.35251">Massimina</a> · <a href="#41.90769,12.39962">Montespaccato</a> · <a href="#41.89815,12.40245">Val Cannuta</a></p></section>
+            <section><h2><a href="#41.93973,12.57811">Casal Monastero</a></h2><p><a href="#41.95350,12.60182">Casal Monastero</a> · <a href="#41.94070,12.54303">Monte Sacro</a> · <a href="#41.93804,12.57035">Rebibbia</a> <span class="parts">(<a href="#41.91785,12.58448">Colli Aniene</a>)</span></p></section>
+            <section><h2><a href="#41.79864,12.57176">Casal Morena</a></h2><p><a href="#41.82941,12.59144">Gregna di Sant&#39;Andrea</a></p></section>
+            <section><h2><a href="#41.75864,12.34564">Casal Palocco</a></h2><p><a href="#41.75930,12.34544">Casal Palocco</a> · <a href="#41.74509,12.34634">Isola</a></p></section>
+            <section><h2><a href="#42.03458,12.47735">Casale Prima Porta</a></h2><p><a href="#41.99688,12.48039">Prima Porta</a> · <a href="#42.03776,12.44087">Santa Cornelia</a> · <a href="#42.04160,12.46036">Valle Muricana</a></p></section>
+            <section><h2><a href="#41.92912,12.64638">Case Rosse</a></h2></section>
+            <section><h2><a href="#41.88885,12.27233">Castel di Guido</a></h2></section>
+            <section><h2><a href="#41.77660,12.51983">Castel di Leva</a></h2></section>
+            <section><h2><a href="#41.72663,12.33074">Castel Fusano</a></h2></section>
+            <section><h2><a href="#41.90858,12.69070">Castelverde</a></h2><p><a href="#41.90310,12.68531">Villaggio Prenestino</a></p></section>
+            <section><h2><a href="#41.88765,12.54833">Centocelle</a></h2><p><a href="#41.88014,12.55456">Casilino</a> · <a href="#41.89806,12.56334">Centocelle</a> <span class="parts">(<a href="#41.91821,12.54789">Casal Bruciato</a>, <a href="#41.89456,12.55623">Tor De&#39; Schiavi</a>)</span> · <a href="#41.89270,12.53260">Pigneto</a> <span class="parts">(<a href="#41.88324,12.54057">Marranella</a>)</span> · <a href="#41.86923,12.54605">Quadraro</a> <span class="parts">(<a href="#41.86977,12.54508">Quadraro Vecchio</a>)</span> · <a href="#41.87715,12.53434">Torpignattara</a> <span class="parts">(<a href="#41.87509,12.54730">Vigne Alessandrine</a>, <a href="#41.87717,12.53435">Villa Certosa</a>)</span></p></section>
+            <section><h2><a href="#41.79528,12.37748">Centro Giano</a></h2></section>
+            <section><h2><a href="#41.81467,12.62698">Centroni</a></h2></section>
+            <section><h2><a href="#42.08356,12.35688">Cesano</a></h2><p><a href="#42.08416,12.34801">Cesano Vecchia</a></p></section>
+            <section><h2><a href="#41.85429,12.56949">Cinecittà</a></h2></section>
+            <section><h2><a href="#41.88715,12.68163">Colle del Sole</a></h2><p><a href="#41.88039,12.69735">Rocca Cencia</a> · <a href="#41.89580,12.67357">Villaggio Falcone</a></p></section>
+            <section><h2><a href="#41.90397,12.60468">Colle Prenestino</a></h2><p><a href="#41.91031,12.60581">La Rustica</a></p></section>
+            <section><h2><a href="#41.91013,12.74037">Corcolle</a></h2></section>
+            <section><h2><a href="#41.84624,12.53383">Don Bosco</a></h2><p><a href="#41.84462,12.53236">Quarto Miglio</a> · <a href="#41.83710,12.55585">Statuario</a> · <a href="#41.87166,12.51739">Tor Fiscale</a></p></section>
+            <section><h2><a href="#41.78360,12.33298">Dragona</a></h2></section>
+            <section><h2><a href="#41.79116,12.31499">Dragoncello</a></h2></section>
+            <section><h2><a href="#41.84134,12.49573">Europa</a></h2><p><a href="#41.83615,12.48277">Europa</a> · <a href="#41.86538,12.49143">Garbatella</a> · <a href="#41.83201,12.51167">Roma</a> · <a href="#41.85358,12.47728">San Paolo</a> <span class="parts">(<a href="#41.84705,12.48366">Montagnola</a>)</span> · <a href="#41.84997,12.50260">Tormarancia</a> <span class="parts">(<a href="#41.84748,12.49042">Poggio Ameno</a>)</span></p></section>
+            <section><h2><a href="#41.76367,12.54256">Falcognana</a></h2><p><a href="#41.76355,12.54026">Divino Amore</a></p></section>
+            <section><h2><a href="#41.85475,12.69893">Finocchio</a></h2><p><a href="#41.86251,12.70509">Pantano Borghese</a> · <a href="#41.85556,12.68338">Prataporci</a></p></section>
+            <section><h2><a href="#41.80274,12.49815">Fonte Laurentina</a></h2><p><a href="#41.79715,12.52334">Casal Fattoria</a> · <a href="#41.81551,12.51019">Fonte Meravigliosa</a></p></section>
+            <section><h2><a href="#41.91640,12.71249">Giardini di Corcolle</a></h2><p><a href="#41.91423,12.71063">Fosso San Giuliano</a></p></section>
+            <section><h2><a href="#41.84344,12.60260">Giardini Tor di Mezzavia</a></h2><p><a href="#41.84343,12.60263">Romanina</a></p></section>
+            <section><h2><a href="#41.78403,12.39894">Giardino di Roma</a></h2></section>
+            <section><h2><a href="#41.75512,12.40765">Infernetto</a></h2></section>
+            <section><h2><a href="#42.01258,12.40597">Isola Farnese</a></h2></section>
+            <section><h2><a href="#41.95709,12.42953">La Giustiniana</a></h2><p><a href="#41.98292,12.43674">La Giustiniana</a> <span class="parts">(<a href="#41.95113,12.44424">Acquatraversa - Camilluccia</a>, <a href="#41.96931,12.44368">Cassia</a>, <a href="#41.97988,12.38828">Centro Grande</a>)</span> · <a href="#41.95619,12.42635">Monte Mario Alto</a></p></section>
+            <section><h2><a href="#42.01375,12.37249">La Storta</a></h2></section>
+            <section><h2><a href="#42.09074,12.38163">Le Rughe</a></h2></section>
+            <section><h2><a href="#41.73922,12.27147">Lido di Ostia</a></h2></section>
+            <section><h2><a href="#41.91665,12.67265">Lunghezza</a></h2><p><a href="#41.91842,12.67351">Lunghezza</a> <span class="parts">(<a href="#41.91238,12.67089">Colle degli Abeti</a>)</span> · <a href="#41.91430,12.65725">Ponte di Nona</a></p></section>
+            <section><h2><a href="#41.77415,12.36229">Madonnetta</a></h2></section>
+            <section><h2><a href="#41.77367,12.38228">Malafede</a></h2></section>
+            <section><h2><a href="#41.92817,12.31958">Monte dell&#39;Ara-Valle Santa</a></h2></section>
+            <section><h2><a href="#41.71427,12.48401">Monte Migliore</a></h2><p><a href="#41.72403,12.51960">Selvotta</a> · <a href="#41.69547,12.44948">Villaggio Azzurro</a></p></section>
+            <section><h2><a href="#41.81314,12.61241">Morena</a></h2></section>
+            <section><h2><a href="#41.81286,12.44092">Mostacciano</a></h2><p><a href="#41.81691,12.44298">Decima</a> · <a href="#41.81195,12.44888">Poggio del Torrino</a> · <a href="#41.82040,12.43041">Torrino</a> · <a href="#41.82401,12.45471">Torrino Nord</a> · <a href="#41.79612,12.42993">Tre Pini</a></p></section>
+            <section><h2><a href="#42.03935,12.35839">Olgiata</a></h2><p><a href="#42.04242,12.38311">Olgiata</a> <span class="parts">(<a href="#42.02926,12.37367">Olgiata ingresso NORD</a>, <a href="#42.04246,12.38314">Olgiata ingresso SUD</a>)</span> · <a href="#42.05248,12.33255">Vecchio Ovile dell&#39;Olgiata</a></p></section>
+            <section><h2><a href="#41.84149,12.57476">Osteria del Curato</a></h2><p><a href="#41.85883,12.55130">Appio Claudio</a> <span class="parts">(<a href="#41.85746,12.55063">Cecafumo</a>, <a href="#41.86193,12.54865">Quadraretto</a>)</span> · <a href="#41.84949,12.58733">Cinecittà Est</a> <span class="parts">(<a href="#41.85873,12.57438">Lamaro</a>)</span> · <a href="#41.83674,12.57361">Osteria del Curato</a> <span class="parts">(<a href="#41.82524,12.57238">Capannelle</a>, <a href="#41.84247,12.56673">Villaggio Santa Barbara</a>)</span></p></section>
+            <section><h2><a href="#41.89168,12.70278">osteria dell&#39;Osa</a></h2><p><a href="#41.89196,12.70282">Osa</a></p></section>
+            <section><h2><a href="#42.04662,12.28021">Osteria Nuova</a></h2><p><a href="#42.04662,12.28021">Colle Due Pini</a></p></section>
+            <section><h2><a href="#41.76983,12.29378">Ostia Antica</a></h2><p><a href="#41.76654,12.30887">Ostia Antica</a> · <a href="#41.77394,12.29262">Saline di Ostia</a></p></section>
+            <section><h2><a href="#41.91059,12.37232">Pantan Monastero</a></h2><p><a href="#41.91489,12.39572">Bastogi</a> · <a href="#41.92150,12.37392">Casalotti</a> · <a href="#41.90880,12.39342">Collina delle Muse</a> · <a href="#41.89806,12.38269">Maglianella</a> · <a href="#41.92540,12.38556">Monte del Marmo</a> · <a href="#41.89908,12.36050">Pantan Monastero</a></p></section>
+            <section><h2><a href="#41.83446,12.30958">Piana del Sole</a></h2></section>
+            <section><h2><a href="#41.81978,12.39338">Ponte Galeria</a></h2><p><a href="#41.83018,12.34619">Monte Stallonara</a> · <a href="#41.82350,12.40481">Parco de&#39; Medici</a> · <a href="#41.83737,12.33863">Ponte Galeria-La Pisana</a> · <a href="#41.83776,12.36272">Spallette</a></p></section>
+            <section><h2><a href="#41.83537,12.62438">Ponte Linari</a></h2></section>
+            <section><h2><a href="#41.87712,12.66285">Prato Fiorito</a></h2></section>
+            <section><h2><a href="#41.78250,12.35499">San Francesco Village</a></h2></section>
+            <section><h2><a href="#41.91682,12.76351">San Vittorino</a></h2><p><a href="#41.92653,12.77236">Case S. Stefano</a></p></section>
+            <section><h2><a href="#41.71231,12.58876">Santa Palomba</a></h2><p><a href="#41.72951,12.57964">Borgo Santa Fumia</a></p></section>
+            <section><h2><a href="#41.96881,12.47796">Saxa Rubra</a></h2><p><a href="#41.95495,12.46947">Fleming</a> <span class="parts">(<a href="#41.95352,12.46063">Vigna Stelluti</a>)</span> · <a href="#41.99166,12.49092">Labaro</a> · <a href="#41.97546,12.48065">Saxa Rubra</a> <span class="parts">(<a href="#41.97434,12.47901">Grottarossa</a>)</span></p></section>
+            <section><h2><a href="#41.75685,12.49919">Schizzanello</a></h2><p><a href="#41.74203,12.49793">Colle dei Pini</a> · <a href="#41.74124,12.46454">Trigoria Alta</a></p></section>
+            <section><h2><a href="#41.94075,12.39895">Selva Candida</a></h2><p><a href="#41.95975,12.37425">Selva Candida</a> <span class="parts">(<a href="#41.96100,12.39803">Ottavia</a>, <a href="#41.95424,12.39116">Palmarola</a>)</span> · <a href="#41.93589,12.40315">Torresina</a> <span class="parts">(<a href="#41.94707,12.41204">Monte Mario - Trionfale</a>, <a href="#41.92321,12.39558">Quartaccio</a>, <a href="#41.93282,12.41367">Torrevecchia</a>)</span></p></section>
+            <section><h2><a href="#41.93408,12.36356">Selva Nera</a></h2></section>
+            <section><h2><a href="#42.01175,12.55906">Settebagni</a></h2><p><a href="#41.97108,12.52707">Settebagni</a> <span class="parts">(<a href="#41.99516,12.53131">Belpoggio</a>, <a href="#41.97695,12.56553">Cinquina</a>, <a href="#41.97884,12.51456">Colle Salario</a>, <a href="#41.97213,12.51969">Fidene</a>, <a href="#41.96311,12.54018">Porta di Roma</a>, <a href="#41.96517,12.51428">Serpentara</a>, <a href="#41.95047,12.52804">Tufello</a>, <a href="#41.95454,12.50032">Villa Spada al Gianicolo</a>)</span> · <a href="#42.02112,12.57430">Valle dei Corsi</a> <span class="parts">(<a href="#42.02112,12.57430">Vallericca</a>)</span></p></section>
+            <section><h2><a href="#41.94570,12.62776">Settecamini</a></h2></section>
+            <section><h2><a href="#41.94170,12.65084">Setteville</a></h2></section>
+            <section><h2><a href="#41.78511,12.44463">Spinaceto</a></h2></section>
+            <section><h2><a href="#41.72758,12.54548">Spregamore</a></h2><p><a href="#41.73264,12.53269">Cinque Colline Laurentina</a> · <a href="#41.76592,12.57189">Solfarata</a></p></section>
+            <section><h2><a href="#41.74435,12.30444">Stagni di Ostia</a></h2></section>
+            <section><h2><a href="#41.88259,12.63757">Tor Bella Monaca</a></h2><p><a href="#41.88290,12.63301">Colle Monfortani</a> · <a href="#41.87674,12.64591">Valle Fiorita</a></p></section>
+            <section><h2><a href="#41.76052,12.45512">Tor de&#39; Cenci</a></h2><p><a href="#41.76451,12.47621">Trigoria</a></p></section>
+            <section><h2><a href="#41.85338,12.61646">Tor Vergata</a></h2></section>
+            <section><h2><a href="#41.87017,12.62410">Torre Angela</a></h2><p><a href="#41.86681,12.63348">Torre Gaia</a></p></section>
+            <section><h2><a href="#41.86708,12.59808">Torre Maura</a></h2><p><a href="#41.86162,12.60540">Giardinetti</a></p></section>
+            <section><h2><a href="#41.86571,12.57956">Torre Spaccata</a></h2></section>
+            <section><h2><a href="#41.87606,12.61829">Torrenova</a></h2></section>
+            <section><h2><a href="#42.00351,12.26374">Tragliatella</a></h2></section>
+            <section><h2><a href="#41.89721,12.72162">Valle Castiglione</a></h2></section>
+            <section><h2><a href="#41.80620,12.63438">Valle Copella</a></h2></section>
+            <section><h2><a href="#41.79168,12.46953">Vallerano</a></h2></section>
+            <section><h2><a href="#41.92000,12.50169">Vatican City</a></h2><p><a href="#41.88879,12.48681">Campitelli</a> · <a href="#41.91238,12.47854">Campo Marzio</a> · <a href="#41.89249,12.49776">Carinae</a> · <a href="#41.86004,12.43100">Casetta Mattei</a> · <a href="#41.90914,12.51780">Castro Pretorio</a> <span class="parts">(<a href="#41.93362,12.51507">Quartiere Africano</a>, <a href="#41.91984,12.51002">Trieste</a>)</span> · <a href="#41.87789,12.50060">Celio</a> <span class="parts">(<a href="#41.88107,12.50485">San Giovanni</a>)</span> · <a href="#41.92278,12.45336">Città giudiziaria</a> · <a href="#41.90261,12.47677">Colonna</a> · <a href="#41.91964,12.43038">Columbus</a> <span class="parts">(<a href="#41.92051,12.44303">Balduina</a>, <a href="#41.94301,12.45266">Farnesina</a>, <a href="#41.91831,12.41606">Primavalle</a>)</span> · <a href="#41.89063,12.50907">Esquilino</a> <span class="parts">(<a href="#41.89627,12.51528">San Lorenzo</a>)</span> · <a href="#41.90703,12.49023">Ludovisi</a> · <a href="#41.87913,12.45289">Monteverde</a> · <a href="#41.89417,12.48749">Monti</a> · <a href="#41.92800,12.47464">Parioli</a> <span class="parts">(<a href="#41.93602,12.49151">Acqua Acetosa</a>)</span> · <a href="#41.89749,12.47316">Parione</a> · <a href="#41.89775,12.47988">Pigna</a> · <a href="#41.90049,12.46633">Ponte</a> · <a href="#41.91150,12.46382">Prati</a> <span class="parts">(<a href="#41.91896,12.46320">Della Vittoria</a>, <a href="#41.93757,12.48244">Ponte Milvio</a>)</span> · <a href="#41.89444,12.47288">Regola</a> · <a href="#41.88304,12.48138">Ripa</a> · <a href="#41.93070,12.50182">Sallustiano</a> · <a href="#41.87808,12.48504">San Saba</a> · <a href="#41.89258,12.47789">Sant&#39;Angelo</a> · <a href="#41.89909,12.47576">Sant&#39;Eustachio</a> · <a href="#41.89932,12.49660">Suburra</a> · <a href="#41.87672,12.47524">Testaccio</a> · <a href="#41.90042,12.47034">Tor di Nona</a> · <a href="#41.89012,12.46610">Trastevere</a> · <a href="#41.90106,12.48884">Trevi</a> · <a href="#41.84108,12.44013">Trullo</a> <span class="parts">(<a href="#41.86597,12.46632">Marconi</a>, <a href="#41.84831,12.44896">Parrocchietta</a>)</span> · <a href="#41.89666,12.43742">Vatican City</a></p></section>
+            <section><h2><a href="#41.83817,12.64507">Vermicino</a></h2><p><a href="#41.83505,12.63880">Spinoretico</a></p></section>
+            <section><h2><a href="#41.85469,12.64305">Villa Verde</a></h2><p><a href="#41.85833,12.63870">Consorzio Torre Gaia</a> · <a href="#41.85961,12.64203">Villaggio Breda</a></p></section>
+            <section><h2><a href="#41.79153,12.40940">Vitinia</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/naples-it">Naples</a> · <a href="/neighborhoods/palermo-it">Palermo</a> · <a href="/neighborhoods/milan-it">Milan</a> · <a href="/neighborhoods/zagreb-hr">Zagreb</a> · <a href="/neighborhoods/turin-it">Turin</a> · <a href="/neighborhoods/tunis-tn">Tunis</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

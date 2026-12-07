@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Nairobi Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 297 neighborhoods in Nairobi, Kenya on one map, from AA Estate to Ziwani. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/nairobi-ke" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Nairobi Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 297 neighborhoods in Nairobi, Kenya on one map, from AA Estate to Ziwani. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/nairobi-ke" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Nairobi</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Nairobi County, Kenya</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="36.6647,-1.4447,37.10486,-1.16067">
+        <p class="city-count">297 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 297, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#-1.27526,36.85888">3A</a></h2><p><a href="#-1.27519,36.85886">3A</a> <span class="parts">(<a href="#-1.27521,36.85886">Gituambaa</a>)</span> · <a href="#-1.26044,36.86352">Mabatini</a> <span class="parts">(<a href="#-1.26107,36.86239">Mashimoni</a>, <a href="#-1.26214,36.86344">Mashimoni Village</a>)</span> · <a href="#-1.25953,36.85749">Number</a></p></section>
+            <section><h2><a href="#-1.24830,36.88440">Babadogo</a></h2><p><a href="#-1.25167,36.88110">Kariobangi North</a> · <a href="#-1.25030,36.88995">Korogocho</a> · <a href="#-1.24266,36.89268">Ngomongo</a></p></section>
+            <section><h2><a href="#-1.30518,36.86428">Bahati</a></h2><p><a href="#-1.29310,36.85973">Bahati</a> <span class="parts">(<a href="#-1.29100,36.85077">Shauri Moyo</a>)</span> · <a href="#-1.29785,36.85744">Mbotela</a> · <a href="#-1.30525,36.87266">Viwandani</a></p></section>
+            <section><h2><a href="#-1.36425,36.77796">bangladesh village</a></h2></section>
+            <section><h2><a href="#-1.28250,36.76746">Benhard</a></h2><p><a href="#-1.28251,36.76746">Benhard</a> <span class="parts">(<a href="#-1.27573,36.75733">Gatina</a>)</span> · <a href="#-1.29297,36.75801">Dagoretti Corner</a></p></section>
+            <section><h2><a href="#-1.27972,36.87642">Buruburu</a></h2><p><a href="#-1.29196,36.88050">Buru Buru Phase</a> · <a href="#-1.28119,36.87833">Buruburu</a> <span class="parts">(<a href="#-1.28098,36.87604">Buruburu Phase I</a>, <a href="#-1.27819,36.86921">Jerusalem</a>, <a href="#-1.28132,36.86635">Joybells</a>, <a href="#-1.28756,36.85569">Kimathi</a>, <a href="#-1.28058,36.86735">Kiragu Waichahi</a>, <a href="#-1.28538,36.86567">Ofafa Jerusalem</a>, <a href="#-1.27564,36.87114">Sagana</a>, <a href="#-1.28400,36.86712">Vihiga</a>)</span> · <a href="#-1.28911,36.87786">Buruburu phase</a> · <a href="#-1.28473,36.87119">Uhuru Estate</a> <span class="parts">(<a href="#-1.28052,36.87235">Harambee</a>)</span></p></section>
+            <section><h2><a href="#-1.20909,36.85809">Daisy Court</a></h2></section>
+            <section><h2><a href="#-1.23360,36.90281">Dandora</a></h2><p><a href="#-1.24438,36.90753">Dandora</a> · <a href="#-1.25755,36.89114">Dandora Area I</a> · <a href="#-1.25169,36.89736">Dandora Area II</a> · <a href="#-1.24967,36.90369">Dandora Area III</a> · <a href="#-1.24105,36.90442">Dandora Area IV</a> · <a href="#-1.24478,36.91710">Dandora phase</a> · <a href="#-1.24083,36.89747">Lucky Summer</a> · <a href="#-1.23139,36.89157">Lucky Summer Estate</a> <span class="parts">(<a href="#-1.23860,36.91861">Chieko</a>, <a href="#-1.23363,36.88428">Ngumba</a>)</span></p></section>
+            <section><h2><a href="#-1.29468,36.89263">Doonholm</a></h2><p><a href="#-1.29777,36.88884">Doonholm</a> · <a href="#-1.29445,36.89286">Greenfields Estate</a></p></section>
+            <section><h2><a href="#-1.27732,36.84047">Eastleigh</a></h2><p><a href="#-1.27561,36.84507">Eastleigh</a> · <a href="#-1.26848,36.84709">Eastleigh Section</a> · <a href="#-1.28198,36.83793">Kariokor</a> · <a href="#-1.28182,36.84188">Majengo</a> <span class="parts">(<a href="#-1.28133,36.84135">Starehe</a>)</span> · <a href="#-1.27937,36.83843">Ziwani</a></p></section>
+            <section><h2><a href="#-1.21131,36.84151">Fourways Junction</a></h2></section>
+            <section><h2><a href="#-1.28218,36.69600">Gachui</a></h2><p><a href="#-1.28086,36.69765">Gachui</a> <span class="parts">(<a href="#-1.27828,36.69810">Nyongara</a>)</span> · <a href="#-1.28802,36.69023">Njiku</a> <span class="parts">(<a href="#-1.28885,36.68961">Kamwanya</a>)</span></p></section>
+            <section><h2><a href="#-1.22288,36.86130">Garden Estate</a></h2></section>
+            <section><h2><a href="#-1.36149,36.72277">Gataka</a></h2></section>
+            <section><h2><a href="#-1.27140,36.72975">Gathondeki</a></h2><p><a href="#-1.27646,36.72494">Ndwaru</a></p></section>
+            <section><h2><a href="#-1.27456,36.69351">Gichungo</a></h2></section>
+            <section><h2><a href="#-1.23351,36.81117">Gigiri</a></h2><p><a href="#-1.22768,36.81182">Whisper Estate</a></p></section>
+            <section><h2><a href="#-1.20132,36.90683">Githurai</a></h2></section>
+            <section><h2><a href="#-1.24896,36.80817">Highridge</a></h2><p><a href="#-1.24788,36.80765">Peponi</a></p></section>
+            <section><h2><a href="#-1.28850,36.79617">Hurlingham, Nairobi</a></h2></section>
+            <section><h2><a href="#-1.32492,36.87900">Imara Daima</a></h2><p><a href="#-1.32467,36.88606">AA Estate</a> · <a href="#-1.32466,36.87472">Daima springs</a> · <a href="#-1.31743,36.86894">Gatoto</a> · <a href="#-1.32251,36.88457">Mastermind</a> · <a href="#-1.31985,36.88374">Maziwa</a> · <a href="#-1.32494,36.87906">Muimara Estate</a> · <a href="#-1.31521,36.88133">Mukuru Kwa Ruben</a> · <a href="#-1.32385,36.87719">sunrise park estate</a> · <a href="#-1.33424,36.87750">Villa Franca Estate</a></p></section>
+            <section><h2><a href="#-1.30617,36.85103">Industrial Area</a></h2><p><a href="#-1.30612,36.85109">Industrial Area</a> · <a href="#-1.31096,36.84548">Mukuru Kayaba Village</a></p></section>
+            <section><h2><a href="#-1.31074,36.93575">Jua Kali</a></h2><p><a href="#-1.31571,36.91340">Embakasi village</a> <span class="parts">(<a href="#-1.31632,36.91456">Mradi</a>)</span> · <a href="#-1.31074,36.93704">Jua Kali</a></p></section>
+            <section><h2><a href="#-1.29428,36.72257">Kabiria</a></h2><p><a href="#-1.29736,36.72362">Gentiana</a> · <a href="#-1.29130,36.72538">Kabiria</a> <span class="parts">(<a href="#-1.29298,36.71990">Le plc</a>)</span></p></section>
+            <section><h2><a href="#-1.26563,36.70463">Kagondo</a></h2><p><a href="#-1.27026,36.71039">Gichecheni</a></p></section>
+            <section><h2><a href="#-1.18642,36.92173">Kahawa Wendani</a></h2><p><a href="#-1.17166,36.92689">Kiwanja</a></p></section>
+            <section><h2><a href="#-1.17457,36.90207">Kahawa West</a></h2></section>
+            <section><h2><a href="#-1.27861,37.05833">Kamulu</a></h2></section>
+            <section><h2><a href="#-1.26858,36.75425">Kangemi</a></h2><p><a href="#-1.26582,36.76736">Kianda</a> · <a href="#-1.27027,36.75009">Mau Mau</a> · <a href="#-1.27044,36.75654">Waruku</a></p></section>
+            <section><h2><a href="#-1.33522,36.70043">Karen</a></h2><p><a href="#-1.31553,36.68539">Karinde</a></p></section>
+            <section><h2><a href="#-1.33672,36.73364">Karen C</a></h2><p><a href="#-1.34949,36.72820">Bogani</a> · <a href="#-1.32816,36.72987">Karen C</a> <span class="parts">(<a href="#-1.34329,36.74128">Karen C Kuwinda</a>)</span></p></section>
+            <section><h2><a href="#-1.26102,36.87329">Kariobangi</a></h2><p><a href="#-1.26510,36.87134">Huruma</a> <span class="parts">(<a href="#-1.25539,36.87071">ngei</a>)</span> · <a href="#-1.25661,36.88242">Kariobangi</a> <span class="parts">(<a href="#-1.26578,36.88266">Kariobangi South</a>)</span> · <a href="#-1.25511,36.87613">Kiamaiko</a></p></section>
+            <section><h2><a href="#-1.21984,36.89700">Kasarani</a></h2></section>
+            <section><h2><a href="#-1.20845,36.83309">Kasarini</a></h2></section>
+            <section><h2><a href="#-1.27721,36.74564">Kawangware</a></h2><p><a href="#-1.29028,36.75026">Ciuguini</a> · <a href="#-1.28667,36.75667">Kabiro</a> · <a href="#-1.28196,36.74627">Kanungaga</a> · <a href="#-1.27459,36.74712">Muslim</a> · <a href="#-1.29530,36.75175">Wanye</a></p></section>
+            <section><h2><a href="#-1.26640,36.91484">Kayole</a></h2><p><a href="#-1.26639,36.91484">Kayole</a> <span class="parts">(<a href="#-1.26390,36.92591">Kayole Sokoni</a>, <a href="#-1.26693,36.93139">Kiandaa</a>, <a href="#-1.25990,36.91575">Tawanga</a>)</span> · <a href="#-1.25455,36.92193">Obama Estate</a></p></section>
+            <section><h2><a href="#-1.26542,36.84262">Kiamutisya</a></h2></section>
+            <section><h2><a href="#-1.31014,36.79530">Kibera</a></h2><p><a href="#-1.32251,36.79505">Dam</a> <span class="parts">(<a href="#-1.32241,36.79895">Dam View</a>)</span> · <a href="#-1.31392,36.78698">Kibera</a> <span class="parts">(<a href="#-1.31466,36.79187">Ankara</a>, <a href="#-1.31039,36.79064">Kampi Moru Darajani</a>, <a href="#-1.30955,36.78275">Karanja Stage</a>, <a href="#-1.31496,36.78586">Pillers of Kibera</a>)</span> · <a href="#-1.30722,36.78521">koinonia</a> · <a href="#-1.30494,36.79708">Laini Saba</a> <span class="parts">(<a href="#-1.31294,36.80337">Golf Course Phase II</a>, <a href="#-1.30847,36.80126">Ngumo Central Estate</a>, <a href="#-1.30384,36.79615">Ngumo West Estate</a>, <a href="#-1.30003,36.80083">Sunview Estate</a>)</span> · <a href="#-1.30880,36.78897">Makina</a> · <a href="#-1.31735,36.80899">Nyayo Highrise</a> <span class="parts">(<a href="#-1.31396,36.79989">High Rise</a>, <a href="#-1.32064,36.79967">Mungu Mweini</a>)</span> · <a href="#-1.31246,36.78039">Sarang&#39;ombe</a> <span class="parts">(<a href="#-1.31325,36.77860">olympic</a>)</span> · <a href="#-1.31687,36.79491">Silanga</a></p></section>
+            <section><h2><a href="#-1.27768,36.78858">Kileleshwa</a></h2></section>
+            <section><h2><a href="#-1.29854,36.77478">Kilimani</a></h2><p><a href="#-1.30188,36.77856">Adam&#39;s Arcade</a> · <a href="#-1.30330,36.77143">Jamhuri</a> · <a href="#-1.29429,36.78181">Kilimani</a> · <a href="#-1.29514,36.76934">Thompson</a> · <a href="#-1.30644,36.77979">Woodley, Nairobi</a> <span class="parts">(<a href="#-1.31065,36.77831">Forty Jesus</a>)</span></p></section>
+            <section><h2><a href="#-1.23434,36.76499">Kitisuru</a></h2><p><a href="#-1.24168,36.76356">Dove Hill</a> · <a href="#-1.24300,36.77670">Hill View</a> · <a href="#-1.24265,36.76928">Lake View</a> · <a href="#-1.22947,36.76398">Manga</a> · <a href="#-1.23288,36.75448">New Kitisuru</a></p></section>
+            <section><h2><a href="#-1.26110,36.84835">Kyamutisya village</a></h2><p><a href="#-1.26081,36.84875">Kosovo</a> · <a href="#-1.26358,36.84067">Kyamutisya village</a></p></section>
+            <section><h2><a href="#-1.25599,36.78013">Kyuna</a></h2><p><a href="#-1.24904,36.77342">Hillview</a></p></section>
+            <section><h2><a href="#-1.33220,36.76490">Langata</a></h2><p><a href="#-1.33233,36.76465">Bomas</a> · <a href="#-1.32926,36.78552">Langata</a> · <a href="#-1.32462,36.78806">Onyonka</a> · <a href="#-1.32121,36.78097">Otiende</a> <span class="parts">(<a href="#-1.31941,36.78385">Mugumoine</a>)</span> · <a href="#-1.32691,36.78284">Rubia</a> · <a href="#-1.32030,36.78796">Southlands</a> · <a href="#-1.32517,36.79204">Uhuru gardens Estate</a></p></section>
+            <section><h2><a href="#-1.27042,36.78207">Lavington</a></h2></section>
+            <section><h2><a href="#-1.31214,36.74541">Lenana</a></h2><p><a href="#-1.30722,36.76317">Ayany</a> · <a href="#-1.29779,36.73301">Lenana</a> · <a href="#-1.31522,36.74759">Ng&#39;ando</a></p></section>
+            <section><h2><a href="#-1.21889,36.83253">Lilac court</a></h2></section>
+            <section><h2><a href="#-1.25064,36.74116">Loresho</a></h2><p><a href="#-1.25465,36.75708">Loresho</a> <span class="parts">(<a href="#-1.26244,36.75335">Kaptagat</a>)</span> · <a href="#-1.23838,36.75160">Lower Kabete</a> <span class="parts">(<a href="#-1.23709,36.73119">Kapenguria</a>)</span> · <a href="#-1.25203,36.73909">Ndumbuini</a> <span class="parts">(<a href="#-1.24583,36.73182">Jericho</a>, <a href="#-1.25360,36.74854">Kaumoni</a>, <a href="#-1.24158,36.73674">Lower Kabete Posta</a>)</span></p></section>
+            <section><h2><a href="#-1.30172,36.89364">Lower Savannah</a></h2></section>
+            <section><h2><a href="#-1.29256,36.87111">Makadara</a></h2><p><a href="#-1.29060,36.87186">Hamza</a> <span class="parts">(<a href="#-1.28976,36.87041">Lumumba</a>)</span> · <a href="#-1.29588,36.87221">Makadara</a> · <a href="#-1.29471,36.86552">Maringo</a> · <a href="#-1.29057,36.86570">Ofafa</a></p></section>
+            <section><h2><a href="#-1.29666,36.84716">Makongeni</a></h2><p><a href="#-1.29467,36.84416">Kaloleni</a> <span class="parts">(<a href="#-1.29169,36.84296">Bama</a>, <a href="#-1.29284,36.84855">Nolfok</a>)</span> · <a href="#-1.29755,36.85079">Makongeni</a></p></section>
+            <section><h2><a href="#-1.20827,36.87227">Marurui</a></h2></section>
+            <section><h2><a href="#-1.26585,36.85050">Mathare</a></h2><p><a href="#-1.26592,36.84855">Nigeria hotspot zone</a></p></section>
+            <section><h2><a href="#-1.27250,36.95256">Mihango</a></h2></section>
+            <section><h2><a href="#-1.20783,36.88967">Mirema</a></h2></section>
+            <section><h2><a href="#-1.26558,36.84618">Mlango</a></h2></section>
+            <section><h2><a href="#-1.32352,36.85849">Mlima</a></h2></section>
+            <section><h2><a href="#-1.26516,36.89682">Mowlem</a></h2><p><a href="#-1.27425,36.90397">Komarock</a> · <a href="#-1.26878,36.89191">Mowlem</a> · <a href="#-1.26055,36.90573">Pheroze</a> <span class="parts">(<a href="#-1.26341,36.90346">Pherozville</a>)</span> · <a href="#-1.25749,36.91003">Saika</a></p></section>
+            <section><h2><a href="#-1.24932,36.83459">Muthaiga</a></h2><p><a href="#-1.26224,36.83093">City Park Estate</a></p></section>
+            <section><h2><a href="#-1.30856,36.71024">Mutuini</a></h2><p><a href="#-1.29447,36.69678">Manyatta</a> · <a href="#-1.30089,36.72005">Mutego</a> · <a href="#-1.29048,36.70447">St charles</a></p></section>
+            <section><h2><a href="#-1.23358,36.93024">Mwiki</a></h2><p><a href="#-1.21483,36.91345">Clay City</a> · <a href="#-1.22417,36.92312">Hunters</a> · <a href="#-1.23487,36.92266">Sunton</a></p></section>
+            <section><h2><a href="#-1.30842,36.82077">Nairobi West</a></h2><p><a href="#-1.29522,36.83355">Landimawe</a> · <a href="#-1.30975,36.81389">Madaraka Estate</a> <span class="parts">(<a href="#-1.31122,36.80900">Siwaka Estate</a>)</span> · <a href="#-1.30955,36.82374">Nairobi West</a></p></section>
+            <section><h2><a href="#-1.25151,36.93715">New Njiru Town</a></h2><p><a href="#-1.25140,36.93698">New Njiru Town</a> <span class="parts">(<a href="#-1.24762,36.93223">Kamatuto Kayole</a>)</span> · <a href="#-1.25322,36.95183">Upper Chokaa</a> <span class="parts">(<a href="#-1.25308,36.95411">Njiru</a>)</span></p></section>
+            <section><h2><a href="#-1.27745,36.82486">Ngara</a></h2><p><a href="#-1.27900,36.82552">Ngara</a> <span class="parts">(<a href="#-1.27984,36.82849">Ngara Heights</a>, <a href="#-1.28585,36.82861">Riverside</a>)</span> · <a href="#-1.27199,36.83406">Ngara East</a> · <a href="#-1.27129,36.82442">Ngara West</a></p></section>
+            <section><h2><a href="#-1.23327,36.78832">Nyari</a></h2></section>
+            <section><h2><a href="#-1.26740,36.83731">Pangani</a></h2></section>
+            <section><h2><a href="#-1.26076,36.81641">Parklands</a></h2><p><a href="#-1.27117,36.81197">K1/Kobil</a> · <a href="#-1.26291,36.80683">Luna Park/Mpaka Road</a> · <a href="#-1.26062,36.81902">Parklands</a> <span class="parts">(<a href="#-1.26298,36.82072">Highridge 2nd Parklands</a>)</span></p></section>
+            <section><h2><a href="#-1.40770,36.93182">Pipeline, Nairobi</a></h2><p><a href="#-1.32217,36.89142">Honey Suckle apartments ph.</a> · <a href="#-1.31015,36.88829">Kware, Nairobi</a> · <a href="#-1.32045,36.88726">Mukuru Kwa Njenga</a> · <a href="#-1.40766,36.93180">Pipeline, Nairobi</a> <span class="parts">(<a href="#-1.32041,36.90120">Tsavo</a>)</span></p></section>
+            <section><h2><a href="#-1.28462,36.84822">Pumwani</a></h2><p><a href="#-1.28476,36.84215">Bondeni</a> · <a href="#-1.28177,36.84908">California</a> · <a href="#-1.26862,36.84896">Fouth Street</a> · <a href="#-1.28676,36.84152">Gikomba</a> · <a href="#-1.28654,36.84370">Gorofani</a> · <a href="#-1.29050,36.83964">Kajificheni</a> · <a href="#-1.28436,36.83532">Kamukunji</a> · <a href="#-1.28773,36.85034">Kanuku</a> · <a href="#-1.28649,36.84767">Nairobi Handcraft</a></p></section>
+            <section><h2><a href="#-1.22950,36.84459">Ridgeways</a></h2><p><a href="#-1.22626,36.83338">Evergreen</a> · <a href="#-1.22884,36.83752">Horse Shoe</a> · <a href="#-1.24469,36.85187">Kenya Pipeline Estate</a></p></section>
+            <section><h2><a href="#-1.28407,36.73652">Riruta</a></h2><p><a href="#-1.29261,36.74319">Ndurarua</a> · <a href="#-1.28446,36.73369">Riruta</a> <span class="parts">(<a href="#-1.28169,36.73457">Swamp</a>)</span> · <a href="#-1.28352,36.73993">Village</a></p></section>
+            <section><h2><a href="#-1.21796,36.79252">Rosslyn</a></h2></section>
+            <section><h2><a href="#-1.21914,36.88668">Roysambu</a></h2></section>
+            <section><h2><a href="#-1.25889,36.99729">Ruai</a></h2><p><a href="#-1.25850,36.99691">Ruai</a> · <a href="#-1.28373,37.00270">Utawala Githunguri</a></p></section>
+            <section><h2><a href="#-1.20099,36.79516">Ruaka</a></h2><p><a href="#-1.20099,36.79514">Runda Kigwaro</a></p></section>
+            <section><h2><a href="#-1.24105,36.86698">Ruaraka</a></h2><p><a href="#-1.24927,36.86693">Mathare North</a> <span class="parts">(<a href="#-1.24852,36.87471">Allsops</a>)</span> · <a href="#-1.24011,36.87085">Ruaraka</a></p></section>
+            <section><h2><a href="#-1.21247,36.81292">Runda</a></h2><p><a href="#-1.21097,36.82179">72 Estates</a> · <a href="#-1.21249,36.81807">Mae Ridge</a> · <a href="#-1.20702,36.80418">Mimosa</a> · <a href="#-1.21025,36.81235">Old Runda</a> · <a href="#-1.21979,36.82331">Runda Meadows</a> · <a href="#-1.21389,36.82715">Seventy Two Estate</a></p></section>
+            <section><h2><a href="#-1.31807,36.84356">South B</a></h2><p><a href="#-1.30934,36.83236">Mariakani</a></p></section>
+            <section><h2><a href="#-1.32513,36.82276">South C</a></h2></section>
+            <section><h2><a href="#-1.28340,36.90958">Soweto</a></h2><p><a href="#-1.28342,36.90880">Jacaranda</a> · <a href="#-1.27935,36.91568">Soweto</a></p></section>
+            <section><h2><a href="#-1.24493,36.78588">Spring Valley</a></h2><p><a href="#-1.25689,36.78874">Karuna Close</a> <span class="parts">(<a href="#-1.25850,36.79062">Brookside</a>)</span> · <a href="#-1.24496,36.78598">Spring Valley</a></p></section>
+            <section><h2><a href="#-1.30917,36.90170">Tassia</a></h2><p><a href="#-1.31249,36.90453">Fedha</a> · <a href="#-1.30904,36.89606">Tassia</a> <span class="parts">(<a href="#-1.30252,36.90582">Kwa Ndege</a>)</span></p></section>
+            <section><h2><a href="#-1.21721,36.87486">Thome, Nairobi</a></h2></section>
+            <section><h2><a href="#-1.28277,36.89106">Umoja, Nairobi</a></h2><p><a href="#-1.27602,36.89644">Busara</a> · <a href="#-1.28567,36.88561">Mutindwa</a> · <a href="#-1.29050,36.88830">Tena</a> · <a href="#-1.27995,36.88478">Umoja I</a> · <a href="#-1.28660,36.90105">Umoja II</a> · <a href="#-1.28106,36.88927">Umoja Innercore</a> · <a href="#-1.28538,36.89387">Umoja, Nairobi</a></p></section>
+            <section><h2><a href="#-1.29651,36.81019">Upper Hill</a></h2><p><a href="#-1.28430,36.81047">Milimani</a></p></section>
+            <section><h2><a href="#-1.28360,36.97309">Utawala</a></h2></section>
+            <section><h2><a href="#-1.26808,36.71828">Uthiru</a></h2></section>
+            <section><h2><a href="#-1.28568,36.71443">Waithaka</a></h2><p><a href="#-1.27627,36.71319">Matini</a> · <a href="#-1.27724,36.70514">Ruthimitu</a></p></section>
+            <section><h2><a href="#-1.26311,36.80100">Westlands</a></h2><p><a href="#-1.27017,36.80384">Chiromo</a> · <a href="#-1.26363,36.79445">Groganville</a> · <a href="#-1.25888,36.79869">Westlands</a> <span class="parts">(<a href="#-1.25896,36.79894">St. Mark</a>)</span></p></section>
+            <section><h2><a href="#-1.21094,36.90032">Zimmerman, Nairobi</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/kampala-ug">Kampala</a> · <a href="/neighborhoods/mogadishu-so">Mogadishu</a> · <a href="/neighborhoods/addis-ababa-et">Addis Ababa</a> · <a href="/neighborhoods/lusaka-zm">Lusaka</a> · <a href="/neighborhoods/khartoum-sd">Khartoum</a> · <a href="/neighborhoods/harare-zw">Harare</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

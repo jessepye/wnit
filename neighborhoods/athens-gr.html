@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Athens Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 75 neighborhoods in Athens, Greece on one map, from Academy to Ymittos. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/athens-gr" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Athens Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 75 neighborhoods in Athens, Greece on one map, from Academy to Ymittos. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/athens-gr" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Athens</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Attica, Greece</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="23.687,37.94884,23.79044,38.03276">
+        <p class="city-count">75 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 75, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#37.98357,23.75853">Kaisariani</a></h2><p><a href="#37.98358,23.75866">Ilissia</a> · <a href="#37.97147,23.76400">Kaisariani</a></p></section>
+            <section><h2><a href="#37.99926,23.73300">Kypseli, Athens</a></h2><p><a href="#37.99848,23.72857">Agios Panteleimonas</a> <span class="parts">(<a href="#38.00499,23.72767">Agios Nikolaos, Athens</a>)</span> · <a href="#37.99370,23.72322">Attiki, Athens</a> · <a href="#37.98854,23.73539">Exarcheia</a> · <a href="#37.99770,23.76593">Girokomeio</a> · <a href="#37.99079,23.74788">Gyzi</a> · <a href="#38.00253,23.74297">Kypseli, Athens</a> · <a href="#37.99059,23.76196">Nea Filothei</a> · <a href="#37.99736,23.75316">Polygono</a> · <a href="#37.98830,23.72561">Vathi</a> <span class="parts">(<a href="#37.99146,23.72285">Stathmos Larissis</a>)</span></p></section>
+            <section><h2><a href="#37.99548,23.77368">Neo Psychiko</a></h2><p><a href="#37.98952,23.76642">Ampelokipoi</a> · <a href="#37.99235,23.78162">Ellinoroson</a> · <a href="#37.99319,23.77028">Erythros Stavros</a> · <a href="#38.00078,23.78310">Neo Psychiko</a></p></section>
+            <section><h2><a href="#37.96205,23.72461">Neos Kosmos</a></h2><p><a href="#37.96859,23.72776">Acropolis</a> <span class="parts">(<a href="#37.96843,23.72527">Akropoli</a>)</span> · <a href="#37.95459,23.72119">Dourgouti</a> · <a href="#37.95793,23.73564">Gouva</a> · <a href="#37.96297,23.72081">Koukaki</a> · <a href="#37.96456,23.73064">Kynosargous</a> · <a href="#37.96884,23.73034">Makrygianni</a> · <a href="#37.96300,23.73790">Mets</a> · <a href="#37.97767,23.72883">Monastiraki</a> · <a href="#37.95937,23.72708">Neos Kosmos</a> · <a href="#37.97322,23.73184">Plaka</a> · <a href="#37.98001,23.72434">Psyri</a> <span class="parts">(<a href="#37.98031,23.72459">Psiri</a>)</span></p></section>
+            <section><h2><a href="#37.98071,23.74678">Pangrati</a></h2><p><a href="#37.98073,23.73441">Academy</a> · <a href="#37.97731,23.74960">Evangelismos</a> · <a href="#37.97476,23.74014">Kolonaki</a> · <a href="#37.98526,23.75329">Kountouriotika</a> · <a href="#37.98348,23.73786">Neapoli</a> <span class="parts">(<a href="#37.98326,23.73973">Pefkakia</a>)</span> · <a href="#37.96719,23.74222">Pangrati</a> · <a href="#37.96643,23.75221">Profitis Ilias</a></p></section>
+            <section><h2><a href="#38.02570,23.74363">Patisia</a></h2><p><a href="#38.01778,23.72746">Agios Eleftherios, Athens</a> · <a href="#38.02127,23.73549">Ano Patisia</a> · <a href="#38.01111,23.73315">Kato Patisia</a> <span class="parts">(<a href="#38.01052,23.73341">Koliatsou Square</a>)</span> · <a href="#38.00152,23.71077">Kolokynthou</a> · <a href="#37.99513,23.71696">Kolonos</a> · <a href="#38.02144,23.74316">Kypriadou</a> · <a href="#38.01275,23.73927">Patisia</a> · <a href="#38.03029,23.73957">Probonas</a> · <a href="#38.02671,23.74778">Rizoupoli</a> <span class="parts">(<a href="#38.02771,23.75186">Lamprini</a>)</span> · <a href="#38.00680,23.71694">Sepolia</a> · <a href="#38.00037,23.71744">Skouze Hill</a> · <a href="#38.00803,23.72444">Thymarakia</a> · <a href="#38.01363,23.72664">Treis Gefyres</a></p></section>
+            <section><h2><a href="#37.95876,23.74273">Ymittos</a></h2><p><a href="#37.95995,23.74202">Agios Artemios (Athens)</a></p></section>
+            <section><h2><a href="#37.98153,23.69916">Πετράλωνα</a></h2><p><a href="#37.99269,23.70804">Akadimia Platonos</a> · <a href="#37.97127,23.72692">Anafiotika</a> · <a href="#37.97149,23.71351">Ano Petralona</a> · <a href="#37.97194,23.72053">Asteroskopeio</a> · <a href="#37.96751,23.71840">Asyrmatos, Athens</a> · <a href="#37.98799,23.69956">Elaionas</a> · <a href="#37.97881,23.71255">Gazi</a> <span class="parts">(<a href="#37.97805,23.71321">Gkazi</a>)</span> · <a href="#37.97062,23.70733">Kato Petralona</a> · <a href="#37.97930,23.72012">Kerameikos</a> · <a href="#37.97858,23.71784">Keramikos</a> · <a href="#37.96840,23.70392">Lower Petralona</a> · <a href="#37.98263,23.71879">Metaxourgeio</a> · <a href="#37.98372,23.72442">Omonoia</a> · <a href="#37.96563,23.71048">Petralona</a> · <a href="#37.98345,23.71116">Profitis Daniil</a> · <a href="#37.97390,23.70554">Rouf</a> · <a href="#37.97609,23.71653">Thiseio</a> · <a href="#37.97972,23.69674">Votanikos</a> · <a href="#37.96918,23.70983">Πετράλωνα</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/sofia-bg">Sofia</a> · <a href="/neighborhoods/istanbul-tr">Istanbul</a> · <a href="/neighborhoods/bucharest-ro">Bucharest</a> · <a href="/neighborhoods/belgrade-rs">Belgrade</a> · <a href="/neighborhoods/ankara-tr">Ankara</a> · <a href="/neighborhoods/naples-it">Naples</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

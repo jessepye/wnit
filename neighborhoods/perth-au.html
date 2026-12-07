@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Perth Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 108 neighborhoods in Perth, Australia on one map, from Alfred Cove to Yokine. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/perth-au" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Perth Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 108 neighborhoods in Perth, Australia on one map, from Alfred Cove to Yokine. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/perth-au" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Perth</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Western Australia, Australia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="115.75382,-32.04563,115.96558,-31.86597">
+        <p class="city-count">108 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 108, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#-32.03498,115.81246">Alfred Cove</a></h2></section>
+            <section><h2><a href="#-32.01160,115.84189">Applecross</a></h2></section>
+            <section><h2><a href="#-32.02643,115.83628">Ardross</a></h2></section>
+            <section><h2><a href="#-31.93719,115.92390">Ascot</a></h2></section>
+            <section><h2><a href="#-31.91312,115.93120">Ashfield</a></h2></section>
+            <section><h2><a href="#-32.02610,115.80119">Attadale</a></h2></section>
+            <section><h2><a href="#-31.87671,115.81582">Balcatta</a></h2></section>
+            <section><h2><a href="#-31.90754,115.95306">Bassendean</a></h2></section>
+            <section><h2><a href="#-31.91744,115.91380">Bayswater</a></h2></section>
+            <section><h2><a href="#-32.02769,115.95864">Beckenham</a></h2></section>
+            <section><h2><a href="#-31.90892,115.89047">Bedford</a></h2></section>
+            <section><h2><a href="#-31.87076,115.92300">Beechboro</a></h2></section>
+            <section><h2><a href="#-31.94912,115.93249">Belmont</a></h2></section>
+            <section><h2><a href="#-32.00936,115.90869">Bentley</a></h2></section>
+            <section><h2><a href="#-32.02918,115.78577">Bicton</a></h2></section>
+            <section><h2><a href="#-32.03949,115.83229">Booragoon</a></h2></section>
+            <section><h2><a href="#-32.04061,115.85271">Brentwood</a></h2></section>
+            <section><h2><a href="#-31.95815,115.89635">Burswood</a></h2></section>
+            <section><h2><a href="#-32.01127,115.93401">Cannington</a></h2></section>
+            <section><h2><a href="#-31.98550,115.92369">Carlisle</a></h2></section>
+            <section><h2><a href="#-31.92185,115.79055">Churchlands</a></h2></section>
+            <section><h2><a href="#-31.94466,115.76865">City Beach</a></h2></section>
+            <section><h2><a href="#-31.98377,115.78623">Claremont</a></h2></section>
+            <section><h2><a href="#-31.96030,115.94548">Cloverdale</a></h2></section>
+            <section><h2><a href="#-31.99768,115.86463">Como</a></h2></section>
+            <section><h2><a href="#-31.91378,115.85172">Coolbinia</a></h2></section>
+            <section><h2><a href="#-31.99048,115.75844">Cottesloe</a></h2></section>
+            <section><h2><a href="#-31.97703,115.81513">Crawley</a></h2></section>
+            <section><h2><a href="#-31.95245,115.80801">Daglish</a></h2></section>
+            <section><h2><a href="#-31.99478,115.79791">Dalkeith</a></h2></section>
+            <section><h2><a href="#-31.89773,115.87283">Dianella</a></h2></section>
+            <section><h2><a href="#-31.90183,115.78004">Doubleview</a></h2></section>
+            <section><h2><a href="#-32.00907,115.95742">East Cannington</a></h2></section>
+            <section><h2><a href="#-32.03568,115.77067">East Fremantle</a></h2></section>
+            <section><h2><a href="#-31.95796,115.87658">East Perth</a></h2></section>
+            <section><h2><a href="#-31.98995,115.90200">East Victoria Park</a></h2></section>
+            <section><h2><a href="#-31.89206,115.94719">Eden Hill</a></h2></section>
+            <section><h2><a href="#-31.90052,115.92184">Embleton</a></h2></section>
+            <section><h2><a href="#-32.03078,115.92153">Ferndale</a></h2></section>
+            <section><h2><a href="#-31.94024,115.79471">Floreat</a></h2></section>
+            <section><h2><a href="#-31.91922,115.82344">Glendalough</a></h2></section>
+            <section><h2><a href="#-31.87583,115.79412">Gwelup</a></h2></section>
+            <section><h2><a href="#-31.94220,115.87107">Highgate</a></h2></section>
+            <section><h2><a href="#-31.91632,115.88051">Inglewood</a></h2></section>
+            <section><h2><a href="#-31.89398,115.79508">Innaloo</a></h2></section>
+            <section><h2><a href="#-31.94587,115.81095">Jolimont</a></h2></section>
+            <section><h2><a href="#-31.91103,115.83905">Joondanna</a></h2></section>
+            <section><h2><a href="#-32.00879,115.87879">Karawara</a></h2></section>
+            <section><h2><a href="#-31.96863,115.79825">Karrakatta</a></h2></section>
+            <section><h2><a href="#-31.87774,115.77843">Karrinyup</a></h2></section>
+            <section><h2><a href="#-31.98521,115.88404">Kensington</a></h2></section>
+            <section><h2><a href="#-31.97566,115.93422">Kewdale</a></h2></section>
+            <section><h2><a href="#-31.88334,115.92981">Kiara</a></h2></section>
+            <section><h2><a href="#-32.03861,115.94310">Langford</a></h2></section>
+            <section><h2><a href="#-31.96851,115.90682">Lathlain</a></h2></section>
+            <section><h2><a href="#-31.93094,115.84101">Leederville</a></h2></section>
+            <section><h2><a href="#-31.87885,115.95511">Lockridge</a></h2></section>
+            <section><h2><a href="#-32.04072,115.92806">Lynwood</a></h2></section>
+            <section><h2><a href="#-32.01184,115.86618">Manning</a></h2></section>
+            <section><h2><a href="#-31.93196,115.89849">Maylands</a></h2></section>
+            <section><h2><a href="#-32.03908,115.80113">Melville</a></h2></section>
+            <section><h2><a href="#-31.92011,115.86069">Menora</a></h2></section>
+            <section><h2><a href="#-31.89049,115.91141">Morley</a></h2></section>
+            <section><h2><a href="#-32.01604,115.76838">Mosman Park</a></h2></section>
+            <section><h2><a href="#-31.95817,115.78412">Mount Claremont</a></h2></section>
+            <section><h2><a href="#-31.92160,115.83344">Mount Hawthorn</a></h2></section>
+            <section><h2><a href="#-31.92903,115.87625">Mount Lawley</a></h2></section>
+            <section><h2><a href="#-32.03161,115.84820">Mount Pleasant</a></h2></section>
+            <section><h2><a href="#-32.04233,115.81843">Myaree</a></h2></section>
+            <section><h2><a href="#-31.98125,115.80477">Nedlands</a></h2></section>
+            <section><h2><a href="#-31.88123,115.84298">Nollamara</a></h2></section>
+            <section><h2><a href="#-31.87683,115.89260">Noranda</a></h2></section>
+            <section><h2><a href="#-32.03279,115.75629">North Fremantle</a></h2></section>
+            <section><h2><a href="#-31.93099,115.85708">North Perth</a></h2></section>
+            <section><h2><a href="#-31.95494,115.86194">Northbridge</a></h2><p><a href="#-31.95000,115.86277">Perth Cultural Centre</a></p></section>
+            <section><h2><a href="#-31.90452,115.81227">Osborne Park</a></h2></section>
+            <section><h2><a href="#-32.04066,115.78785">Palmyra</a></h2></section>
+            <section><h2><a href="#-32.04201,115.91197">Parkwood</a></h2></section>
+            <section><h2><a href="#-32.00209,115.76558">Peppermint Grove</a></h2></section>
+            <section><h2><a href="#-31.92904,115.95690">Perth Airport</a></h2></section>
+            <section><h2><a href="#-31.99516,115.95378">Queens Park</a></h2></section>
+            <section><h2><a href="#-31.93782,115.94147">Redcliffe</a></h2></section>
+            <section><h2><a href="#-32.03866,115.89545">Riverton</a></h2></section>
+            <section><h2><a href="#-31.96297,115.91939">Rivervale</a></h2></section>
+            <section><h2><a href="#-32.04043,115.86759">Rossmoyne</a></h2></section>
+            <section><h2><a href="#-32.02373,115.87081">Salter Point</a></h2></section>
+            <section><h2><a href="#-31.89290,115.76564">Scarborough</a></h2></section>
+            <section><h2><a href="#-32.03010,115.88565">Shelley</a></h2></section>
+            <section><h2><a href="#-31.96069,115.81131">Shenton Park</a></h2></section>
+            <section><h2><a href="#-31.98122,115.85866">South Perth</a></h2></section>
+            <section><h2><a href="#-31.99969,115.91101">St James</a></h2></section>
+            <section><h2><a href="#-31.89112,115.80933">Stirling</a></h2></section>
+            <section><h2><a href="#-31.96299,115.83148">Subiaco</a></h2></section>
+            <section><h2><a href="#-31.97069,115.76779">Swanbourne</a></h2></section>
+            <section><h2><a href="#-31.87193,115.75968">Trigg</a></h2></section>
+            <section><h2><a href="#-31.89614,115.83358">Tuart Hill</a></h2></section>
+            <section><h2><a href="#-31.97321,115.89368">Victoria Park</a></h2></section>
+            <section><h2><a href="#-32.01144,115.89248">Waterford</a></h2></section>
+            <section><h2><a href="#-31.99245,115.93570">Welshpool</a></h2></section>
+            <section><h2><a href="#-31.93440,115.81442">Wembley</a></h2></section>
+            <section><h2><a href="#-31.92089,115.77499">Wembley Downs</a></h2></section>
+            <section><h2><a href="#-31.93951,115.83196">West Leederville</a></h2></section>
+            <section><h2><a href="#-31.94870,115.84356">West Perth</a></h2></section>
+            <section><h2><a href="#-31.86988,115.83737">Westminster</a></h2></section>
+            <section><h2><a href="#-32.01931,115.90892">Wilson</a></h2></section>
+            <section><h2><a href="#-31.90722,115.79371">Woodlands</a></h2></section>
+            <section><h2><a href="#-31.89926,115.85308">Yokine</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/melbourne-au">Melbourne</a> · <a href="/neighborhoods/jakarta-id">Jakarta</a> · <a href="/neighborhoods/sydney-au">Sydney</a> · <a href="/neighborhoods/brisbane-au">Brisbane</a> · <a href="/neighborhoods/singapore-sg">Singapore</a> · <a href="/neighborhoods/kuala-lumpur-my">Kuala Lumpur</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

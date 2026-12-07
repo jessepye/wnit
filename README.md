@@ -17,6 +17,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - ✋ Tap anywhere to move the pin (dragging always moves the map), or paste `lat, lon` in the search box. The × on the card (or Esc) clears it
 - 🔎 **Search as you type:** neighborhoods, towns, counties, states and countries show up with the first letters, nearby ones first, from WNIT's own index (no server to wait for); addresses and streets join in from Photon a moment later. Arrow keys and Enter, or tap; the box remembers your last five places
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
+- 🏙️ Every city with a neighborhood map has its own address, like a maps app's place link: [`/neighborhoods/austin-tx`](https://whatneighborhoodisthis.com/neighborhoods/austin-tx) opens the map on Austin, with all its neighborhoods listed in the card (each name drops the pin on it)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
 - 📱 Phone + desktop layouts, no accounts, no API keys
@@ -67,11 +68,13 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 `index.html` carries what search engines and chat apps read: the title and description, a canonical address (so `wnit.app` and `?source=` links count as the same page), link-preview tags with a picture (`icons/share-card.jpg`, remade by `node scripts/make-share-card.mjs`), and structured data naming the site. `robots.txt` lets everything be crawled and points to `sitemap.xml`. The first card says in a sentence what the site does, since search engines can't share a location and only ever see that card.
 
+One address can only be found for one thing, so each city's address (`/neighborhoods/austin-tx`) is what a search for "neighborhoods in Austin" finds: the same app, with the city's own title and description, and every neighborhood's name in the page. It's `neighborhoods/austin-tx.html`, a copy of `index.html` made by `node scripts/seo/build-cities.mjs --remote <wnit-hoods address> --cache .cache/hoods` (seconds, for about 200 cities with 10 or more names), which also writes `sitemap.xml`. **Actions → City pages** runs it after a merge that changes `index.html` and every Monday, and commits what changed.
+
 A new site waits days to weeks for Google to find it on its own. To speed that up (once, from any browser):
 
 1. **Google Search Console** ([search.google.com/search-console](https://search.google.com/search-console)): **Add property → Domain**, `whatneighborhoodisthis.com`. Prove you own it with the TXT record it shows, added in the domain's DNS settings at the registrar (it can take an hour to be seen).
 2. **URL Inspection**: paste `https://whatneighborhoodisthis.com/`, then **Request indexing**.
-3. **Sitemaps**: submit `sitemap.xml`.
+3. **Sitemaps**: submit `sitemap.xml` (it lists every city's address too).
 4. **Bing Webmaster Tools** ([bing.com/webmasters](https://www.bing.com/webmasters)) can import the site from Search Console. Bing also answers for DuckDuckGo and others.
 5. Put the address in the GitHub repository's **About → Website**, and link to it wherever you talk about it: links are how search engines find and rank a site.
 

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ho Chi Minh City Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 356 neighborhoods in Ho Chi Minh City, Vietnam on one map, from An Chữ to Xuân Thới Thượng. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/ho-chi-minh-city-vn" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Ho Chi Minh City Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 356 neighborhoods in Ho Chi Minh City, Vietnam on one map, from An Chữ to Xuân Thới Thượng. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/ho-chi-minh-city-vn" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Ho Chi Minh City</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Vietnam</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="106.42757,10.5591,106.91702,11.04509">
+        <p class="city-count">356 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 356, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#11.03204,106.91038">Ấp 8</a></h2></section>
+            <section><h2><a href="#11.02417,106.90724">Ấp 9</a></h2></section>
+            <section><h2><a href="#11.03662,106.90177">Thường Tân 2</a></h2></section>
+            <section><h2><a href="#10.86205,106.82480">Thường Tân 3</a></h2><p><a href="#10.77332,106.72114">An Khánh</a> · <a href="#10.77048,106.69558">Ben Thanh</a> · <a href="#10.87924,106.75746">Bình Đường</a> · <a href="#10.61806,106.79923">Bình Khánh</a> <span class="parts">(<a href="#10.59385,106.82974">An Nghĩa</a>, <a href="#10.65224,106.77064">Bình Mỹ</a>, <a href="#10.66398,106.77519">Bình Trường</a>, <a href="#10.60988,106.79796">Cây Cui</a>, <a href="#10.64031,106.77831">Cọ Dầu</a>, <a href="#10.66563,106.78293">Lòng Tàu</a>, <a href="#10.66194,106.77480">Sông Chà</a>, <a href="#10.57082,106.85115">Tam Thôn Hiệp</a>, <a href="#10.63038,106.87066">Trần Hưng Đạo</a>, <a href="#10.65660,106.77901">Trần Quang Đạo</a>)</span> · <a href="#10.82398,106.74178">Bình Quới</a> · <a href="#10.90609,106.80881">Bình Thung</a> · <a href="#10.79866,106.75497">Bình Trưng</a> · <a href="#10.76873,106.77904">Cát Lái</a> · <a href="#10.76223,106.69097">Cầu Ông Lãnh</a> · <a href="#10.71931,106.66519">Chánh Hưng</a> · <a href="#10.91827,106.79643">Châu Thới</a> · <a href="#10.89818,106.78834">Đông A</a> · <a href="#10.91133,106.78079">Đông B</a> <span class="parts">(<a href="#10.90814,106.77616">Đông Tác</a>, <a href="#10.91279,106.78712">Tân An</a>)</span> · <a href="#10.89261,106.79774">Đông Hòa</a> · <a href="#10.76935,106.70207">Financial District</a> · <a href="#10.88769,106.81269">Hiệp Thắng</a> · <a href="#10.66671,106.65444">Hưng Long</a> <span class="parts">(<a href="#10.67011,106.69019">Nhơn Đức</a>, <a href="#10.67630,106.67419">Phú Lễ</a>)</span> · <a href="#10.76139,106.70387">Khánh Hội</a> · <a href="#10.87062,106.77214">Linh Xuân</a> · <a href="#10.86669,106.82571">Long Bình</a> · <a href="#10.81111,106.86165">Long Phước</a> · <a href="#10.61219,106.75262">Long Thành</a> <span class="parts">(<a href="#10.65780,106.73242">Bà Chồi</a>, <a href="#10.60331,106.73135">Bàu Le</a>, <a href="#10.64599,106.74004">Đồng Điền</a>, <a href="#10.60894,106.75476">Hiệp Phước Đông</a>, <a href="#10.61564,106.73475">Hiệp Phước Tây</a>, <a href="#10.65758,106.71459">Long Đức</a>, <a href="#10.59024,106.73085">Long Hiệp</a>, <a href="#10.64366,106.72804">Long Khánh</a>, <a href="#10.65228,106.69326">Nhơn Hòa</a>, <a href="#10.65927,106.69813">Nhơn Lộc</a>, <a href="#10.63329,106.75794">Phan Văn Bảy</a>, <a href="#10.62542,106.73411">Tân Phước</a>, <a href="#10.63307,106.73420">Thới Hiệp</a>, <a href="#10.64642,106.73358">Thới Hòa</a>)</span> · <a href="#10.81343,106.81798">Long Trường</a> · <a href="#10.89903,106.82401">Ngãi Thắng</a> · <a href="#10.68587,106.74117">Nhà Bè</a> <span class="parts">(<a href="#10.69126,106.71073">Long Kiểng Đông</a>, <a href="#10.68139,106.68845">Nhơn Mỹ</a>, <a href="#10.67242,106.71518">Nhơn Nghĩa</a>, <a href="#10.67885,106.70786">Nhơn Phú</a>, <a href="#10.67647,106.70154">Nhơn Phước</a>, <a href="#10.67152,106.70221">Nhơn Thạnh</a>)</span> · <a href="#10.88970,106.76563">Nhị Đồng</a> · <a href="#10.90466,106.79854">Nội Hóa</a> · <a href="#10.73260,106.73874">Phú Thuận</a> · <a href="#10.82114,106.77609">Phước Long</a> · <a href="#10.87478,106.84744">Quyết Thắng</a> · <a href="#10.78016,106.70250">Saigon</a> <span class="parts">(<a href="#10.78497,106.70757">Ba Son</a>)</span> · <a href="#10.74465,106.70377">Tân Hưng</a> · <a href="#10.71131,106.71556">Tân Mỹ</a> <span class="parts">(<a href="#10.69597,106.69028">Long Kiểng Tây</a>)</span> · <a href="#10.88349,106.77736">Tân Quý</a> · <a href="#10.75277,106.73518">Tân Thuận</a> · <a href="#10.85074,106.78971">Tăng Nhơn Phú</a> · <a href="#10.89723,106.77423">Tây A</a> <span class="parts">(<a href="#10.90405,106.76986">Bình Minh</a>)</span> · <a href="#10.89297,106.78122">Tây B</a> · <a href="#10.79990,106.71816">Thạnh Mỹ Tây</a> <span class="parts">(<a href="#10.79138,106.71026">Thị Nghè</a>)</span> · <a href="#10.84938,106.76128">Thủ Đức</a> · <a href="#10.89589,106.81115">Trung Thắng</a> · <a href="#10.75620,106.69665">Vĩnh Hội</a> · <a href="#10.75673,106.71434">Xóm Chiếu</a></p></section>
+            <section><h2><a href="#11.03644,106.86921">Thường Tân 4</a></h2></section>
+            <section><h2><a href="#10.82628,106.54267">Thường Tân 5</a></h2><p><a href="#10.75408,106.67022">An Đông</a> · <a href="#10.85061,106.66697">An Hội Đông</a> · <a href="#10.84743,106.63849">An Hội Tây</a> · <a href="#10.74259,106.60946">An Lạc</a> · <a href="#10.83363,106.68539">An Nhơn</a> · <a href="#10.93827,106.73762">An Phú</a> <span class="parts">(<a href="#10.95234,106.74330">Khu phố 1A</a>, <a href="#10.96234,106.73742">Khu phố 1B</a>)</span> · <a href="#10.85989,106.69174">An Phú Đông</a> · <a href="#10.77804,106.50262">Ấp</a> · <a href="#10.83112,106.59181">Bà Điểm</a> <span class="parts">(<a href="#10.84934,106.59829">Bắc Lân</a>, <a href="#10.84571,106.61006">Đông Lân</a>, <a href="#10.84659,106.60437">Hậu Lân</a>, <a href="#10.83424,106.60508">Nam Lân</a>, <a href="#10.84809,106.58870">Tân Thới Thượng</a>, <a href="#10.84359,106.59831">Tây Lân</a>, <a href="#10.83628,106.58079">Tiền Lân</a>, <a href="#10.84148,106.60258">Trung Lân</a>)</span> · <a href="#10.77108,106.68378">Bàn Cờ</a> <span class="parts">(<a href="#10.77212,106.68877">Chợ Đũi</a>)</span> · <a href="#10.79113,106.64869">Bảy Hiền</a> · <a href="#10.92810,106.52862">Bến Đò</a> <span class="parts">(<a href="#10.92402,106.52376">Bến Đò 1A</a>, <a href="#10.92555,106.53680">Bến Đò 2A</a>, <a href="#10.95871,106.54112">Cây Da A</a>, <a href="#10.93675,106.55139">Chợ</a>, <a href="#10.94245,106.54044">Đình</a>, <a href="#10.93973,106.54327">Đình A</a>, <a href="#10.94960,106.53001">Đình B</a>, <a href="#10.95321,106.55948">Giồng Sao A</a>, <a href="#10.93580,106.54041">Giữa</a>, <a href="#10.92613,106.54776">Giữa A</a>, <a href="#10.93757,106.51985">Tiền</a>, <a href="#10.94400,106.54692">Xóm Đồng</a>, <a href="#10.94975,106.54100">Xóm Đồng A</a>)</span> · <a href="#10.67300,106.56366">Bình Chánh</a> · <a href="#11.02445,106.76938">Bình Chánh Đông</a> <span class="parts">(<a href="#11.02982,106.80682">Tân Trạch</a>)</span> · <a href="#10.98099,106.73105">Bình Chuẩn</a> · <a href="#10.96659,106.68485">Bình Điềm</a> · <a href="#10.72640,106.63797">Bình Đông</a> · <a href="#10.93741,106.70265">Bình Giao</a> <span class="parts">(<a href="#10.93744,106.70267">Hưng Lộc</a>)</span> · <a href="#10.89534,106.72659">Bình Hòa</a> <span class="parts">(<a href="#10.92221,106.72814">Bình Đáng</a>)</span> · <a href="#10.70365,106.62977">Bình Hưng</a> · <a href="#10.80411,106.60291">Bình Hưng Hòa</a> · <a href="#10.74720,106.51465">Bình Lợi</a> · <a href="#10.82542,106.70071">Bình Lợi Trung</a> · <a href="#10.92965,106.69177">Bình Nhâm</a> <span class="parts">(<a href="#10.92820,106.67421">An Mỹ</a>, <a href="#10.91950,106.69842">Bình Phước</a>, <a href="#10.92695,106.68651">Bình Thuận</a>)</span> · <a href="#10.73835,106.62723">Bình Phú</a> · <a href="#10.79250,106.58240">Bình Tân</a> · <a href="#10.74940,106.65063">Bình Tây</a> · <a href="#10.80979,106.70626">Bình Thạnh</a> · <a href="#10.99931,106.69494">Bình Thoại</a> <span class="parts">(<a href="#10.99095,106.70455">Bình Quới A</a>)</span> · <a href="#10.76311,106.63983">Bình Thới</a> · <a href="#10.74508,106.63915">Bình Tiên</a> · <a href="#10.76951,106.60668">Bình Trị Đông</a> · <a href="#11.01170,106.57378">Bốn Phú</a> · <a href="#10.79987,106.68504">Cầu Kiệu</a> · <a href="#11.00291,106.66898">Chánh An</a> · <a href="#11.01134,106.64052">Chánh Hiệp</a> · <a href="#10.98678,106.64785">Chánh Lộc</a> · <a href="#10.98783,106.63626">Chánh Mỹ</a> · <a href="#10.95926,106.66353">Chánh Nghĩa</a> · <a href="#11.01005,106.65625">Chánh Thiện</a> · <a href="#10.98634,106.67434">Chợ Đình</a> · <a href="#10.76087,106.68075">Chợ Quán</a> · <a href="#10.75333,106.65859">Cholon</a> · <a href="#10.97091,106.44577">Củ Chi</a> <span class="parts">(<a href="#10.96867,106.49217">An Hòa</a>, <a href="#10.97486,106.48435">An Phước</a>, <a href="#11.02312,106.48461">Bàu Chứa</a>, <a href="#11.01736,106.44337">Bàu Điều</a>, <a href="#11.03989,106.52620">Bàu Lách</a>, <a href="#10.97431,106.46916">Bàu Tre</a>, <a href="#10.98014,106.49989">Bình An</a>, <a href="#10.99997,106.53394">Cao Văn Soái</a>, <a href="#11.00373,106.49205">Cây Sộp</a>, <a href="#11.01177,106.50957">Đức Hiệp</a>, <a href="#11.02467,106.46637">Gia Bẹ</a>, <a href="#11.02482,106.45140">Lào Táo</a>, <a href="#10.99358,106.48747">Lê Văn Thế</a>, <a href="#10.98148,106.45329">Mũi Côn</a>, <a href="#10.95569,106.45247">Mũi Lớn</a>, <a href="#11.03767,106.48934">Ngã Tư</a>, <a href="#11.03083,106.51243">Phạm Văn Cội</a>, <a href="#10.99601,106.45834">Phước Hiệp</a>, <a href="#10.97827,106.43598">Phước Hòa</a>, <a href="#11.00509,106.44243">Phước Hưng</a>, <a href="#10.99685,106.43395">Phước Thạnh</a>, <a href="#10.96534,106.48177">Tây Nam</a>, <a href="#10.99491,106.47411">Trảng Lắm</a>, <a href="#11.04111,106.44825">Trung Bình</a>, <a href="#11.03866,106.46531">Trung Hòa</a>, <a href="#11.03408,106.43606">Trung Lập</a>, <a href="#11.00772,106.47713">Xóm Mới</a>)</span> · <a href="#10.79181,106.69819">Đa Kao</a> · <a href="#10.89380,106.74938">Dĩ An</a> <span class="parts">(<a href="#10.92401,106.75355">Chiêu Liêu</a>, <a href="#10.92446,106.76250">Đông Chiêu</a>, <a href="#10.91718,106.76246">Đông Chiêu A</a>, <a href="#10.91479,106.75755">Đông Chiêu B</a>, <a href="#10.91230,106.76850">Đông Tân</a>, <a href="#10.91531,106.75092">Tân Long</a>)</span> · <a href="#10.76895,106.66346">Diên Hồng</a> · <a href="#11.03122,106.64612">Định Hòa</a> · <a href="#10.91585,106.74008">Đồng An</a> <span class="parts">(<a href="#10.92065,106.74089">Chiêu Liêu A</a>)</span> · <a href="#10.83725,106.62108">Đông Hưng Thuận</a> · <a href="#10.92447,106.77406">Đông Thành</a> · <a href="#10.99653,106.76078">Dư Khánh</a> <span class="parts">(<a href="#10.97721,106.76745">Ba Đình</a>, <a href="#10.99826,106.75136">Phước Hải</a>, <a href="#10.98082,106.76014">Vĩnh Phước</a>)</span> · <a href="#10.80789,106.68237">Đức Nhuận</a> · <a href="#10.79985,106.69787">Gia Dinh</a> · <a href="#10.83837,106.67259">Gò Vấp</a> · <a href="#10.82249,106.68475">Hạnh Thông</a> · <a href="#11.03893,106.63033">Hiệp An</a> · <a href="#10.83813,106.71876">Hiệp Bình</a> · <a href="#11.00148,106.65610">Hiệp Thành</a> · <a href="#10.77063,106.64584">Hòa Bình</a> · <a href="#10.77833,106.67002">Hòa Hưng</a> <span class="parts">(<a href="#10.78903,106.66456">Khu phố 12A</a>)</span> · <a href="#10.94367,106.72127">Hoà Lân</a> · <a href="#11.02092,106.72930">Hóa Nhựt</a> · <a href="#11.03437,106.66365">Hòa Phú</a> · <a href="#10.97959,106.69861">Hòa Thạnh</a> <span class="parts">(<a href="#10.98349,106.70564">Bình Quới B</a>)</span> · <a href="#10.89804,106.60487">Hóc Môn</a> <span class="parts">(<a href="#10.87383,106.59786">Bùi Môn</a>, <a href="#10.88935,106.58734">Tân Thới Nhì</a>, <a href="#10.87842,106.58612">Xuân Thới</a>, <a href="#10.86580,106.59101">Xuân Thới Đông</a>)</span> · <a href="#10.98087,106.60110">Hội Thạnh</a> · <a href="#10.99316,106.71555">Khánh Hòa</a> · <a href="#11.00748,106.73676">Khánh Lộc</a> · <a href="#10.98408,106.74852">Khánh Long</a> · <a href="#11.02703,106.75000">Khánh Vân</a> · <a href="#10.79675,106.67636">Khu phố</a> · <a href="#10.90891,106.70619">Lái Thiêu</a> <span class="parts">(<a href="#10.91456,106.69261">Bình Đức</a>, <a href="#10.90839,106.70935">Đông Nhì</a>, <a href="#10.91296,106.70325">Đông Tư</a>, <a href="#10.89893,106.70589">Nguyễn Trãi</a>)</span> · <a href="#10.75739,106.64752">Minh Phụng</a> · <a href="#10.99272,106.62431">Mỹ Hảo</a> · <a href="#10.78663,106.67521">Nhiêu Lộc</a> · <a href="#11.02565,106.60900">Phú An</a> · <a href="#10.98922,106.68531">Phú Bình</a> · <a href="#10.98030,106.65164">Phú Cường</a> · <a href="#10.71784,106.61880">Phú Định</a> · <a href="#10.97718,106.68481">Phú Hòa</a> · <a href="#10.99665,106.67823">Phú Hữu</a> · <a href="#10.75440,106.62800">Phú Lâm</a> · <a href="#10.98600,106.68071">Phú Lợi</a> · <a href="#11.01427,106.67753">Phú Mỹ</a> · <a href="#10.79470,106.67067">Phú Nhuận</a> · <a href="#11.03450,106.69284">Phú Tân</a> · <a href="#10.76903,106.62634">Phú Thạnh</a> · <a href="#10.76488,106.65458">Phú Thọ</a> · <a href="#10.78841,106.62582">Phú Thọ Hòa</a> · <a href="#10.97459,106.67851">Phú Văn</a> · <a href="#10.99277,106.66819">Phước An</a> · <a href="#11.03320,106.79088">Phước Chánh</a> <span class="parts">(<a href="#11.03129,106.79170">An Chữ</a>, <a href="#11.02722,106.78432">Bình Chữ</a>, <a href="#11.03853,106.80493">Điều Hoà</a>)</span> · <a href="#10.86054,106.73447">Tam Bình</a> <span class="parts">(<a href="#10.87033,106.70969">Đông</a>, <a href="#10.89762,106.71367">Đông Ba</a>, <a href="#10.88046,106.71363">Phú Hội</a>)</span> · <a href="#10.80106,106.64123">Tân Bình</a> <span class="parts">(<a href="#10.80348,106.63730">Bà Quẹo</a>)</span> · <a href="#10.79137,106.69104">Tân Định</a> · <a href="#10.94512,106.76222">Tân Đông Hiệp</a> · <a href="#10.96787,106.75481">Tân Hiệp</a> <span class="parts">(<a href="#10.97090,106.74843">Mỹ Hiệp</a>, <a href="#10.96795,106.77592">Tân Ba</a>)</span> · <a href="#10.78369,106.65947">Tân Hòa</a> · <a href="#11.04096,106.73690">Tân Hóa Khánh</a> · <a href="#11.03324,106.72740">Tân Hội</a> · <a href="#10.99890,106.73227">Tân Khánh</a> · <a href="#11.01127,106.76763">Tân Lương</a> · <a href="#10.70286,106.54818">Tân Nhựt</a> · <a href="#10.77942,106.63916">Tân Phú</a> · <a href="#10.82548,106.63539">Tân Sơn</a> · <a href="#10.80492,106.67007">Tân Sơn Hòa</a> · <a href="#10.80178,106.65298">Tân Sơn Nhất</a> · <a href="#10.80142,106.62401">Tân Sơn Nhì</a> · <a href="#10.74329,106.57684">Tân Tạo</a> · <a href="#10.93721,106.77198">Tân Thắng</a> · <a href="#10.88689,106.63417">Tân Thới Hiệp</a> · <a href="#10.93985,106.49112">Tân Tiến</a> <span class="parts">(<a href="#10.97259,106.52017">Ấp 3A</a>, <a href="#10.96447,106.53098">Bàu Sim</a>, <a href="#10.92817,106.50897">Chánh</a>, <a href="#10.97106,106.49976">Đất Thép</a>, <a href="#10.95878,106.51505">Hậu</a>, <a href="#10.93937,106.46920">Tam Tân</a>, <a href="#10.96502,106.50160">Tân Lập</a>, <a href="#10.97499,106.50546">Tân Thành</a>, <a href="#10.95514,106.50124">Thượng</a>, <a href="#10.95234,106.51054">Trung</a>, <a href="#10.95730,106.48667">Xóm Chùa</a>, <a href="#10.93893,106.48980">Xóm Huế</a>)</span> · <a href="#10.68145,106.60661">Tan Tuc</a> · <a href="#10.78023,106.55219">Tân Vĩnh Lộc</a> · <a href="#10.81837,106.61382">Tây Thạnh</a> · <a href="#10.90502,106.76325">Thắng Lợi</a> · <a href="#10.97926,106.56465">Thạnh An</a> <span class="parts">(<a href="#10.97744,106.55943">Cây Da</a>, <a href="#10.96233,106.55496">Phú Lợi A</a>)</span> · <a href="#10.97426,106.78652">Thạnh Hội</a> · <a href="#10.89159,106.67029">Thới An</a> · <a href="#10.86694,106.57433">Thới Sơn</a> <span class="parts">(<a href="#10.85544,106.60393">Hưng Lân</a>, <a href="#10.86618,106.58213">Nam Xuân</a>, <a href="#10.86780,106.56585">Ngã Ba Giồng</a>, <a href="#10.85653,106.56971">Xuân Thới Tây</a>, <a href="#10.86057,106.59793">Xuân Thới Thượng</a>)</span> · <a href="#10.93738,106.62509">Thống Nhất</a> <span class="parts">(<a href="#10.92983,106.55782">Chợ A</a>, <a href="#10.89017,106.57992">Dân Thắng</a>, <a href="#10.95249,106.56695">Giồng Sao</a>, <a href="#10.93546,106.55708">Láng Cát</a>, <a href="#10.92901,106.57316">Láng Cát A</a>, <a href="#10.90516,106.54294">Nhị Tân</a>, <a href="#10.88492,106.53795">Nhị Xuân</a>, <a href="#10.92083,106.55647">Trạm Bơm</a>)</span> · <a href="#10.82550,106.65544">Thông Tây Hội</a> · <a href="#10.98517,106.65894">Thu Dau Mot</a> · <a href="#10.94307,106.68122">Thuận An</a> <span class="parts">(<a href="#10.93242,106.65823">An Quới</a>, <a href="#10.94521,106.69146">Búng</a>, <a href="#10.94456,106.69592">Hưng Phước</a>, <a href="#10.93200,106.68030">Hưng Thọ</a>, <a href="#10.94022,106.66255">Phú Hưng</a>, <a href="#10.95475,106.68652">Thạnh Bình</a>, <a href="#10.95576,106.69828">Thạnh Hoà A</a>, <a href="#10.94978,106.70149">Thạnh Hoà B</a>, <a href="#10.94961,106.68021">Thạnh Lộc</a>, <a href="#10.94607,106.68518">Thạnh Lợi</a>, <a href="#10.93553,106.66836">Thạnh Phú</a>, <a href="#10.93956,106.68025">Thạnh Quý</a>)</span> · <a href="#10.95787,106.71672">Thuận Giao</a> · <a href="#10.85751,106.61953">Trung Mỹ Tây</a> <span class="parts">(<a href="#10.87406,106.60780">Mới</a>, <a href="#10.86242,106.60557">Mỹ Hòa</a>, <a href="#10.87267,106.61660">Mỹ Huề</a>, <a href="#10.86719,106.60782">Trung Chánh</a>, <a href="#10.86562,106.61238">Vạn Hạnh</a>)</span> · <a href="#11.00503,106.62943">Tương Bình Hiệp</a> · <a href="#10.82881,106.54214">Vĩnh Lộc</a> · <a href="#10.87897,106.69941">Vĩnh Phú</a> <span class="parts">(<a href="#10.89212,106.69907">Hòa Long</a>, <a href="#10.87863,106.69954">Khu phố Tây</a>, <a href="#10.89915,106.69781">Long Thới</a>)</span> · <a href="#10.97673,106.67160">Vinh Sơn</a> · <a href="#11.01871,106.70847">Vĩnh Trường</a> · <a href="#10.76442,106.67353">Vườn Lài</a> · <a href="#10.78113,106.68814">Xuân Hòa</a></p></section>
+            <section><h2><a href="#11.04146,106.85628">Thường Tân 6</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/phnom-penh-kh">Phnom Penh</a> · <a href="/neighborhoods/bangkok-th">Bangkok</a> · <a href="/neighborhoods/vientiane-la">Vientiane</a> · <a href="/neighborhoods/kuala-lumpur-my">Kuala Lumpur</a> · <a href="/neighborhoods/singapore-sg">Singapore</a> · <a href="/neighborhoods/hanoi-vn">Hanoi</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

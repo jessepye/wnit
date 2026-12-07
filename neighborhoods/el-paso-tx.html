@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>El Paso Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 106 neighborhoods in El Paso, Texas on one map, from A Presidential Neighborhood to Zach White. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/el-paso-tx" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="El Paso Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 106 neighborhoods in El Paso, Texas on one map, from A Presidential Neighborhood to Zach White. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/el-paso-tx" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">El Paso</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Texas, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-106.63575,31.62225,-106.19915,32.00148">
+        <p class="city-count">106 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 106, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#31.76989,-106.45928">A Presidential Neighborhood</a></h2></section>
+            <section><h2><a href="#31.77466,-106.45661">Alameda Business</a></h2></section>
+            <section><h2><a href="#31.77786,-106.34729">Album Park</a></h2><p><a href="#31.77786,-106.34729">Album</a> <span class="parts">(<a href="#31.79261,-106.35133">Cork</a>, <a href="#31.78257,-106.35247">Eastwood Heights</a>, <a href="#31.79351,-106.33606">Scotsdale</a>)</span></p></section>
+            <section><h2><a href="#31.88295,-106.59258">Borderland</a></h2></section>
+            <section><h2><a href="#31.80943,-106.54295">Buena Vista</a></h2></section>
+            <section><h2><a href="#31.72497,-106.35433">Carpenter</a></h2></section>
+            <section><h2><a href="#31.87676,-106.43327">Castner Heights</a></h2></section>
+            <section><h2><a href="#31.81417,-106.35186">Central</a></h2><p><a href="#31.75237,-106.48991">Chihuahuita</a> · <a href="#31.83771,-106.44273">Downtown</a></p></section>
+            <section><h2><a href="#31.77154,-106.45477">Chamizal</a></h2></section>
+            <section><h2><a href="#31.74833,-106.48780">Chihuahuita</a></h2></section>
+            <section><h2><a href="#31.78151,-106.37060">Cielo Vista</a></h2><p><a href="#31.78340,-106.36830">Cielo Vista East</a> · <a href="#31.78635,-106.39047">Cielo Vista North</a> · <a href="#31.77891,-106.38174">Cielo Vista South</a> · <a href="#31.78975,-106.36399">Montclair</a> · <a href="#31.78739,-106.40121">Normandy Park</a> · <a href="#31.77013,-106.36029">Stonehaven</a></p></section>
+            <section><h2><a href="#31.82664,-106.54631">Coronado</a></h2></section>
+            <section><h2><a href="#31.77111,-106.29270">East Side</a></h2><p><a href="#31.77345,-106.32545">East El Paso</a> · <a href="#31.77975,-106.30790">East Glen</a> · <a href="#31.80037,-106.29653">Esper</a> · <a href="#31.76184,-106.25879">Far East El Paso</a> · <a href="#31.77990,-106.31865">Glen Cove</a> · <a href="#31.79007,-106.29806">Indian Ridge East</a> · <a href="#31.79476,-106.30947">Indian Ridge North</a> · <a href="#31.78707,-106.30645">Indian Ridge South</a> · <a href="#31.74043,-106.31533">Las Palmas</a> · <a href="#31.79474,-106.28985">Loma Linda</a> · <a href="#31.75716,-106.28935">Marty Robbins North</a> · <a href="#31.74521,-106.29251">Marty Robbins South</a> · <a href="#31.80207,-106.27277">Montana East</a> · <a href="#31.80110,-106.28734">Montana West</a> · <a href="#31.75777,-106.27150">Montwood</a> · <a href="#31.76282,-106.29636">O&#39;Shea Keleher</a> · <a href="#31.79537,-106.32746">Pebble Brook</a> · <a href="#31.79540,-106.31804">Pebble Hills North</a> · <a href="#31.78764,-106.32773">Pebble Hills Park</a> · <a href="#31.78717,-106.31917">Pebble Hills South</a> · <a href="#31.77985,-106.33395">Pico Norte</a> · <a href="#31.77645,-106.29852">Sandy Creek</a> · <a href="#31.78647,-106.28945">Stanton Heights</a> · <a href="#31.73158,-106.29390">Stone Ridge</a> · <a href="#31.76125,-106.34611">Travis White</a> · <a href="#31.79494,-106.27945">Upper Vista Real</a> · <a href="#31.75409,-106.33551">Vista de Oro</a> · <a href="#31.76883,-106.33209">Vista de Sol West</a> · <a href="#31.76745,-106.31008">Vista del Sol East</a> · <a href="#31.75825,-106.31387">Vista Hills</a> · <a href="#31.77860,-106.28928">Vista Hills East</a> · <a href="#31.75930,-106.32433">Vista Hills Park</a> · <a href="#31.78175,-106.27229">Vista Real East</a> · <a href="#31.78647,-106.28076">Vista Real West</a></p></section>
+            <section><h2><a href="#31.76989,-106.49299">El Paso High</a></h2></section>
+            <section><h2><a href="#31.74044,-106.38344">El Paso Lower Valley</a></h2></section>
+            <section><h2><a href="#31.75465,-106.47751">El Segundo Barrio</a></h2></section>
+            <section><h2><a href="#31.78633,-106.45914">Five Points</a></h2></section>
+            <section><h2><a href="#31.77350,-106.47637">Golden Hills</a></h2></section>
+            <section><h2><a href="#31.76866,-106.48430">Houston Park</a></h2></section>
+            <section><h2><a href="#31.81420,-106.57898">La Colonia Escondida</a></h2></section>
+            <section><h2><a href="#31.75126,-106.39569">Lakeside</a></h2></section>
+            <section><h2><a href="#31.73927,-106.30519">Las Palmas</a></h2></section>
+            <section><h2><a href="#31.79293,-106.22729">Las Tierras</a></h2><p><a href="#31.79265,-106.24700">El Dorado East</a> · <a href="#31.79617,-106.26357">El Dorado West</a> · <a href="#31.77990,-106.25997">Tierra Humeda</a></p></section>
+            <section><h2><a href="#31.68273,-106.30384">Little Bit Of Country</a></h2></section>
+            <section><h2><a href="#31.69767,-106.30183">Lower Valley</a></h2></section>
+            <section><h2><a href="#31.76355,-106.47611">Magoffin</a></h2></section>
+            <section><h2><a href="#31.75721,-106.41626">Medina</a></h2></section>
+            <section><h2><a href="#31.81761,-106.52894">Mesa Hills</a></h2></section>
+            <section><h2><a href="#31.79102,-106.50349">Mission Hills</a></h2></section>
+            <section><h2><a href="#31.65314,-106.31813">Montevello</a></h2></section>
+            <section><h2><a href="#31.86894,-106.58855">Montoya Heights</a></h2></section>
+            <section><h2><a href="#31.84144,-106.54108">Mountain Arroyos</a></h2></section>
+            <section><h2><a href="#31.85183,-106.46017">Mountain Park</a></h2></section>
+            <section><h2><a href="#31.93330,-106.43192">North Hills</a></h2></section>
+            <section><h2><a href="#31.96312,-106.48982">Northeast</a></h2><p><a href="#31.90830,-106.41390">Angel&#39;s Triangle</a> <span class="parts">(<a href="#31.90839,-106.41385">North East</a>)</span> · <a href="#31.96313,-106.48980">Northeast</a></p></section>
+            <section><h2><a href="#31.87880,-106.54850">Northwest</a></h2><p><a href="#31.90027,-106.58287">Borderland</a> · <a href="#31.78349,-106.51749">Buena Vista</a> · <a href="#31.87782,-106.58581">Green Acres Colonia</a> · <a href="#31.86919,-106.61757">Upper Valley</a> · <a href="#31.85072,-106.55524">West Side</a></p></section>
+            <section><h2><a href="#31.76436,-106.42960">Pasadena</a></h2></section>
+            <section><h2><a href="#31.88845,-106.62710">Prado Verde Addition Number 1 Colonia</a></h2></section>
+            <section><h2><a href="#31.85616,-106.58826">Redd-Mulberry</a></h2></section>
+            <section><h2><a href="#31.77528,-106.49566">Rim Area</a></h2></section>
+            <section><h2><a href="#31.85831,-106.58107">Roberts</a></h2></section>
+            <section><h2><a href="#31.77476,-106.41848">San Juan</a></h2></section>
+            <section><h2><a href="#31.70959,-106.34023">Save The Valley 21</a></h2></section>
+            <section><h2><a href="#31.83660,-106.52105">Silver Springs Village</a></h2></section>
+            <section><h2><a href="#31.75209,-106.48335">South Mesa</a></h2></section>
+            <section><h2><a href="#31.76263,-106.49909">Sunset Heights</a></h2></section>
+            <section><h2><a href="#31.72584,-106.36833">Thomas Manor</a></h2></section>
+            <section><h2><a href="#31.75648,-106.49134">Union Plaza</a></h2></section>
+            <section><h2><a href="#31.79028,-106.42803">United</a></h2></section>
+            <section><h2><a href="#31.86242,-106.52340">Via Hermosa</a></h2></section>
+            <section><h2><a href="#31.82266,-106.58587">Willow Bend One</a></h2></section>
+            <section><h2><a href="#31.67053,-106.31772">Ysleta Mission Valley</a></h2><p><a href="#31.68307,-106.32405">Ysleta</a></p></section>
+            <section><h2><a href="#31.82092,-106.57562">Zach White</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/albuquerque-nm">Albuquerque</a> · <a href="/neighborhoods/phoenix-az">Phoenix</a> · <a href="/neighborhoods/flagstaff-az">Flagstaff</a> · <a href="/neighborhoods/san-antonio-tx">San Antonio</a> · <a href="/neighborhoods/austin-tx">Austin</a> · <a href="/neighborhoods/fort-worth-tx">Fort Worth</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

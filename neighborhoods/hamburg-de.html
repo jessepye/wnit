@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Hamburg Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 152 neighborhoods in Hamburg, Germany on one map, from Allermöhe to Wohnprojekt &quot;Greves Garten&quot;. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/hamburg-de" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Hamburg Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 152 neighborhoods in Hamburg, Germany on one map, from Allermöhe to Wohnprojekt &quot;Greves Garten&quot;. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/hamburg-de" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Hamburg</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Germany</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="8.57361,53.39641,10.32528,53.84451">
+        <p class="city-count">152 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 152, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#53.48815,10.13342">Allermöhe</a></h2><p><a href="#53.47626,10.14832">Allermöhe</a> · <a href="#53.48971,10.13303">Neuallermöhe-West</a></p></section>
+            <section><h2><a href="#53.60845,10.01044">Alsterdorf</a></h2></section>
+            <section><h2><a href="#53.43785,10.29029">Altengamme</a></h2></section>
+            <section><h2><a href="#53.50464,9.92408">Altenwerder</a></h2></section>
+            <section><h2><a href="#53.54795,9.93089">Altona</a></h2></section>
+            <section><h2><a href="#53.55104,9.94727">Altona-Altstadt</a></h2></section>
+            <section><h2><a href="#53.56255,9.94308">Altona-Nord</a></h2></section>
+            <section><h2><a href="#53.57466,9.91212">Bahrenfeld</a></h2></section>
+            <section><h2><a href="#53.59615,10.04751">Barmbek-Nord</a></h2></section>
+            <section><h2><a href="#53.57753,10.03547">Barmbek-Süd</a></h2></section>
+            <section><h2><a href="#53.48171,10.22373">Bergedorf</a></h2><p><a href="#53.48637,10.22014">Wohnprojekt &quot;Greves Garten&quot;</a></p></section>
+            <section><h2><a href="#53.67080,10.12819">Bergstedt</a></h2></section>
+            <section><h2><a href="#53.53256,10.10137">Billbrook</a></h2></section>
+            <section><h2><a href="#53.54554,10.11929">Billstedt</a></h2><p><a href="#53.54293,10.13134">Billstedt</a> · <a href="#53.54366,10.10356">Schiffbek</a></p></section>
+            <section><h2><a href="#53.49731,10.16127">Billwerder</a></h2><p><a href="#53.49701,10.16147">Oberbillwerder</a></p></section>
+            <section><h2><a href="#53.55912,9.81321">Blankenese</a></h2></section>
+            <section><h2><a href="#53.55530,10.03330">Borgfelde</a></h2></section>
+            <section><h2><a href="#53.61288,10.08385">Bramfeld</a></h2><p><a href="#53.60262,10.08804">Barmwisch</a> · <a href="#53.62534,10.10206">Gartenstadt Hohnerkamp</a></p></section>
+            <section><h2><a href="#53.53741,9.77404">Cranz</a></h2></section>
+            <section><h2><a href="#53.44969,10.25549">Curslack</a></h2></section>
+            <section><h2><a href="#53.58364,10.06175">Dulsberg</a></h2></section>
+            <section><h2><a href="#53.70392,10.09828">Duvenstedt</a></h2></section>
+            <section><h2><a href="#53.60956,9.90418">Eidelstedt</a></h2></section>
+            <section><h2><a href="#53.56710,10.05099">Eilbek</a></h2></section>
+            <section><h2><a href="#53.57641,9.95038">Eimsbüttel</a></h2></section>
+            <section><h2><a href="#53.45374,9.96319">Eißendorf</a></h2></section>
+            <section><h2><a href="#53.58814,9.98905">Eppendorf</a></h2></section>
+            <section><h2><a href="#53.61162,10.12063">Farmsen-Berne</a></h2><p><a href="#53.61171,10.12071">Farmsen-Berne</a> <span class="parts">(<a href="#53.61995,10.14170">Berne</a>, <a href="#53.60954,10.10784">Gartenstadt Farmsen</a>)</span> · <a href="#53.63153,10.13290">Gartenstadt Berne</a></p></section>
+            <section><h2><a href="#53.52760,9.84633">Finkenwerder</a></h2></section>
+            <section><h2><a href="#53.50497,9.85847">Francop</a></h2></section>
+            <section><h2><a href="#53.63428,10.00294">Fuhlsbüttel</a></h2></section>
+            <section><h2><a href="#53.45360,10.12090">Fünfhausen</a></h2></section>
+            <section><h2><a href="#53.61168,9.98875">Groß Borstel</a></h2></section>
+            <section><h2><a href="#53.56565,9.87798">Groß Flottbek</a></h2></section>
+            <section><h2><a href="#53.44916,10.01322">Gut Moor</a></h2></section>
+            <section><h2><a href="#53.54223,10.00538">HafenCity</a></h2><p><a href="#53.54226,10.00565">HafenCity</a> <span class="parts">(<a href="#53.53835,10.02240">Elbbrückenquartier</a>, <a href="#53.54273,10.00620">Quartier Am Lohsepark</a>, <a href="#53.54263,9.98321">Quartier Am Sandtorkai</a>, <a href="#53.54072,9.99503">Quartier Am Sandtorpark/Grasbrook</a>, <a href="#53.54549,10.00220">Quartier Brooktorkai/Ericus</a>, <a href="#53.54188,10.00205">Quartier Elbtorquartier</a>, <a href="#53.53979,9.99908">Quartier Strandkai</a>, <a href="#53.54138,9.99814">Quartier Überseequartier</a>)</span> · <a href="#53.54838,10.00449">Kontorhaus District</a></p></section>
+            <section><h2><a href="#53.55342,10.05393">Hamm</a></h2></section>
+            <section><h2><a href="#53.54533,10.02131">Hammerbrook</a></h2></section>
+            <section><h2><a href="#53.45961,9.98858">Harburg</a></h2><p><a href="#53.46954,9.99388">Marina auf der Schlossinsel</a> · <a href="#53.45364,9.98147">Phoenix-Viertel</a></p></section>
+            <section><h2><a href="#53.57741,9.98531">Harvestehude</a></h2></section>
+            <section><h2><a href="#53.45787,9.87526">Hausbruch</a></h2><p><a href="#53.45784,9.87522">Hausbruch</a> <span class="parts">(<a href="#53.45725,9.87981">Altwiedenthal</a>)</span> · <a href="#53.48192,9.88262">Neuwiedenthal</a></p></section>
+            <section><h2><a href="#53.51226,10.14520">Havighorst</a></h2><p><a href="#53.52019,10.16148">Havighorst</a> · <a href="#53.51218,10.14520">Mümmelmannsberg</a></p></section>
+            <section><h2><a href="#53.46034,9.92979">Heimfeld</a></h2></section>
+            <section><h2><a href="#53.58338,9.97662">Hoheluft-Ost</a></h2></section>
+            <section><h2><a href="#53.58435,9.96078">Hoheluft-West</a></h2><p><a href="#53.58550,9.95181">Lenzsiedlung</a></p></section>
+            <section><h2><a href="#53.56397,10.02636">Hohenfelde</a></h2></section>
+            <section><h2><a href="#53.55273,10.08464">Horn</a></h2><p><a href="#53.54770,10.08129">Horn</a> · <a href="#53.55806,10.09649">Horner Geest</a></p></section>
+            <section><h2><a href="#53.41261,10.17394">Howe</a></h2></section>
+            <section><h2><a href="#53.64368,10.03959">Hummelsbüttel</a></h2></section>
+            <section><h2><a href="#53.57771,9.82789">Iserbrook</a></h2></section>
+            <section><h2><a href="#53.57560,10.13682">Jenfeld</a></h2></section>
+            <section><h2><a href="#53.43421,10.17522">Kirchwerder</a></h2></section>
+            <section><h2><a href="#53.52802,9.99249">Kleiner Grasbrook</a></h2></section>
+            <section><h2><a href="#53.43343,9.98933">Langenbek</a></h2></section>
+            <section><h2><a href="#53.66116,10.01161">Langenhorn</a></h2></section>
+            <section><h2><a href="#53.68159,10.08575">Lemsahl-Mellingstedt</a></h2></section>
+            <section><h2><a href="#53.50665,10.20508">Lohbrügge</a></h2><p><a href="#53.50456,10.21233">Lohbrügge</a> · <a href="#53.50906,10.20102">Lohbrügge-Nord</a></p></section>
+            <section><h2><a href="#53.59932,9.95525">Lokstedt</a></h2></section>
+            <section><h2><a href="#53.43642,9.94904">Lürade</a></h2><p><a href="#53.44274,9.92923">Herrenhausen</a></p></section>
+            <section><h2><a href="#53.59573,9.87475">Lurup</a></h2><p><a href="#53.60340,9.86730">Flüsseviertel</a></p></section>
+            <section><h2><a href="#53.56913,10.09650">Marienthal</a></h2></section>
+            <section><h2><a href="#53.44092,9.97501">Marmstorf</a></h2></section>
+            <section><h2><a href="#53.48563,9.92570">Moorburg</a></h2><p><a href="#53.47768,9.91997">Bostelbek</a></p></section>
+            <section><h2><a href="#53.50680,10.09520">Moorfleet</a></h2></section>
+            <section><h2><a href="#53.48167,10.19452">Nettelnburg</a></h2><p><a href="#53.49107,10.18043">Bergedorf-West</a> · <a href="#53.47984,10.19189">Nettelnburg</a></p></section>
+            <section><h2><a href="#53.48200,10.16940">Neuallermöhe</a></h2><p><a href="#53.48532,10.16550">Neuallermöhe</a> · <a href="#53.48117,10.17535">Neuallermöhe-Ost</a></p></section>
+            <section><h2><a href="#53.51049,9.80165">Neuenfelde</a></h2></section>
+            <section><h2><a href="#53.42348,10.23141">Neuengamme</a></h2></section>
+            <section><h2><a href="#53.47777,9.82908">Neugraben-Fischbek</a></h2><p><a href="#53.46226,9.83971">Fischbek</a> <span class="parts">(<a href="#53.47070,9.80862">Fischbeker Heidbrook</a>, <a href="#53.46883,9.85866">Neugraben</a>, <a href="#53.47215,9.82135">Siedlung Sandbek</a>)</span> · <a href="#53.48404,9.84095">Neugraben-Fischbek</a></p></section>
+            <section><h2><a href="#53.46354,10.03623">Neuland</a></h2></section>
+            <section><h2><a href="#53.55263,9.98169">Neustadt</a></h2><p><a href="#53.54657,9.97766">Portugiesenviertel</a></p></section>
+            <section><h2><a href="#53.63577,9.95955">Niendorf</a></h2></section>
+            <section><h2><a href="#53.55823,9.83521">Nienstedten</a></h2></section>
+            <section><h2><a href="#53.46489,10.07569">Ochsenwerder</a></h2></section>
+            <section><h2><a href="#53.62633,10.04780">Ohlsdorf</a></h2><p><a href="#53.61539,10.02751">Klein Borstel</a> · <a href="#53.62378,10.04478">Ohlsdorf</a></p></section>
+            <section><h2><a href="#53.56772,9.85566">Osdorf</a></h2></section>
+            <section><h2><a href="#53.55261,9.89437">Othmarschen</a></h2></section>
+            <section><h2><a href="#53.55574,9.92007">Ottensen</a></h2></section>
+            <section><h2><a href="#53.66125,10.05934">Poppenbüttel</a></h2><p><a href="#53.65970,10.07369">Poppenbüttel</a> · <a href="#53.65862,10.05410">Tegelsbarg</a></p></section>
+            <section><h2><a href="#53.60243,10.17300">Rahlstedt</a></h2><p><a href="#53.62199,10.15595">Oldenfelde</a></p></section>
+            <section><h2><a href="#53.45808,10.17070">Reitbrook</a></h2></section>
+            <section><h2><a href="#53.58804,9.76364">Rissen</a></h2><p><a href="#53.58553,9.74543">Birkendreieck</a></p></section>
+            <section><h2><a href="#53.43447,10.00657">Rönneburg</a></h2></section>
+            <section><h2><a href="#53.53518,10.04203">Rothenburgsort</a></h2></section>
+            <section><h2><a href="#53.56594,9.98780">Rotherbaum</a></h2></section>
+            <section><h2><a href="#53.65183,10.11974">Sasel</a></h2></section>
+            <section><h2><a href="#53.56192,9.96764">Schanzenviertel</a></h2><p><a href="#53.56001,9.97313">Karolinenviertel</a></p></section>
+            <section><h2><a href="#53.63379,9.91698">Schnelsen</a></h2></section>
+            <section><h2><a href="#53.42051,9.98150">Sinstorf</a></h2></section>
+            <section><h2><a href="#53.48417,10.06417">Spadenland</a></h2></section>
+            <section><h2><a href="#53.55562,10.01499">St. Georg</a></h2></section>
+            <section><h2><a href="#53.55262,9.96300">St. Pauli</a></h2></section>
+            <section><h2><a href="#53.61401,10.05403">Steilshoop</a></h2><p><a href="#53.61683,10.05535">Quartierszentrum Campus Steilshoop</a></p></section>
+            <section><h2><a href="#53.51018,9.96205">Steinwerder</a></h2></section>
+            <section><h2><a href="#53.59881,9.92970">Stellingen</a></h2></section>
+            <section><h2><a href="#53.58475,9.79826">Sülldorf</a></h2></section>
+            <section><h2><a href="#53.49176,10.07769">Tatenberg</a></h2></section>
+            <section><h2><a href="#53.58980,10.11582">Tonndorf</a></h2></section>
+            <section><h2><a href="#53.57287,10.01556">Uhlenhorst</a></h2></section>
+            <section><h2><a href="#53.50762,10.04502">Veddel</a></h2></section>
+            <section><h2><a href="#53.64531,10.16471">Volksdorf</a></h2><p><a href="#53.63030,10.16886">Meiendorf</a></p></section>
+            <section><h2><a href="#53.52162,9.91292">Waltershof</a></h2></section>
+            <section><h2><a href="#53.58025,10.08801">Wandsbek</a></h2></section>
+            <section><h2><a href="#53.64006,10.08769">Wellingsbüttel</a></h2></section>
+            <section><h2><a href="#53.49211,10.01161">Wilhelmsburg</a></h2><p><a href="#53.51047,9.99113">Reiherstiegviertel</a></p></section>
+            <section><h2><a href="#53.44561,9.99308">Wilstorf</a></h2></section>
+            <section><h2><a href="#53.59334,10.02141">Winterhude</a></h2></section>
+            <section><h2><a href="#53.71212,10.14195">Wohldorf-Ohlstedt</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/berlin-de">Berlin</a> · <a href="/neighborhoods/copenhagen-dk">Copenhagen</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a> · <a href="/neighborhoods/leipzig-de">Leipzig</a> · <a href="/neighborhoods/amsterdam-nl">Amsterdam</a> · <a href="/neighborhoods/cologne-de">Cologne</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

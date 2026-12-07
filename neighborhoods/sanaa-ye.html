@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sanaa Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 336 neighborhoods in Sanaa, Yemen on one map, from Abu `Ubayd to Zibarah. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/sanaa-ye" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Sanaa Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 336 neighborhoods in Sanaa, Yemen on one map, from Abu `Ubayd to Zibarah. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/sanaa-ye" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Sanaa</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Amanat Al Asimah, Yemen</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="44.12652,15.20966,44.30005,15.44779">
+        <p class="city-count">336 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 336, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#15.34519,44.18144">`Abd ar Rahman al Ghafiqi</a></h2></section>
+            <section><h2><a href="#15.35203,44.18776">`Ali Bin Abi Talib</a></h2></section>
+            <section><h2><a href="#15.34835,44.18814">`Ammar Bin Yasir</a></h2></section>
+            <section><h2><a href="#15.35500,44.21616">`Aqbal</a></h2></section>
+            <section><h2><a href="#15.40456,44.22482">`Arhab</a></h2></section>
+            <section><h2><a href="#15.35100,44.22908">`Ayn al Faqih</a></h2></section>
+            <section><h2><a href="#15.35579,44.21594">`Uqayl</a></h2></section>
+            <section><h2><a href="#15.33897,44.18744">Abu `Ubayd</a></h2></section>
+            <section><h2><a href="#15.33751,44.18389">Abu `Ubaydah</a></h2></section>
+            <section><h2><a href="#15.35290,44.20809">Ad Daf`a</a></h2></section>
+            <section><h2><a href="#15.38437,44.20381">Ad Daf`i</a></h2></section>
+            <section><h2><a href="#15.35255,44.21127">Ad Dar al Jadid</a></h2></section>
+            <section><h2><a href="#15.35433,44.20986">Ad Darb</a></h2></section>
+            <section><h2><a href="#15.35324,44.18878">Adh Dhibah</a></h2></section>
+            <section><h2><a href="#15.34490,44.22592">Akamat az Zabib</a></h2></section>
+            <section><h2><a href="#15.37263,44.16640">Al `Aqabah</a></h2><p><a href="#15.36957,44.16425">Ad Daqiq</a></p></section>
+            <section><h2><a href="#15.35805,44.21079">Al `Ilmi</a></h2></section>
+            <section><h2><a href="#15.30240,44.15158">Al `lshash</a></h2></section>
+            <section><h2><a href="#15.41509,44.21021">Al `Umayri</a></h2><p><a href="#15.42046,44.21430">Al `Uqr</a> · <a href="#15.41666,44.21082">Al Khayr</a></p></section>
+            <section><h2><a href="#15.35182,44.21284">Al Abhar</a></h2></section>
+            <section><h2><a href="#15.35375,44.21905">Al Abzar</a></h2></section>
+            <section><h2><a href="#15.28031,44.20211">Al Ajza`</a></h2></section>
+            <section><h2><a href="#15.34860,44.18520">Al Akamah</a></h2></section>
+            <section><h2><a href="#15.34815,44.18319">Al Akamah al Gharbiyah</a></h2></section>
+            <section><h2><a href="#15.29585,44.22811">Al Asbahi</a></h2></section>
+            <section><h2><a href="#15.32953,44.21599">Al Ashtar</a></h2></section>
+            <section><h2><a href="#15.34871,44.20137">Al Bahmah</a></h2></section>
+            <section><h2><a href="#15.35955,44.21888">Al Bakiriyah</a></h2></section>
+            <section><h2><a href="#15.34693,44.19680">Al Balqah</a></h2></section>
+            <section><h2><a href="#15.34306,44.21140">Al Bulayli</a></h2></section>
+            <section><h2><a href="#15.35449,44.20431">Al Bunyah</a></h2></section>
+            <section><h2><a href="#15.36136,44.22241">Al Fallah</a></h2></section>
+            <section><h2><a href="#15.32183,44.23018">Al Fardat</a></h2></section>
+            <section><h2><a href="#15.37665,44.21230">Al Faruq</a></h2></section>
+            <section><h2><a href="#15.34176,44.21764">Al Fath al Awsat</a></h2></section>
+            <section><h2><a href="#15.33667,44.21988">Al Fath al Janubi</a></h2></section>
+            <section><h2><a href="#15.33891,44.21731">Al Fath al Wusta</a></h2></section>
+            <section><h2><a href="#15.34546,44.21627">Al Fath ash Shamaliyah</a></h2></section>
+            <section><h2><a href="#15.36364,44.22364">Al Fawz</a></h2></section>
+            <section><h2><a href="#15.35712,44.21310">Al Fulayhi</a></h2></section>
+            <section><h2><a href="#15.37253,44.21952">Al Furqan</a></h2></section>
+            <section><h2><a href="#15.35516,44.18786">Al Ghadir</a></h2></section>
+            <section><h2><a href="#15.35369,44.19106">Al Ghadir ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.38533,44.24447">Al Ghawaris</a></h2></section>
+            <section><h2><a href="#15.35530,44.21026">Al Ghazali</a></h2></section>
+            <section><h2><a href="#15.35905,44.19997">Al Ghirwas</a></h2></section>
+            <section><h2><a href="#15.38565,44.21258">Al Ghurfah at Tijariyah</a></h2><p><a href="#15.38188,44.21069">Sadr ash Shams</a></p></section>
+            <section><h2><a href="#15.38041,44.15738">Al Hamalah</a></h2><p><a href="#15.38041,44.15738">`Atif</a></p></section>
+            <section><h2><a href="#15.35248,44.21575">Al Hamida</a></h2></section>
+            <section><h2><a href="#15.33252,44.21962">Al Hamzah al Gharbiyah</a></h2></section>
+            <section><h2><a href="#15.33062,44.22298">Al Hamzah ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.35216,44.21399">Al Hasusah</a></h2></section>
+            <section><h2><a href="#15.33352,44.21323">Al Hawrash</a></h2></section>
+            <section><h2><a href="#15.35873,44.20793">Al Hurqan</a></h2></section>
+            <section><h2><a href="#15.36084,44.20864">Al Hurqan ad Dakhili</a></h2></section>
+            <section><h2><a href="#15.23088,44.26501">Al Husayn</a></h2></section>
+            <section><h2><a href="#15.35806,44.19401">Al Idha`ah</a></h2></section>
+            <section><h2><a href="#15.35273,44.21229">Al Jadid</a></h2></section>
+            <section><h2><a href="#15.35658,44.21040">Al Jala&#39;</a></h2></section>
+            <section><h2><a href="#15.37703,44.18554">Al Jami`ah</a></h2></section>
+            <section><h2><a href="#15.30205,44.23141">Al Jubjub</a></h2></section>
+            <section><h2><a href="#15.35474,44.21220">Al Jurafah</a></h2></section>
+            <section><h2><a href="#15.35560,44.21236">Al Juwafah</a></h2></section>
+            <section><h2><a href="#15.34560,44.19157">Al Kahruba&#39;</a></h2></section>
+            <section><h2><a href="#15.35036,44.18349">Al Kammah</a></h2></section>
+            <section><h2><a href="#15.41635,44.19700">Al Kawlah</a></h2></section>
+            <section><h2><a href="#15.33706,44.17831">Al Kazmah</a></h2></section>
+            <section><h2><a href="#15.37265,44.20692">Al Kharabah</a></h2></section>
+            <section><h2><a href="#15.35518,44.21118">Al Kharaz</a></h2></section>
+            <section><h2><a href="#15.35959,44.21693">Al Kharijah</a></h2></section>
+            <section><h2><a href="#15.35673,44.16337">Al Khayr wa as Salam</a></h2></section>
+            <section><h2><a href="#15.36000,44.19667">Al Kuwayt</a></h2></section>
+            <section><h2><a href="#15.37994,44.20409">Al Lajnah ad Da&#39;imah</a></h2></section>
+            <section><h2><a href="#15.35401,44.21712">Al Madhhab</a></h2></section>
+            <section><h2><a href="#15.30130,44.19668">Al Madinah as Sakaniyah ash Shamaliyah</a></h2><p><a href="#15.29995,44.19717">Al Madinah as Sakaniyah ash Shamaliyah</a> · <a href="#15.30193,44.19223">Hadda</a></p></section>
+            <section><h2><a href="#15.35857,44.21684">Al Madrasah</a></h2></section>
+            <section><h2><a href="#15.34156,44.19532">Al Madrasah al Fanniyah</a></h2></section>
+            <section><h2><a href="#15.35661,44.21448">Al Maftun</a></h2></section>
+            <section><h2><a href="#15.36848,44.22220">Al Mahariq</a></h2></section>
+            <section><h2><a href="#15.34319,44.18307">Al Mahruqat</a></h2></section>
+            <section><h2><a href="#15.34333,44.24953">Al Majd</a></h2></section>
+            <section><h2><a href="#15.33841,44.21152">Al Makhrasan</a></h2></section>
+            <section><h2><a href="#15.33691,44.20946">Al Makhrasat</a></h2></section>
+            <section><h2><a href="#15.35270,44.20646">Al Mansurah</a></h2></section>
+            <section><h2><a href="#15.36270,44.22115">Al Mashhad</a></h2></section>
+            <section><h2><a href="#15.37025,44.17264">Al Matrahiyah</a></h2><p><a href="#15.37025,44.17259">Harat al Layl</a></p></section>
+            <section><h2><a href="#15.35627,44.21538">Al Maydan</a></h2></section>
+            <section><h2><a href="#15.35478,44.21698">Al Misbaghah</a></h2></section>
+            <section><h2><a href="#15.33690,44.20367">Al Mudayrah</a></h2></section>
+            <section><h2><a href="#15.30368,44.21187">Al Musalla</a></h2></section>
+            <section><h2><a href="#15.34673,44.17646">Al Mutahhar wa al Mahruqat</a></h2></section>
+            <section><h2><a href="#15.32604,44.19482">Al Qadayid</a></h2></section>
+            <section><h2><a href="#15.31385,44.22347">Al Qadisiyah al Gharbiyah</a></h2></section>
+            <section><h2><a href="#15.30544,44.22573">Al Qadisiyah al Janubiyah</a></h2><p><a href="#15.30800,44.23053">Al Qadesyah</a></p></section>
+            <section><h2><a href="#15.31299,44.22930">Al Qadisiyah ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.33202,44.19535">Al Qahtami</a></h2></section>
+            <section><h2><a href="#15.42606,44.27454">Al Qaryah</a></h2></section>
+            <section><h2><a href="#15.35065,44.21255">Al Qasimi</a></h2></section>
+            <section><h2><a href="#15.35650,44.21188">Al Qazali</a></h2></section>
+            <section><h2><a href="#15.35922,44.17670">Al Qulaysi</a></h2></section>
+            <section><h2><a href="#15.37640,44.23525">Al Wahdah</a></h2></section>
+            <section><h2><a href="#15.35177,44.16978">Al Wahdah al Gharbiyah</a></h2><p><a href="#15.35179,44.16977">Qaryat `Asr</a></p></section>
+            <section><h2><a href="#15.33341,44.18620">Al Wahdah District</a></h2></section>
+            <section><h2><a href="#15.35367,44.21141">Al Washli</a></h2></section>
+            <section><h2><a href="#15.36808,44.20914">Al Wishah</a></h2></section>
+            <section><h2><a href="#15.28683,44.25542">Al Yaman as Sa`id</a></h2></section>
+            <section><h2><a href="#15.29078,44.19548">An Nahdayn</a></h2><p><a href="#15.29079,44.19677">An Nahdayn</a> · <a href="#15.28562,44.18649">Bayt Zabadan</a></p></section>
+            <section><h2><a href="#15.35598,44.20876">An Nahrayn</a></h2></section>
+            <section><h2><a href="#15.33121,44.20737">An Nasr</a></h2></section>
+            <section><h2><a href="#15.26659,44.24261">An Nufaysh</a></h2><p><a href="#15.26946,44.24536">An Nufaysh</a> · <a href="#15.26283,44.23917">Sawad</a></p></section>
+            <section><h2><a href="#15.34102,44.22205">An Nur</a></h2></section>
+            <section><h2><a href="#15.35891,44.18096">Ar Raqqas</a></h2></section>
+            <section><h2><a href="#15.35915,44.18665">Ar Ribat</a></h2></section>
+            <section><h2><a href="#15.24773,44.20923">Artil</a></h2></section>
+            <section><h2><a href="#15.34772,44.21602">As Sa`di</a></h2></section>
+            <section><h2><a href="#15.36346,44.19640">As Sabbagh</a></h2></section>
+            <section><h2><a href="#15.34077,44.20438">As Safiyah</a></h2></section>
+            <section><h2><a href="#15.41611,44.18943">As Saghirah</a></h2></section>
+            <section><h2><a href="#15.29841,44.18089">As Salam</a></h2></section>
+            <section><h2><a href="#15.35450,44.20043">As Sayyad</a></h2></section>
+            <section><h2><a href="#15.36842,44.21362">As Sayyah</a></h2></section>
+            <section><h2><a href="#15.35871,44.20608">As Suwaydi</a></h2></section>
+            <section><h2><a href="#15.38041,44.16228">As`ad al Kamil</a></h2></section>
+            <section><h2><a href="#15.35544,44.21510">Ash Shahidayn</a></h2></section>
+            <section><h2><a href="#15.35722,44.22974">Ash Sharif</a></h2></section>
+            <section><h2><a href="#15.35086,44.20454">Ash Shira`i</a></h2></section>
+            <section><h2><a href="#15.34942,44.20731">Ash Shira`i ash Sharqi</a></h2></section>
+            <section><h2><a href="#15.36121,44.18868">Ash Shukani</a></h2></section>
+            <section><h2><a href="#15.34711,44.22221">At Ta`awun</a></h2></section>
+            <section><h2><a href="#15.30015,44.23518">At Ta`awun al `Arabi</a></h2></section>
+            <section><h2><a href="#15.34965,44.22447">At Ta`un</a></h2></section>
+            <section><h2><a href="#15.38104,44.22056">At Tabban</a></h2></section>
+            <section><h2><a href="#15.35678,44.20742">At Tabri</a></h2></section>
+            <section><h2><a href="#15.33691,44.21409">At Tadamun</a></h2></section>
+            <section><h2><a href="#15.35032,44.18684">At Tawhid</a></h2></section>
+            <section><h2><a href="#15.35777,44.21602">At Tawwashi</a></h2></section>
+            <section><h2><a href="#15.35369,44.17725">At Taysir</a></h2></section>
+            <section><h2><a href="#15.40574,44.18932">At Tilifizyun</a></h2><p><a href="#15.40092,44.18590">Khaza&#39;in al Mutahhar</a></p></section>
+            <section><h2><a href="#15.35775,44.21440">Az Zumar</a></h2></section>
+            <section><h2><a href="#15.37486,44.17298">Bab al Manjal</a></h2></section>
+            <section><h2><a href="#15.35093,44.21438">Bab al Yaman</a></h2></section>
+            <section><h2><a href="#15.35457,44.20867">Bab an Nahrayn</a></h2></section>
+            <section><h2><a href="#15.35677,44.19789">Bab ar Rawm</a></h2></section>
+            <section><h2><a href="#15.35469,44.20757">Bab as Sabh</a></h2></section>
+            <section><h2><a href="#15.35372,44.22115">Bab as Salam</a></h2></section>
+            <section><h2><a href="#15.35568,44.20711">Bab as Sibah</a></h2></section>
+            <section><h2><a href="#15.35947,44.21415">Bab Shu`ub</a></h2></section>
+            <section><h2><a href="#15.35125,44.21552">Bahr Rajraj</a></h2></section>
+            <section><h2><a href="#15.32288,44.21304">Barak Bin Jammah</a></h2></section>
+            <section><h2><a href="#15.29464,44.16553">Bayt `Ubayd</a></h2></section>
+            <section><h2><a href="#15.29563,44.17278">Bayt al Lahim</a></h2></section>
+            <section><h2><a href="#15.28637,44.21723">Bayt Bus</a></h2></section>
+            <section><h2><a href="#15.32118,44.22282">Bayt Mi`yad</a></h2></section>
+            <section><h2><a href="#15.39988,44.20891">Bi&#39;r al Balsah</a></h2><p><a href="#15.39759,44.20961">Al Jiraf</a> <span class="parts">(<a href="#15.40221,44.20871">Harat al Kabsi</a>)</span> · <a href="#15.40775,44.20827">Bi&#39;r al Balsah</a> <span class="parts">(<a href="#15.40765,44.20527">`Abd al Qayyum</a>, <a href="#15.40224,44.20523">Rub`ayn</a>)</span></p></section>
+            <section><h2><a href="#15.29886,44.24967">Bi&#39;r al Batt</a></h2><p><a href="#15.29686,44.24922">Al Jarda</a></p></section>
+            <section><h2><a href="#15.37238,44.21009">Bi&#39;r al Qahhum</a></h2></section>
+            <section><h2><a href="#15.36523,44.20886">Bi&#39;r as Subaydar</a></h2></section>
+            <section><h2><a href="#15.35886,44.20375">Bi&#39;r as Suwaydi</a></h2></section>
+            <section><h2><a href="#15.38044,44.22423">Bi&#39;r at Tabban</a></h2></section>
+            <section><h2><a href="#15.36948,44.20727">Bilqis</a></h2></section>
+            <section><h2><a href="#15.36118,44.20313">Bir Abu Shamlah</a></h2></section>
+            <section><h2><a href="#15.33974,44.20971">Bir Abu Zaynah</a></h2></section>
+            <section><h2><a href="#15.36624,44.20734">Bir ad Daf`i</a></h2></section>
+            <section><h2><a href="#15.36536,44.20532">Bir ad Dar</a></h2></section>
+            <section><h2><a href="#15.35158,44.20050">Bir al `Azab</a></h2></section>
+            <section><h2><a href="#15.37129,44.20235">Bir al `Usaymi</a></h2></section>
+            <section><h2><a href="#15.36781,44.21831">Bir al Ghasham</a></h2></section>
+            <section><h2><a href="#15.36898,44.20215">Bir al Qa`shalah</a></h2></section>
+            <section><h2><a href="#15.37341,44.20086">Bir al Quhum</a></h2></section>
+            <section><h2><a href="#15.37934,44.21636">Bir ar Rabu`i</a></h2></section>
+            <section><h2><a href="#15.36279,44.21076">Bir as Sunaydar</a></h2></section>
+            <section><h2><a href="#15.36380,44.19329">Bir ash Sha&#39;if</a></h2><p><a href="#15.36415,44.19392">Wadi Fatimah</a></p></section>
+            <section><h2><a href="#15.36830,44.19727">Bir at Turki</a></h2></section>
+            <section><h2><a href="#15.34753,44.21037">Bir Bashir</a></h2></section>
+            <section><h2><a href="#15.36675,44.20232">Bir Dahman</a></h2></section>
+            <section><h2><a href="#15.36275,44.17662">Bir Ghadr</a></h2></section>
+            <section><h2><a href="#15.36446,44.20060">Bir Khayran</a></h2></section>
+            <section><h2><a href="#15.35376,44.20813">Bir Mansur</a></h2></section>
+            <section><h2><a href="#15.36654,44.19940">Bir Na`im</a></h2></section>
+            <section><h2><a href="#15.34562,44.21284">Bir Nahshal</a></h2></section>
+            <section><h2><a href="#15.36236,44.20579">Bir Yaqut</a></h2></section>
+            <section><h2><a href="#15.35166,44.21114">Burum</a></h2></section>
+            <section><h2><a href="#15.36098,44.21590">Bustan `Umar</a></h2></section>
+            <section><h2><a href="#15.35683,44.20266">Bustan al Khayr</a></h2></section>
+            <section><h2><a href="#15.35507,44.19477">Bustan al Mansur</a></h2></section>
+            <section><h2><a href="#15.36117,44.19256">Bustan al Yaman</a></h2></section>
+            <section><h2><a href="#15.35683,44.19005">Bustan an Nasir</a></h2></section>
+            <section><h2><a href="#15.35103,44.20719">Bustan as Sultan</a></h2></section>
+            <section><h2><a href="#15.35910,44.19019">Bustan Nasir</a></h2></section>
+            <section><h2><a href="#15.35047,44.21112">Bustan Sharib</a></h2></section>
+            <section><h2><a href="#15.26424,44.26800">Dabbwah</a></h2></section>
+            <section><h2><a href="#15.32738,44.22377">Dar ar Ri`ayah</a></h2></section>
+            <section><h2><a href="#15.35480,44.21354">Dawud</a></h2></section>
+            <section><h2><a href="#15.36404,44.21434">Farwah</a></h2></section>
+            <section><h2><a href="#15.34910,44.22759">Ghawl al Balas</a></h2></section>
+            <section><h2><a href="#15.35402,44.21796">Ghurfat al Qulays</a></h2></section>
+            <section><h2><a href="#15.35100,44.18509">Ha&#39;il</a></h2></section>
+            <section><h2><a href="#15.37797,44.22275">Habrah</a></h2></section>
+            <section><h2><a href="#15.29817,44.15765">Haddah</a></h2></section>
+            <section><h2><a href="#15.29011,44.16313">Haddat al Qaryah</a></h2></section>
+            <section><h2><a href="#15.37400,44.15814">Hamidah</a></h2><p><a href="#15.37569,44.16688">Al Habbubah</a></p></section>
+            <section><h2><a href="#15.31025,44.24567">Hamra&#39; `Ulab</a></h2></section>
+            <section><h2><a href="#15.37121,44.20479">Harat al `Usaymi</a></h2></section>
+            <section><h2><a href="#15.30981,44.18752">Harat al Barakah</a></h2></section>
+            <section><h2><a href="#15.37630,44.20697">Harat al Kharabah</a></h2><p><a href="#15.37521,44.20437">Al `Usaymi</a></p></section>
+            <section><h2><a href="#15.35366,44.21587">Harat al Madhhab</a></h2></section>
+            <section><h2><a href="#15.35746,44.21797">Harat al Madrasah</a></h2></section>
+            <section><h2><a href="#15.35649,44.21688">Harat al Maftun</a></h2></section>
+            <section><h2><a href="#15.27986,44.22661">Harat al Muhandisin</a></h2></section>
+            <section><h2><a href="#15.33845,44.22173">Harat an Nur</a></h2></section>
+            <section><h2><a href="#15.35241,44.22684">Harat ash Sharif</a></h2></section>
+            <section><h2><a href="#15.35674,44.21598">Harat at Tawwashi</a></h2></section>
+            <section><h2><a href="#15.35748,44.21683">Harat at Tushi</a></h2></section>
+            <section><h2><a href="#15.35245,44.21839">Harat Nasir</a></h2></section>
+            <section><h2><a href="#15.35354,44.21415">Harat Saba&#39;</a></h2></section>
+            <section><h2><a href="#15.32087,44.18652">Harf Mubarak</a></h2></section>
+            <section><h2><a href="#15.27656,44.20955">Hijar Thawr</a></h2></section>
+            <section><h2><a href="#15.36270,44.22264">Himyar</a></h2></section>
+            <section><h2><a href="#15.34110,44.22589">Ibn Khaldun</a></h2></section>
+            <section><h2><a href="#15.24769,44.24398">Ithnan wa `Ashrun Mayu</a></h2></section>
+            <section><h2><a href="#15.34297,44.16363">Jabal `Asr</a></h2></section>
+            <section><h2><a href="#15.36810,44.19261">Jami` `Athrab</a></h2><p><a href="#15.36628,44.19246">Harat al Mithaq</a></p></section>
+            <section><h2><a href="#15.35073,44.18196">Jami` al Husayn</a></h2></section>
+            <section><h2><a href="#15.38368,44.22257">Jami` ar Radwan</a></h2></section>
+            <section><h2><a href="#15.34337,44.20070">Jami` Hajar</a></h2></section>
+            <section><h2><a href="#15.38475,44.22563">Jami`at ar Radwan</a></h2></section>
+            <section><h2><a href="#15.32692,44.21954">Jirb adh Dhahab</a></h2></section>
+            <section><h2><a href="#15.34268,44.20771">Khalid Bin al Walid</a></h2></section>
+            <section><h2><a href="#15.35840,44.21591">Khudayr</a></h2></section>
+            <section><h2><a href="#15.37909,44.20150">Ma`had al Qada&#39;</a></h2></section>
+            <section><h2><a href="#15.35388,44.18133">Ma`in al Gharbiyah</a></h2></section>
+            <section><h2><a href="#15.35655,44.18554">Ma`in ash Shamaliyah</a></h2></section>
+            <section><h2><a href="#15.35568,44.18318">Ma`in ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.37765,44.16986">Madhbah</a></h2></section>
+            <section><h2><a href="#15.37416,44.23159">Madinat ad Dubbat</a></h2></section>
+            <section><h2><a href="#15.28634,44.23321">Madinat as Sab`in</a></h2></section>
+            <section><h2><a href="#15.26909,44.22264">Madinat Morad</a></h2><p><a href="#15.27839,44.22091">Bayt Baws</a> · <a href="#15.26907,44.22269">Madinat Morad</a></p></section>
+            <section><h2><a href="#15.35005,44.21808">Madrasat ash Sha`b</a></h2></section>
+            <section><h2><a href="#15.34304,44.21426">Madrasat at Tadamun</a></h2></section>
+            <section><h2><a href="#15.34206,44.18884">Madrasat Baghdad</a></h2></section>
+            <section><h2><a href="#15.35547,44.21303">Mahmud</a></h2></section>
+            <section><h2><a href="#15.34808,44.21949">Mahwa Bab al Yaman</a></h2></section>
+            <section><h2><a href="#15.37087,44.22593">Majil al Amir</a></h2></section>
+            <section><h2><a href="#15.34548,44.18601">Majil as Sam`</a></h2></section>
+            <section><h2><a href="#15.38440,44.19738">Markaz al Atraf</a></h2><p><a href="#15.38447,44.19722">Wadi al Ma`qar</a></p></section>
+            <section><h2><a href="#15.39251,44.19520">Masakin Sufan</a></h2><p><a href="#15.39163,44.20071">Al Hasabah ash Shamaliyah</a> <span class="parts">(<a href="#15.39057,44.20176">Al `Aqrar</a>)</span> · <a href="#15.39208,44.19342">Masakin Sufan</a> <span class="parts">(<a href="#15.39367,44.18432">Al-Nahda</a>, <a href="#15.39881,44.19332">Libyan city</a>, <a href="#15.39325,44.19008">Masakin al `Aqil</a>)</span></p></section>
+            <section><h2><a href="#15.38197,44.20164">Mashru` al Miyah</a></h2></section>
+            <section><h2><a href="#15.36461,44.22431">Masik</a></h2></section>
+            <section><h2><a href="#15.36593,44.22096">Masik al Wusta</a></h2></section>
+            <section><h2><a href="#15.36443,44.22135">Masik ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.36280,44.21908">Masik ash Sharqiyah al Mahariq</a></h2></section>
+            <section><h2><a href="#15.36378,44.21755">Masik wa al Mazra`ah</a></h2></section>
+            <section><h2><a href="#15.35570,44.21405">Matir</a></h2></section>
+            <section><h2><a href="#15.35443,44.21507">Maydan al Luqiyah</a></h2></section>
+            <section><h2><a href="#15.38715,44.20300">Mazda&#39;</a></h2></section>
+            <section><h2><a href="#15.33706,44.22462">Mu`adh</a></h2></section>
+            <section><h2><a href="#15.33377,44.22486">Mu`adh Bin Jabal</a></h2></section>
+            <section><h2><a href="#15.35916,44.21235">Mu`ammar</a></h2></section>
+            <section><h2><a href="#15.35329,44.21698">Mus</a></h2></section>
+            <section><h2><a href="#15.33949,44.17319">Mus`ab Bin `Umayr</a></h2></section>
+            <section><h2><a href="#15.35248,44.21701">Musa</a></h2></section>
+            <section><h2><a href="#15.35330,44.21821">Nusayr</a></h2></section>
+            <section><h2><a href="#15.35231,44.19567">Qa` al `Alfi</a></h2></section>
+            <section><h2><a href="#15.34861,44.19240">Qa` al Ghulfi</a></h2></section>
+            <section><h2><a href="#15.37851,44.16600">Qa` Madhbah</a></h2></section>
+            <section><h2><a href="#15.34916,44.18614">Qalalah</a></h2></section>
+            <section><h2><a href="#15.31014,44.17424">Qaryat Bayt Qatran</a></h2><p><a href="#15.31646,44.17524">`Attan</a> · <a href="#15.30692,44.16624">Qaryat Bayt Qatran</a></p></section>
+            <section><h2><a href="#15.35178,44.20973">Qubbat al Mahdi</a></h2></section>
+            <section><h2><a href="#15.37185,44.21550">Qubbat Jabbari</a></h2></section>
+            <section><h2><a href="#15.40235,44.23944">Sa`wan</a></h2></section>
+            <section><h2><a href="#15.32768,44.22811">Saba&#39;</a></h2></section>
+            <section><h2><a href="#15.39285,44.22602">Sadd Shu`ub</a></h2><p><a href="#15.39552,44.22445">Bir Zayd</a></p></section>
+            <section><h2><a href="#15.35146,44.21725">Sakarah</a></h2></section>
+            <section><h2><a href="#15.34860,44.18119">Salah ad Din</a></h2><p><a href="#15.34882,44.18156">`Asr</a> · <a href="#15.34803,44.18082">Salah ad Din</a></p></section>
+            <section><h2><a href="#15.35909,44.20943">Samrah</a></h2></section>
+            <section><h2><a href="#15.43811,44.26601">Saraf</a></h2></section>
+            <section><h2><a href="#15.35730,44.21548">Sarhat al Wadi</a></h2></section>
+            <section><h2><a href="#15.37213,44.19617">Sawad Hanash</a></h2><p><a href="#15.37069,44.19539">Bir al `Abiri</a></p></section>
+            <section><h2><a href="#15.40877,44.14716">Shamlan</a></h2><p><a href="#15.39638,44.14928">Al-Nour</a></p></section>
+            <section><h2><a href="#15.38799,44.20605">Shari` Mazda&#39;</a></h2></section>
+            <section><h2><a href="#15.34415,44.21960">Shari` Ta`izz</a></h2></section>
+            <section><h2><a href="#15.38801,44.16783">Sharq Madhbah</a></h2></section>
+            <section><h2><a href="#15.26940,44.20708">Shi`ab al Hilal</a></h2></section>
+            <section><h2><a href="#15.36779,44.23853">Shiratun</a></h2></section>
+            <section><h2><a href="#15.35889,44.21536">Shu`ub</a></h2></section>
+            <section><h2><a href="#15.35332,44.21019">Shukr</a></h2></section>
+            <section><h2><a href="#15.35436,44.21641">Suq al Milh</a></h2></section>
+            <section><h2><a href="#15.37562,44.16928">Suq Madhbah</a></h2></section>
+            <section><h2><a href="#15.35370,44.21269">Talhah</a></h2></section>
+            <section><h2><a href="#15.35161,44.21851">Tasir</a></h2></section>
+            <section><h2><a href="#15.29461,44.23542">Wadi ad Dabab</a></h2></section>
+            <section><h2><a href="#15.36398,44.16000">Wadi al `Inab</a></h2></section>
+            <section><h2><a href="#15.35468,44.22571">Wadi al Qasr</a></h2></section>
+            <section><h2><a href="#15.38084,44.22868">Wadi Jamil</a></h2><p><a href="#15.38738,44.23232">Almarawn</a></p></section>
+            <section><h2><a href="#15.35612,44.21792">Yasir</a></h2></section>
+            <section><h2><a href="#15.31521,44.23548">Zafar</a></h2></section>
+            <section><h2><a href="#15.35850,44.22324">Zahr Himyar al Janubiyah</a></h2></section>
+            <section><h2><a href="#15.36338,44.22667">Zahr Humayr</a></h2></section>
+            <section><h2><a href="#15.36081,44.22520">Zahr Humayr al Fawz</a></h2></section>
+            <section><h2><a href="#15.36353,44.23301">Zahr Humayr ash Sharqiyah</a></h2></section>
+            <section><h2><a href="#15.35534,44.21881">Zibarah</a></h2></section>
+            <section><h2><a href="#15.28851,44.17753">سنع</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/mecca-sa">Mecca</a> · <a href="/neighborhoods/addis-ababa-et">Addis Ababa</a> · <a href="/neighborhoods/riyadh-sa">Riyadh</a> · <a href="/neighborhoods/khartoum-sd">Khartoum</a> · <a href="/neighborhoods/doha-qa">Doha</a> · <a href="/neighborhoods/mogadishu-so">Mogadishu</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

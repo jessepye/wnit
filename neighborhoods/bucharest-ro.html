@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bucharest Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 166 neighborhoods in Bucharest, Romania on one map, from A. Lahovary to Zefir. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/bucharest-ro" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Bucharest Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 166 neighborhoods in Bucharest, Romania on one map, from A. Lahovary to Zefir. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/bucharest-ro" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Bucharest</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Romania</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="25.96667,44.33425,26.22558,44.5414">
+        <p class="city-count">166 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 166, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#44.42133,26.05354">13 Septembrie</a></h2><p><a href="#44.41721,26.06880">13 Septembrie</a> · <a href="#44.42136,26.05349">Tudor Vladimirescu</a></p></section>
+            <section><h2><a href="#44.48535,26.00041">16 Februarie</a></h2></section>
+            <section><h2><a href="#44.44394,26.09471">Amzei</a></h2><p><a href="#44.44696,26.09671">Piața Romană</a></p></section>
+            <section><h2><a href="#44.47827,26.14679">Andronache</a></h2></section>
+            <section><h2><a href="#44.42534,26.09333">Antim</a></h2><p><a href="#44.42527,26.09329">Antim</a> <span class="parts">(<a href="#44.42178,26.08968">Rond Coșbuc</a>)</span> · <a href="#44.42950,26.09347">Sf. Apostoli</a> <span class="parts">(<a href="#44.42846,26.09840">Brâncoveanu</a>)</span></p></section>
+            <section><h2><a href="#44.38111,26.14140">Apărătorii Patriei Quarter</a></h2></section>
+            <section><h2><a href="#44.47981,26.09701">Aviației</a></h2></section>
+            <section><h2><a href="#44.46243,26.08034">Aviatorilor</a></h2></section>
+            <section><h2><a href="#44.45178,26.14930">Baicului</a></h2></section>
+            <section><h2><a href="#44.42003,26.15843">Balta Albă - Titan</a></h2></section>
+            <section><h2><a href="#44.51816,26.05709">Băneasa</a></h2></section>
+            <section><h2><a href="#44.49466,26.03753">Bazilescu</a></h2></section>
+            <section><h2><a href="#44.40186,26.10265">Bellu - Eroii Revoluției</a></h2></section>
+            <section><h2><a href="#44.44898,26.05437">Belvedere</a></h2></section>
+            <section><h2><a href="#44.38586,26.11962">Berceni</a></h2><p><a href="#44.38436,26.11933">Berceni</a> · <a href="#44.39678,26.11604">Piața Sudului</a></p></section>
+            <section><h2><a href="#44.42133,25.98790">Brâncuși</a></h2></section>
+            <section><h2><a href="#44.41094,26.18939">Brățării</a></h2></section>
+            <section><h2><a href="#44.44849,26.08830">Căderea Bastiliei</a></h2><p><a href="#44.44846,26.08818">Căderea Bastiliei</a> <span class="parts">(<a href="#44.44788,26.08718">Sf. Voievozi</a>)</span> · <a href="#44.44507,26.10047">Pitar Moș</a> <span class="parts">(<a href="#44.44618,26.10182">A. Lahovary</a>, <a href="#44.44574,26.10387">Ioanid</a>)</span></p></section>
+            <section><h2><a href="#44.44691,26.11245">Cartierul Armenesc</a></h2><p><a href="#44.44128,26.10886">Cartierul Armenesc</a> <span class="parts">(<a href="#44.44002,26.10301">Batiștei</a>, <a href="#44.43658,26.10535">C. A. Rosetti</a>, <a href="#44.44334,26.10551">Icoanei</a>, <a href="#44.44657,26.10622">Piața Spaniei</a>, <a href="#44.44280,26.11559">Sf. Silvestru</a>)</span> · <a href="#44.44677,26.11801">Moșilor</a> <span class="parts">(<a href="#44.44599,26.11303">Piața Gemeni</a>)</span> · <a href="#44.44990,26.11117">Ștefan cel Mare</a></p></section>
+            <section><h2><a href="#44.40812,25.99775">Cartierul Latin</a></h2></section>
+            <section><h2><a href="#44.51699,26.03788">Cartierul Pădurea Băneasa</a></h2></section>
+            <section><h2><a href="#44.48152,26.02475">Chitila - Triaj</a></h2></section>
+            <section><h2><a href="#44.41120,26.14406">Cioplea</a></h2></section>
+            <section><h2><a href="#44.43791,26.08922">Cișmigiu</a></h2><p><a href="#44.44067,26.08418">Popa Tatu</a> · <a href="#44.43592,26.09545">Sărindar</a> · <a href="#44.43600,26.09703">Teatrului</a></p></section>
+            <section><h2><a href="#44.46523,26.14375">Colentina</a></h2></section>
+            <section><h2><a href="#44.47604,26.03716">Costeasca</a></h2></section>
+            <section><h2><a href="#44.43114,26.07359">Cotroceni</a></h2></section>
+            <section><h2><a href="#44.45632,26.04859">Crângași</a></h2></section>
+            <section><h2><a href="#44.49009,26.04824">Dămăroaia</a></h2></section>
+            <section><h2><a href="#44.45724,26.13380">Doamna Ghica</a></h2><p><a href="#44.46319,26.12819">Teiul Doamnei</a></p></section>
+            <section><h2><a href="#44.47306,26.06474">Domenii</a></h2><p><a href="#44.47227,26.04954">Chibrit</a> <span class="parts">(<a href="#44.47158,26.05457">Piața Chibrit</a>)</span> · <a href="#44.47202,26.06702">Domenii</a></p></section>
+            <section><h2><a href="#44.45630,26.09116">Dorobanți</a></h2></section>
+            <section><h2><a href="#44.42440,26.14387">Dristor</a></h2><p><a href="#44.42439,26.14390">Baba Novac</a></p></section>
+            <section><h2><a href="#44.42046,26.03131">Drumul Taberei</a></h2></section>
+            <section><h2><a href="#44.42160,26.13098">Dudeşti</a></h2><p><a href="#44.42119,26.13122">Dudeşti</a> <span class="parts">(<a href="#44.42508,26.13291">Parcelarea Raion</a>)</span> · <a href="#44.42555,26.12916">Piața Alba Iulia</a></p></section>
+            <section><h2><a href="#44.38403,26.06737">Ferentari</a></h2></section>
+            <section><h2><a href="#44.41304,26.08855">Filaret</a></h2><p><a href="#44.41185,26.09553">Carol</a> · <a href="#44.41079,26.08363">Filaret</a></p></section>
+            <section><h2><a href="#44.46154,26.10108">Floreasca</a></h2><p><a href="#44.45715,26.10317">Perla</a></p></section>
+            <section><h2><a href="#44.45908,26.15123">Fundeni</a></h2></section>
+            <section><h2><a href="#44.44839,26.13961">Gara de Est</a></h2></section>
+            <section><h2><a href="#44.44818,26.07546">Gara de Nord</a></h2><p><a href="#44.43800,26.08056">Berzei</a> · <a href="#44.44832,26.07999">Buzești</a> · <a href="#44.44510,26.07978">Matache</a></p></section>
+            <section><h2><a href="#44.40873,26.01392">Ghencea</a></h2></section>
+            <section><h2><a href="#44.46528,26.00420">Giulești</a></h2></section>
+            <section><h2><a href="#44.47489,25.99619">Giuleşti Sârbi</a></h2></section>
+            <section><h2><a href="#44.38420,26.09252">Giurgiului</a></h2></section>
+            <section><h2><a href="#44.45981,26.06717">Grivița</a></h2></section>
+            <section><h2><a href="#44.44101,26.06576">Grozăveşti</a></h2></section>
+            <section><h2><a href="#44.41722,26.20150">Gurilor</a></h2></section>
+            <section><h2><a href="#44.48107,26.08729">Herăstrău</a></h2><p><a href="#44.48107,26.08730">Herăstrău</a> · <a href="#44.46945,26.08325">Piața Presei</a></p></section>
+            <section><h2><a href="#44.44176,26.14132">Iancului</a></h2><p><a href="#44.44174,26.14129">Iancului</a> <span class="parts">(<a href="#44.44129,26.14447">Zefir</a>)</span> · <a href="#44.43971,26.13282">Piața Iancului</a></p></section>
+            <section><h2><a href="#44.42649,26.20042">Industriilor</a></h2></section>
+            <section><h2><a href="#44.46938,26.15732">Ion Creangă</a></h2></section>
+            <section><h2><a href="#44.43016,26.08502">Izvor</a></h2><p><a href="#44.42845,26.08429">Izvor</a> <span class="parts">(<a href="#44.42762,26.08682">Dealul Spirii</a>)</span> · <a href="#44.43184,26.08965">Mihai Vodă</a></p></section>
+            <section><h2><a href="#44.42853,26.10878">Jewish Quarter</a></h2><p><a href="#44.42712,26.10254">Căuzași</a> · <a href="#44.43171,26.10744">Decebal</a> · <a href="#44.42771,26.10530">Sf. Vineri</a> · <a href="#44.43066,26.11025">Udricani</a></p></section>
+            <section><h2><a href="#44.43204,26.09842">Lipscani</a></h2><p><a href="#44.43381,26.09953">Blanduzia</a> · <a href="#44.42765,26.10024">Calicilor</a> · <a href="#44.43628,26.09992">Colțea</a> · <a href="#44.42991,26.10250">Sf. Anton</a> · <a href="#44.43032,26.10492">Sf. Gheorghe</a> · <a href="#44.43386,26.10632">Villacrosse</a></p></section>
+            <section><h2><a href="#44.43110,26.18259">Malaxa - Faur</a></h2><p><a href="#44.43974,26.18653">Granit</a></p></section>
+            <section><h2><a href="#44.43521,26.11310">Mântuleasa</a></h2><p><a href="#44.43419,26.11135">Corneliu Coposu</a> · <a href="#44.43438,26.10898">Negustori</a></p></section>
+            <section><h2><a href="#44.35109,26.14265">Metalurgiei</a></h2></section>
+            <section><h2><a href="#44.43437,26.02344">Militari</a></h2><p><a href="#44.43832,26.00759">Cartierul Roșu</a> · <a href="#44.43410,26.02335">Militari</a></p></section>
+            <section><h2><a href="#44.44343,26.12490">Obor</a></h2><p><a href="#44.44118,26.12093">Foișor</a> <span class="parts">(<a href="#44.43852,26.11561">Olari</a>)</span> · <a href="#44.44730,26.12795">Obor</a> <span class="parts">(<a href="#44.44541,26.12432">Ferdinand</a>, <a href="#44.44940,26.12455">Piața Obor</a>)</span></p></section>
+            <section><h2><a href="#44.39867,26.03744">Odăi</a></h2></section>
+            <section><h2><a href="#44.52771,26.08838">Odăile</a></h2><p><a href="#44.52752,26.08850">Greenfield</a> · <a href="#44.53854,26.07363">Odăile</a></p></section>
+            <section><h2><a href="#44.44570,26.15318">Ostrov</a></h2><p><a href="#44.44201,26.15581">Delfinului</a> · <a href="#44.44576,26.15310">Ostrov</a></p></section>
+            <section><h2><a href="#44.41320,26.17733">Ozana</a></h2></section>
+            <section><h2><a href="#44.48200,26.04826">Pajura</a></h2></section>
+            <section><h2><a href="#44.41117,26.21182">Pallady</a></h2></section>
+            <section><h2><a href="#44.42504,26.06759">Panduri</a></h2><p><a href="#44.42859,26.05787">Răzoare</a></p></section>
+            <section><h2><a href="#44.43852,26.16258">Pantelimon</a></h2><p><a href="#44.44421,26.17119">Mărcuța</a> · <a href="#44.43856,26.16260">Pantelimon</a></p></section>
+            <section><h2><a href="#44.48067,26.11635">Platforma Pipera</a></h2></section>
+            <section><h2><a href="#44.46744,26.09110">Primăverii</a></h2><p><a href="#44.46143,26.09340">Piața Dorobanților</a></p></section>
+            <section><h2><a href="#44.42147,26.09806">Principatele Unite</a></h2><p><a href="#44.42463,26.09999">Dealul Mitropoliei</a> · <a href="#44.42087,26.09320">Gramont</a></p></section>
+            <section><h2><a href="#44.37306,26.10366">Progresul</a></h2></section>
+            <section><h2><a href="#44.42395,26.10623">Radu Vodă</a></h2><p><a href="#44.42064,26.10403">Budapesta</a></p></section>
+            <section><h2><a href="#44.40545,26.06641">Rahova</a></h2></section>
+            <section><h2><a href="#44.40846,26.15664">Sălăjan</a></h2></section>
+            <section><h2><a href="#44.43852,26.04500">Semănătoarea</a></h2></section>
+            <section><h2><a href="#44.50944,26.01451">Străuleşti</a></h2></section>
+            <section><h2><a href="#44.52403,26.02741">Străulești Nord</a></h2></section>
+            <section><h2><a href="#44.49538,26.01910">Străulești Sud</a></h2></section>
+            <section><h2><a href="#44.45895,26.11656">Tei</a></h2><p><a href="#44.45561,26.12272">Maica Domnului</a></p></section>
+            <section><h2><a href="#44.46982,26.13133">Tei - Toboc</a></h2></section>
+            <section><h2><a href="#44.42080,26.11602">Timpuri Noi</a></h2><p><a href="#44.42303,26.12072">Nerva Traian</a> · <a href="#44.42014,26.11324">Timpuri Noi</a></p></section>
+            <section><h2><a href="#44.41284,26.11313">Tineretului</a></h2></section>
+            <section><h2><a href="#44.43193,26.12412">Traian</a></h2><p><a href="#44.43396,26.12991">Delea veche</a> <span class="parts">(<a href="#44.43594,26.13084">Țepeș Vodă</a>)</span> · <a href="#44.43734,26.12440">Popa Nan</a> · <a href="#44.42992,26.11821">Traian</a> <span class="parts">(<a href="#44.42821,26.12699">Delea nouă</a>, <a href="#44.42989,26.11423">Lucaci</a>, <a href="#44.43585,26.11922">Popa Soare</a>, <a href="#44.43305,26.11619">Sf. Ștefan</a>)</span></p></section>
+            <section><h2><a href="#44.40163,26.18237">Trapezului</a></h2><p><a href="#44.39862,26.17671">Luncilor</a> · <a href="#44.40113,26.19307">Trapezului</a></p></section>
+            <section><h2><a href="#44.42093,26.07974">Uranus</a></h2><p><a href="#44.41659,26.08023">Trafic greu</a> · <a href="#44.42163,26.08244">Uranus</a></p></section>
+            <section><h2><a href="#44.40452,26.11637">Văcărești</a></h2></section>
+            <section><h2><a href="#44.43652,26.15000">Vatra Luminoasă</a></h2><p><a href="#44.43335,26.13523">Parcelarea Maior Coravu</a> · <a href="#44.43650,26.14980">Vatra Luminoasă</a></p></section>
+            <section><h2><a href="#44.49984,26.05578">Vatra Nouă</a></h2></section>
+            <section><h2><a href="#44.41206,26.12796">Vitan</a></h2></section>
+            <section><h2><a href="#44.39597,26.13963">Vitan - Bârzești</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/sofia-bg">Sofia</a> · <a href="/neighborhoods/odesa-ua">Odesa</a> · <a href="/neighborhoods/istanbul-tr">Istanbul</a> · <a href="/neighborhoods/belgrade-rs">Belgrade</a> · <a href="/neighborhoods/lviv-ua">Lviv</a> · <a href="/neighborhoods/budapest-hu">Budapest</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

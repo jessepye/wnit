@@ -1,0 +1,78 @@
+# Rebuilds each city's page (scripts/seo/build-cities.mjs): /neighborhoods/<city>, the app
+# opened on that city, and sitemap.xml. Each page is a copy of index.html, so this runs after
+# a merge to main that changes index.html; and every Monday, so a city whose map was built
+# that week (someone opened it) gets its address; and by hand: Actions -> City pages -> Run
+# workflow. A minute or two. Reads the city maps from CloudFront (public, no AWS role needed).
+#
+# When a page changed it commits them to main, which is what GitHub Pages serves. A push made
+# with this workflow's token doesn't start a Pages build on its own, so it asks for one. If
+# main only takes pull requests, the push fails: run the build by hand and commit instead.
+name: City pages
+
+on:
+  schedule:
+    - cron: '17 11 * * 1'   # Mondays, after the day's search index (search-index.yml)
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'scripts/seo/**'
+      - 'data/hoods/**'
+      - '.github/workflows/city-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit the pages
+  pages: write      # ask GitHub Pages to publish them
+
+concurrency:
+  group: city-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Tests
+        run: node --test tests/citypages.test.mjs
+
+      # The city maps from earlier runs, by build date: only new ones are downloaded.
+      - uses: actions/cache@v5
+        with:
+          path: .cache/hoods
+          key: city-pages-hoods-${{ github.run_id }}
+          restore-keys: city-pages-hoods-
+
+      - name: Build
+        run: |
+          hoods=$(grep -o 'name="wnit-hoods" content="[^"]*"' index.html | sed 's/.*content="//; s/"$//')
+          if [ -n "$hoods" ]; then
+            node scripts/seo/build-cities.mjs --remote "$hoods" --cache .cache/hoods
+          else
+            node scripts/seo/build-cities.mjs
+          fi
+
+      - name: Commit and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A neighborhoods sitemap.xml
+          if git diff --cached --quiet; then
+            echo "City pages unchanged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          summary=$(git diff --cached --shortstat)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "City pages: rebuilt from index.html and this week's city maps"
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null \
+            || echo "::warning::Pushed, but couldn't ask GitHub Pages to publish; the next push to main will."
+          echo "City pages updated: $summary" >> "$GITHUB_STEP_SUMMARY"

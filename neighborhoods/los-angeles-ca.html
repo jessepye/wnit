@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Los Angeles Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 218 neighborhoods in Los Angeles, California on one map, from Adams-Normandie to Woodland Hills. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/los-angeles-ca" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Los Angeles Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 218 neighborhoods in Los Angeles, California on one map, from Adams-Normandie to Woodland Hills. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/los-angeles-ca" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Los Angeles</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">California, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-118.66817,33.70471,-118.1553,34.33731">
+        <p class="city-count">218 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 218, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#34.24673,-118.43802">Arleta</a></h2></section>
+            <section><h2><a href="#34.12176,-118.26411">Atwater Village</a></h2><p><a href="#34.14422,-118.27404">West Glendale</a></p></section>
+            <section><h2><a href="#34.08970,-118.45943">Bel Air</a></h2></section>
+            <section><h2><a href="#34.14225,-118.40305">Beverly Glen</a></h2><p><a href="#34.11948,-118.42428">Beverly Crest</a> · <a href="#34.09471,-118.43631">Beverly Glen</a> · <a href="#34.14229,-118.40305">Studio City</a></p></section>
+            <section><h2><a href="#34.03544,-118.20638">Boyle Heights</a></h2></section>
+            <section><h2><a href="#34.08064,-118.49601">Brentwood</a></h2><p><a href="#34.05215,-118.48387">Brentwood</a> · <a href="#34.06107,-118.45889">Brentwood Glen</a> · <a href="#34.08578,-118.49362">Brentwood Heights</a> <span class="parts">(<a href="#34.05568,-118.46960">Brentwood Village</a>, <a href="#34.06699,-118.47285">Westgate Heights</a>)</span></p></section>
+            <section><h2><a href="#34.20644,-118.60596">Canoga Park</a></h2><p><a href="#34.20651,-118.60591">Canoga Park</a> · <a href="#34.18302,-118.58477">Warner Center</a></p></section>
+            <section><h2><a href="#34.02100,-118.23204">Central City East</a></h2></section>
+            <section><h2><a href="#34.05427,-118.41515">Century City</a></h2></section>
+            <section><h2><a href="#34.25610,-118.60759">Chatsworth</a></h2></section>
+            <section><h2><a href="#34.06127,-118.23563">Chinatown</a></h2><p><a href="#34.05788,-118.23199">Dogtown</a> · <a href="#34.05678,-118.23933">Pueblo de Los Ángeles</a></p></section>
+            <section><h2><a href="#34.05002,-118.23766">Civic Center</a></h2><p><a href="#34.05879,-118.24887">Civic Center</a> · <a href="#34.04978,-118.23736">Little Tokyo</a></p></section>
+            <section><h2><a href="#34.01282,-118.34475">Crenshaw</a></h2><p><a href="#34.01039,-118.35155">Baldwin Hills</a> · <a href="#34.01666,-118.34053">Crenshaw</a> · <a href="#34.01987,-118.36178">Village Green, Los Angeles</a></p></section>
+            <section><h2><a href="#34.09965,-118.22696">Cypress Park</a></h2><p><a href="#34.08560,-118.22276">Cypress Park</a> <span class="parts">(<a href="#34.08337,-118.22433">Dayton Avenue</a>)</span> · <a href="#34.10038,-118.22613">Mount Washington</a></p></section>
+            <section><h2><a href="#34.04419,-118.25212">Downtown</a></h2><p><a href="#34.04304,-118.25064">Downtown</a> · <a href="#34.04731,-118.25129">Downtown Los Angeles</a> · <a href="#34.04511,-118.24796">Gallery Row</a> · <a href="#34.05067,-118.24746">Historic Core</a> · <a href="#34.04294,-118.25636">Jewelry District</a> · <a href="#34.04697,-118.24616">Toy District</a></p></section>
+            <section><h2><a href="#34.13282,-118.20343">Eagle Rock</a></h2></section>
+            <section><h2><a href="#34.07743,-118.24766">Echo Park</a></h2><p><a href="#34.07422,-118.24098">Angelino Heights</a> · <a href="#34.08081,-118.25540">Echo Park</a> · <a href="#34.08694,-118.23678">Elysian Valley</a></p></section>
+            <section><h2><a href="#34.07483,-118.17740">El Sereno</a></h2><p><a href="#34.08759,-118.18481">Baird Park</a> · <a href="#34.09352,-118.17595">Newton Park</a> · <a href="#34.07523,-118.18837">Omaha Heights</a></p></section>
+            <section><h2><a href="#34.16455,-118.51004">Encino</a></h2></section>
+            <section><h2><a href="#34.03215,-118.24664">Fashion District</a></h2></section>
+            <section><h2><a href="#34.05410,-118.25290">Financial District</a></h2><p><a href="#34.05407,-118.25288">Bunker Hill</a> · <a href="#34.04839,-118.25887">Financial District</a></p></section>
+            <section><h2><a href="#34.11523,-118.23425">Glassell Park</a></h2></section>
+            <section><h2><a href="#34.13820,-118.29838">Glendale</a></h2></section>
+            <section><h2><a href="#34.30233,-118.51305">Granada Hills</a></h2><p><a href="#34.30256,-118.52134">Cagney Ranch Estates</a></p></section>
+            <section><h2><a href="#33.78929,-118.29241">Harbor City</a></h2><p><a href="#33.78273,-118.30535">Harbor Pines</a> · <a href="#33.81107,-118.30383">Ironsides</a></p></section>
+            <section><h2><a href="#33.85715,-118.29997">Harbor Gateway</a></h2><p><a href="#33.84802,-118.30196">Dolanco Junction</a> · <a href="#33.86275,-118.30052">Roosevelt</a></p></section>
+            <section><h2><a href="#34.11074,-118.19170">Highland Park</a></h2></section>
+            <section><h2><a href="#34.09437,-118.32440">Hollywood</a></h2><p><a href="#34.09419,-118.32746">Hollywood</a> · <a href="#34.10099,-118.31020">Little Armenia</a></p></section>
+            <section><h2><a href="#34.10955,-118.37579">Hollywood Hills</a></h2><p><a href="#34.11522,-118.31493">Beachwood Canyon</a> · <a href="#34.10990,-118.35322">Hollywood Hills</a> · <a href="#34.10796,-118.37157">Hollywood Hills West</a> · <a href="#34.09648,-118.38865">Trousdale Estates</a> · <a href="#34.10965,-118.32777">Whitley Heights</a></p></section>
+            <section><h2><a href="#33.98713,-118.32754">Hyde Park</a></h2><p><a href="#33.97807,-118.32196">Van Ness</a> · <a href="#33.98572,-118.34834">Windsor Hills</a></p></section>
+            <section><h2><a href="#34.02319,-118.32303">Jefferson Park</a></h2></section>
+            <section><h2><a href="#34.26666,-118.38522">Lakeview Terrace</a></h2><p><a href="#34.27698,-118.36159">Lake View Terrace</a> · <a href="#34.26666,-118.38522">Lakeview Terrace</a></p></section>
+            <section><h2><a href="#34.01068,-118.32667">Leimert Park</a></h2><p><a href="#34.00490,-118.33169">Leimert Park Village</a> · <a href="#34.00382,-118.33252">View Park-Windsor Hills</a></p></section>
+            <section><h2><a href="#34.05925,-118.20668">Lincoln Heights</a></h2></section>
+            <section><h2><a href="#34.10501,-118.28261">Los Feliz</a></h2><p><a href="#34.10503,-118.28270">Los Feliz</a> · <a href="#34.10391,-118.30244">Thai Town</a></p></section>
+            <section><h2><a href="#34.00691,-118.43948">Mar Vista</a></h2><p><a href="#34.00330,-118.44039">Mar Vista</a> · <a href="#34.02308,-118.43815">Westdale</a></p></section>
+            <section><h2><a href="#34.04017,-118.33208">Mid City</a></h2><p><a href="#34.04105,-118.32379">Arlington Heights</a> · <a href="#34.05048,-118.32109">Country Club Park</a> · <a href="#34.04492,-118.30336">Harvard Heights</a> · <a href="#34.03176,-118.32366">Jefferson Park</a> · <a href="#34.03933,-118.35489">Mid City</a> · <a href="#34.04015,-118.33945">Mid-City Heights, Los Angeles</a> · <a href="#34.05860,-118.28800">Pico-Union</a> · <a href="#34.05242,-118.33604">Victoria Park</a> · <a href="#34.02971,-118.34948">West Adams</a></p></section>
+            <section><h2><a href="#34.07605,-118.35789">Mid City West</a></h2><p><a href="#34.07616,-118.37238">Beverly Grove</a> · <a href="#34.06211,-118.36764">Carthay</a> · <a href="#34.08157,-118.35096">Fairfax District</a> · <a href="#34.06874,-118.36571">Mid City West</a> · <a href="#34.06965,-118.35593">Park La Brea</a></p></section>
+            <section><h2><a href="#34.06968,-118.31661">Mid Wilshire</a></h2><p><a href="#34.09395,-118.29752">East Hollywood</a> <span class="parts">(<a href="#34.08158,-118.29973">Bicycle District</a>)</span> · <a href="#34.07638,-118.33567">Hancock Park</a> · <a href="#34.05938,-118.30662">Koreatown</a> · <a href="#34.07974,-118.32207">Larchmont</a> · <a href="#34.06987,-118.29362">Little Bangladesh</a> · <a href="#34.07007,-118.31559">Mid Wilshire</a> · <a href="#34.06136,-118.34462">Miracle Mile</a> · <a href="#34.09285,-118.28917">Virgil Village</a> · <a href="#34.07254,-118.31011">Wilton</a> · <a href="#34.06429,-118.32456">Windsor Square</a></p></section>
+            <section><h2><a href="#34.26891,-118.46305">Mission Hills</a></h2></section>
+            <section><h2><a href="#34.07730,-118.20785">Montecito Heights</a></h2><p><a href="#34.06900,-118.21115">Lincoln Heights</a> · <a href="#34.08147,-118.20205">Montecito Heights</a> <span class="parts">(<a href="#34.08132,-118.19664">Rose Hill Park</a>)</span></p></section>
+            <section><h2><a href="#34.09916,-118.21100">Mount Washington</a></h2></section>
+            <section><h2><a href="#34.02441,-118.26550">Nevin</a></h2><p><a href="#34.00662,-118.25247">Central-Alameda</a> · <a href="#34.01691,-118.26256">Historic South Central Los Angeles</a> · <a href="#34.02131,-118.27241">Jefferson Park</a> · <a href="#34.01560,-118.24776">Nevin</a></p></section>
+            <section><h2><a href="#34.23511,-118.47554">North Hills</a></h2><p><a href="#34.24379,-118.45886">Mission Hills</a> · <a href="#34.22984,-118.47980">North Hills</a> <span class="parts">(<a href="#34.22848,-118.46471">North Hills East</a>)</span></p></section>
+            <section><h2><a href="#34.19071,-118.39607">North Hollywood</a></h2><p><a href="#34.18286,-118.37720">North Hollywood</a> <span class="parts">(<a href="#34.19313,-118.39215">Hewitt</a>)</span> · <a href="#34.21252,-118.38096">Sun Valley</a> · <a href="#34.18936,-118.41007">Valley Glen</a> <span class="parts">(<a href="#34.17028,-118.39070">Garnsey</a>)</span></p></section>
+            <section><h2><a href="#34.23373,-118.52521">Northridge</a></h2><p><a href="#34.26047,-118.54857">Devonshire Country Estates</a> · <a href="#34.24444,-118.55563">Devonshire Highlands</a> · <a href="#34.21451,-118.54448">Reseda Ranch</a></p></section>
+            <section><h2><a href="#34.10101,-118.54825">Pacific Palisades</a></h2><p><a href="#34.04873,-118.56118">Castellammare</a> · <a href="#34.04921,-118.50123">Riviera</a></p></section>
+            <section><h2><a href="#34.27526,-118.41444">Pacoima</a></h2><p><a href="#34.27292,-118.43647">Parkside Industrial Center</a> · <a href="#34.27231,-118.41116">San Fernando Gardens</a></p></section>
+            <section><h2><a href="#34.02360,-118.41585">Palms</a></h2><p><a href="#34.02469,-118.40555">Palms</a> <span class="parts">(<a href="#34.01853,-118.40495">Culver City</a>, <a href="#34.03447,-118.37591">Culver City Arts District</a>, <a href="#34.02607,-118.39343">Downtown Culver City</a>)</span> · <a href="#34.02620,-118.42157">Westside Village</a></p></section>
+            <section><h2><a href="#34.22536,-118.43400">Panorama City</a></h2></section>
+            <section><h2><a href="#34.04536,-118.37670">Pico-Robertson</a></h2><p><a href="#34.05046,-118.36043">Little Ethiopia</a> · <a href="#34.05436,-118.34759">Mid-Wilshire</a> · <a href="#34.04674,-118.37577">Pico-Robertson</a> · <a href="#34.03836,-118.38440">Reynier Village</a></p></section>
+            <section><h2><a href="#33.96211,-118.43570">Playa del Rey</a></h2></section>
+            <section><h2><a href="#33.99194,-118.41577">Playa Vista</a></h2><p><a href="#33.98696,-118.43848">Alla</a> · <a href="#33.98709,-118.42472">Del Rey</a> <span class="parts">(<a href="#33.99513,-118.42925">Culver Garden</a>)</span> · <a href="#33.99582,-118.41192">Playa Vista</a></p></section>
+            <section><h2><a href="#34.28557,-118.55564">Porter Ranch</a></h2><p><a href="#34.28712,-118.57714">The Heights at Porter Ranch</a></p></section>
+            <section><h2><a href="#34.19829,-118.49054">Reseda</a></h2><p><a href="#34.19830,-118.49053">Lake Balboa</a> · <a href="#34.19881,-118.53022">Reseda</a></p></section>
+            <section><h2><a href="#33.72501,-118.30036">San Pedro</a></h2></section>
+            <section><h2><a href="#34.03872,-118.45218">Sawtelle</a></h2><p><a href="#34.03297,-118.43867">Sawtelle Japantown</a></p></section>
+            <section><h2><a href="#34.26078,-118.35653">Shadow Hills</a></h2><p><a href="#34.25123,-118.36386">Stonehurst</a></p></section>
+            <section><h2><a href="#34.08510,-118.27217">Silver Lake</a></h2><p><a href="#34.10068,-118.26269">Silver Lake</a> · <a href="#34.08379,-118.28069">Sunset Junction</a></p></section>
+            <section><h2><a href="#34.04026,-118.23556">Skid Row</a></h2><p><a href="#34.04048,-118.23410">Arts District</a> · <a href="#34.04244,-118.24349">Skid Row</a></p></section>
+            <section><h2><a href="#34.00521,-118.29962">South Los Angeles</a></h2><p><a href="#34.03194,-118.29770">Adams-Normandie</a> · <a href="#33.98220,-118.31334">Chesterfield Square</a> · <a href="#34.01694,-118.29869">Exposition Park</a> · <a href="#33.95310,-118.30967">Gramercy Park</a> · <a href="#33.97892,-118.30366">Harvard Park</a> <span class="parts">(<a href="#33.99113,-118.30205">Wildasin</a>)</span> · <a href="#33.96819,-118.31008">Manchester Square</a> · <a href="#34.03173,-118.27948">Saint James Park</a> · <a href="#34.02636,-118.31167">South Los Angeles</a> · <a href="#34.02191,-118.28502">University Park</a> · <a href="#33.96675,-118.29033">Vermont Knolls</a> <span class="parts">(<a href="#33.94422,-118.28572">Vermont Vista</a>)</span> · <a href="#34.00196,-118.29786">Vermont Square</a> · <a href="#33.98210,-118.28913">Vermont-Slauson</a> · <a href="#33.94361,-118.30692">Westmont</a></p></section>
+            <section><h2><a href="#33.99661,-118.26703">South Park</a></h2><p><a href="#33.92622,-118.27726">Athens</a> · <a href="#33.95540,-118.27490">Broadway-Manchester</a> · <a href="#33.97025,-118.26855">Florence</a> · <a href="#33.94815,-118.26152">Green Meadows</a> · <a href="#33.99986,-118.26816">South Park</a></p></section>
+            <section><h2><a href="#34.14816,-118.44515">Studio City</a></h2><p><a href="#34.15577,-118.43373">Sherman Oaks</a> · <a href="#34.13910,-118.44743">Studio City</a></p></section>
+            <section><h2><a href="#34.23026,-118.35408">Sun Valley</a></h2><p><a href="#34.23026,-118.35408">Glencrest Hills</a></p></section>
+            <section><h2><a href="#34.25121,-118.30996">Sunland</a></h2></section>
+            <section><h2><a href="#34.31104,-118.45742">Sylmar</a></h2><p><a href="#34.31510,-118.46641">Sylmar</a> <span class="parts">(<a href="#34.29363,-118.46208">Carey Ranch</a>, <a href="#34.31778,-118.47362">Rancho Cascades</a>, <a href="#34.31470,-118.46134">Shadow Glen Estates</a>, <a href="#34.30860,-118.47822">Sylmar Acres</a>, <a href="#34.32444,-118.48935">The Legends at Cascades</a>)</span> · <a href="#34.29753,-118.44989">Village Green</a></p></section>
+            <section><h2><a href="#34.14953,-118.55143">Tarzana</a></h2></section>
+            <section><h2><a href="#33.74472,-118.26245">Terminal Island</a></h2></section>
+            <section><h2><a href="#34.14851,-118.35476">Toluca Lake</a></h2><p><a href="#34.15400,-118.35880">Toluca Lake</a> · <a href="#34.14735,-118.35301">Universal City</a></p></section>
+            <section><h2><a href="#34.26296,-118.27924">Tujunga</a></h2><p><a href="#34.26037,-118.29797">Sunland-Tujunga</a> · <a href="#34.26478,-118.27267">Tujunga</a> <span class="parts">(<a href="#34.25188,-118.28285">Sunland-Tujunga</a>)</span></p></section>
+            <section><h2><a href="#34.16057,-118.37177">Valley Village</a></h2><p><a href="#34.16058,-118.37103">North Hollywood</a> · <a href="#34.16099,-118.41732">Sherman Village</a> · <a href="#34.16146,-118.39575">Valley Village</a></p></section>
+            <section><h2><a href="#34.19642,-118.45161">Van Nuys</a></h2><p><a href="#34.20883,-118.45798">Raymer</a></p></section>
+            <section><h2><a href="#33.99254,-118.46572">Venice</a></h2><p><a href="#33.99931,-118.45885">Venice</a> · <a href="#33.98487,-118.46692">Venice Canal</a></p></section>
+            <section><h2><a href="#33.93862,-118.23987">Watts</a></h2></section>
+            <section><h2><a href="#34.02602,-118.36864">West Adams</a></h2><p><a href="#34.02602,-118.36864">Sentous</a></p></section>
+            <section><h2><a href="#34.20279,-118.64080">West Hills</a></h2><p><a href="#34.22025,-118.65179">Lakeside Park</a></p></section>
+            <section><h2><a href="#34.04105,-118.40183">West Los Angeles</a></h2><p><a href="#34.04358,-118.39395">Beverlywood</a> · <a href="#34.03315,-118.39835">Castle Heights</a> <span class="parts">(<a href="#34.03468,-118.40433">California Country Club Estates</a>)</span> · <a href="#34.04157,-118.41204">Cheviot Hills</a> · <a href="#34.03658,-118.42463">Rancho Park</a> · <a href="#34.05316,-118.39155">South Robertson</a> · <a href="#34.04394,-118.43484">West Los Angeles</a></p></section>
+            <section><h2><a href="#33.94788,-118.39818">Westchester</a></h2><p><a href="#33.97013,-118.40796">Playa Vista</a> · <a href="#33.94548,-118.39410">Westchester</a></p></section>
+            <section><h2><a href="#34.06013,-118.27012">Westlake</a></h2><p><a href="#34.04530,-118.27821">Alvarado Terrace</a> · <a href="#34.07241,-118.28060">Historic Filipinotown</a> · <a href="#34.05825,-118.27299">Westlake</a></p></section>
+            <section><h2><a href="#34.06683,-118.43326">Westwood</a></h2><p><a href="#34.07318,-118.43000">Holmby Hills</a> · <a href="#34.05455,-118.43915">Tehrangeles</a> · <a href="#34.06812,-118.44530">Westwood</a> <span class="parts">(<a href="#34.06206,-118.44353">Westwood Village</a>)</span></p></section>
+            <section><h2><a href="#33.78483,-118.26223">Wilmington</a></h2><p><a href="#33.82395,-118.22632">Lincoln Village</a></p></section>
+            <section><h2><a href="#34.21674,-118.57109">Winnetka</a></h2></section>
+            <section><h2><a href="#34.16239,-118.60757">Woodland Hills</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/san-diego-ca">San Diego</a> · <a href="/neighborhoods/las-vegas-nv">Las Vegas</a> · <a href="/neighborhoods/san-jose-ca">San Jose</a> · <a href="/neighborhoods/palo-alto-ca">Palo Alto</a> · <a href="/neighborhoods/fremont-ca">Fremont</a> · <a href="/neighborhoods/hayward-ca">Hayward</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
