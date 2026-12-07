@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Boston Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 81 neighborhoods in Boston, Massachusetts on one map, from Aberdeen to Woodmere. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/boston-ma" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Boston Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 81 neighborhoods in Boston, Massachusetts on one map, from Aberdeen to Woodmere. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/boston-ma" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Boston</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Massachusetts, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-71.19086,42.22791,-70.98624,42.39693">
+        <p class="city-count">81 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 81, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#42.34933,-71.16005">Allston-Brighton</a></h2><p><a href="#42.35412,-71.13359">Allston</a> <span class="parts">(<a href="#42.35230,-71.13109">Allston Village</a>)</span> · <a href="#42.35505,-71.14442">Allston-Brighton</a> <span class="parts">(<a href="#42.35322,-71.14090">Allston Heights</a>, <a href="#42.35934,-71.14968">Derek&#39;s Corner</a>, <a href="#42.35957,-71.13293">Lower Allston</a>, <a href="#42.36105,-71.14073">North Brighton</a>)</span> · <a href="#42.35558,-71.15852">Brighton</a> · <a href="#42.34654,-71.16277">Brighton Center</a> <span class="parts">(<a href="#42.34591,-71.14708">Bugg Village</a>, <a href="#42.35415,-71.16844">Oak Square</a>)</span> · <a href="#42.33682,-71.16567">Cleveland Circle</a> <span class="parts">(<a href="#42.34649,-71.13828">Aberdeen</a>)</span> · <a href="#42.36379,-71.12372">Packard&#39;s Corner</a> <span class="parts">(<a href="#42.36426,-71.12437">Barry&#39;s Corner</a>)</span> · <a href="#42.35516,-71.13694">Union Square</a></p></section>
+            <section><h2><a href="#42.35040,-71.08117">Beacon Hill</a></h2><p><a href="#42.34987,-71.08114">Back Bay</a> · <a href="#42.35726,-71.06830">Beacon Hill</a></p></section>
+            <section><h2><a href="#42.36312,-71.05703">Central</a></h2><p><a href="#42.34988,-71.06799">Bay Village</a> · <a href="#42.35585,-71.05359">Central</a> · <a href="#42.34901,-71.06283">Chinatown</a> · <a href="#42.36088,-71.05720">Dock Square</a> <span class="parts">(<a href="#42.35754,-71.05062">Waterfront</a>)</span> · <a href="#42.35466,-71.06124">Downtown Boston</a> · <a href="#42.35121,-71.05834">Leather District</a> <span class="parts">(<a href="#42.35308,-71.05847">Church Green</a>)</span> · <a href="#42.36582,-71.05547">North End</a> · <a href="#42.36470,-71.06524">West End</a></p></section>
+            <section><h2><a href="#42.37782,-71.06578">Charlestown</a></h2><p><a href="#42.37777,-71.06554">Charlestown</a> · <a href="#42.38567,-71.07504">Mount Vernon Street</a></p></section>
+            <section><h2><a href="#42.37200,-71.02600">East Boston</a></h2><p><a href="#42.39027,-71.00063">Eagle Hill</a> <span class="parts">(<a href="#42.39027,-71.00069">Orient Heights</a>, <a href="#42.37468,-71.03406">The Flats</a>)</span> · <a href="#42.37213,-71.03876">East Boston</a> · <a href="#42.36089,-71.01746">Jeffries Point</a> <span class="parts">(<a href="#42.37189,-71.03087">Gove Street</a>)</span></p></section>
+            <section><h2><a href="#42.34326,-71.09697">Fenway–Kenmore</a></h2><p><a href="#42.34482,-71.09700">Fenway–Kenmore</a> <span class="parts">(<a href="#42.34695,-71.10618">Audubon Circle</a>, <a href="#42.34581,-71.10249">Landsdown</a>)</span> · <a href="#42.33890,-71.10520">Longwood</a></p></section>
+            <section><h2><a href="#42.24868,-71.12452">Hyde Park</a></h2><p><a href="#42.23525,-71.12265">Brush Hill</a> · <a href="#42.26759,-71.11395">Hyde Park</a> <span class="parts">(<a href="#42.25110,-71.11405">Fairmount</a>, <a href="#42.26193,-71.10326">Milton Upper Mills</a>, <a href="#42.24515,-71.12239">Woodmere</a>)</span> · <a href="#42.23981,-71.13474">Readville</a> <span class="parts">(<a href="#42.24721,-71.14156">Stonybrook Village</a>)</span></p></section>
+            <section><h2><a href="#42.30945,-71.12066">Jamaica Plain</a></h2><p><a href="#42.30944,-71.12069">Jamaica Plain</a> · <a href="#42.32859,-71.10458">Mission Hill</a></p></section>
+            <section><h2><a href="#42.27890,-71.08781">Mattapan</a></h2></section>
+            <section><h2><a href="#42.28215,-71.06369">Neponset</a></h2><p><a href="#42.28280,-71.06558">Ashmont</a> <span class="parts">(<a href="#42.27440,-71.06180">Cedar Grove</a>, <a href="#42.27652,-71.06953">Lower Mills</a>)</span> · <a href="#42.29799,-71.07234">Dorchester</a> <span class="parts">(<a href="#42.29297,-71.06752">Dorchester Center</a>, <a href="#42.30621,-71.07192">Mount Bowdoin</a>)</span> · <a href="#42.30360,-71.06248">Fields Corner</a> <span class="parts">(<a href="#42.30777,-71.06055">Meeting House Hill</a>, <a href="#42.30340,-71.06490">Mount Ida</a>)</span> · <a href="#42.28765,-71.04707">Neponset</a></p></section>
+            <section><h2><a href="#42.28841,-71.11313">Roslindale</a></h2><p><a href="#42.29210,-71.10771">Forest Hills</a> · <a href="#42.28394,-71.13213">Roslindale</a> <span class="parts">(<a href="#42.28247,-71.13925">Bellevue</a>, <a href="#42.26847,-71.13832">Clarendon Hills</a>, <a href="#42.28188,-71.12787">Mount Hope</a>)</span></p></section>
+            <section><h2><a href="#42.31388,-71.08869">Roxbury</a></h2><p><a href="#42.31011,-71.08218">Grove Hall</a> · <a href="#42.32756,-71.08466">Nubian Square</a> · <a href="#42.33247,-71.08898">Roxbury Crossing</a></p></section>
+            <section><h2><a href="#42.33630,-71.05255">South Boston</a></h2><p><a href="#42.33416,-71.04064">Dorchester Heights</a> · <a href="#42.34630,-71.04642">Seaport</a> · <a href="#42.33815,-71.05298">South Boston</a> · <a href="#42.33589,-71.02953">South End</a> <span class="parts">(<a href="#42.33484,-71.03061">City Point</a>)</span></p></section>
+            <section><h2><a href="#42.34040,-71.07158">South End</a></h2><p><a href="#42.33658,-71.08178">Frederick Douglass Square</a> · <a href="#42.34077,-71.07126">South End</a></p></section>
+            <section><h2><a href="#42.31752,-71.06003">Uphams Corner</a></h2><p><a href="#42.31207,-71.05180">Savin Hill</a> <span class="parts">(<a href="#42.31188,-71.06314">Kane Square</a>)</span> · <a href="#42.31930,-71.06262">Uphams Corner</a></p></section>
+            <section><h2><a href="#42.28711,-71.16596">West Roxbury</a></h2><p><a href="#42.26197,-71.14798">Germantown</a> · <a href="#42.28708,-71.16593">West Roxbury</a> <span class="parts">(<a href="#42.28616,-71.16388">Highland</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/hempstead-ny">Hempstead</a> · <a href="/neighborhoods/new-york-city-ny">New York City</a> · <a href="/neighborhoods/philadelphia-pa">Philadelphia</a> · <a href="/neighborhoods/montreal-ca">Montreal</a> · <a href="/neighborhoods/ottawa-ca">Ottawa</a> · <a href="/neighborhoods/baltimore-md">Baltimore</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

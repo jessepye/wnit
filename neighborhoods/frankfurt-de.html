@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Frankfurt Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 75 neighborhoods in Frankfurt, Germany on one map, from Alt-Zeilsheim to Zeilsheim. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/frankfurt-de" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Frankfurt Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 75 neighborhoods in Frankfurt, Germany on one map, from Alt-Zeilsheim to Zeilsheim. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/frankfurt-de" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Frankfurt</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Hesse, Germany</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="8.47276,50.01535,8.8004,50.22714">
+        <p class="city-count">75 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 75, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#50.11155,8.68395">Altstadt</a></h2></section>
+            <section><h2><a href="#50.10890,8.66954">Bahnhofsviertel</a></h2></section>
+            <section><h2><a href="#50.15907,8.76348">Bergen-Enkheim</a></h2><p><a href="#50.15915,8.75520">Bergen</a> · <a href="#50.16726,8.77598">Bergen-Enkheim</a> · <a href="#50.14377,8.75044">Enkheim</a></p></section>
+            <section><h2><a href="#50.16925,8.69691">Berkersheim</a></h2></section>
+            <section><h2><a href="#50.12521,8.64309">Bockenheim</a></h2><p><a href="#50.11764,8.63506">City West</a></p></section>
+            <section><h2><a href="#50.18214,8.66416">Bonames</a></h2></section>
+            <section><h2><a href="#50.13031,8.70884">Bornheim</a></h2></section>
+            <section><h2><a href="#50.14251,8.67289">Dornbusch</a></h2></section>
+            <section><h2><a href="#50.15043,8.68314">Eckenheim</a></h2></section>
+            <section><h2><a href="#50.15698,8.66408">Eschersheim</a></h2></section>
+            <section><h2><a href="#50.12164,8.76044">Fechenheim</a></h2><p><a href="#50.13929,8.77157">Roter Graben</a></p></section>
+            <section><h2><a href="#50.18663,8.69119">Frankfurt-Harheim</a></h2></section>
+            <section><h2><a href="#50.21172,8.71560">Frankfurt-Nieder-Erlenbach</a></h2></section>
+            <section><h2><a href="#50.17956,8.63824">Frankfurt-Riedberg</a></h2><p><a href="#50.17954,8.63793">Frankfurt-Riedberg</a> · <a href="#50.16955,8.63949">Mertonviertel</a></p></section>
+            <section><h2><a href="#50.16942,8.67505">Frankfurter Berg</a></h2></section>
+            <section><h2><a href="#50.10596,8.63521">Gallus</a></h2><p><a href="#50.10598,8.62916">Europaviertel</a> <span class="parts">(<a href="#50.10596,8.62217">Hellerhofsiedlung</a>)</span> · <a href="#50.10949,8.64947">Gallus</a> · <a href="#50.11250,8.63221">Kuhwaldsiedlung</a></p></section>
+            <section><h2><a href="#50.14262,8.64922">Ginnheim</a></h2></section>
+            <section><h2><a href="#50.09770,8.61469">Griesheim</a></h2><p><a href="#50.09397,8.63427">Franky</a> · <a href="#50.10081,8.62069">Friedrich-Ebert-Siedlung (Neues Frankfurt)</a></p></section>
+            <section><h2><a href="#50.10325,8.65949">Gutleutviertel</a></h2></section>
+            <section><h2><a href="#50.13388,8.62847">Hausen</a></h2><p><a href="#50.12133,8.62608">Schönhof-Viertel</a></p></section>
+            <section><h2><a href="#50.16109,8.64385">Heddernheim</a></h2></section>
+            <section><h2><a href="#50.16849,8.70915">Heilsberg</a></h2></section>
+            <section><h2><a href="#50.10201,8.54576">Höchst</a></h2></section>
+            <section><h2><a href="#50.11653,8.68394">Innenstadt</a></h2></section>
+            <section><h2><a href="#50.19369,8.64306">Kalbach</a></h2><p><a href="#50.19580,8.64282">Frankfurt-Kalbach-Riedberg</a> · <a href="#50.18893,8.64308">Kalbach</a></p></section>
+            <section><h2><a href="#50.06975,8.51826">Kelsterbach</a></h2></section>
+            <section><h2><a href="#50.10182,8.57364">Nied</a></h2></section>
+            <section><h2><a href="#50.19970,8.66811">Nieder-Eschbach</a></h2><p><a href="#50.20969,8.67195">Frankfurt-Nieder-Eschbach</a> · <a href="#50.20787,8.69069">Nieder-Eschbach</a></p></section>
+            <section><h2><a href="#50.07285,8.64209">Niederrad</a></h2><p><a href="#50.06433,8.62373">MainWald Wohnpark</a></p></section>
+            <section><h2><a href="#50.16434,8.60394">Niederursel</a></h2><p><a href="#50.16434,8.60394">Niederursel</a> · <a href="#50.16263,8.62328">Nordweststadt</a></p></section>
+            <section><h2><a href="#50.12278,8.69333">Nordend Ost</a></h2><p><a href="#50.12142,8.69522">Nordend</a> · <a href="#50.12692,8.69022">Nordend Ost</a></p></section>
+            <section><h2><a href="#50.12385,8.68010">Nordend West</a></h2></section>
+            <section><h2><a href="#50.09309,8.71893">Oberrad</a></h2><p><a href="#50.09504,8.72479">Oberrad</a> · <a href="#50.09218,8.69843">Süd</a></p></section>
+            <section><h2><a href="#50.11384,8.70499">Ostend</a></h2></section>
+            <section><h2><a href="#50.14677,8.61036">Praunheim</a></h2></section>
+            <section><h2><a href="#50.15569,8.69853">Preungesheim</a></h2></section>
+            <section><h2><a href="#50.12630,8.73453">Riederwald</a></h2><p><a href="#50.13202,8.74913">Fechenheim-Nord</a></p></section>
+            <section><h2><a href="#50.12258,8.60808">Rödelheim</a></h2></section>
+            <section><h2><a href="#50.07376,8.68826">Sachsenhausen</a></h2><p><a href="#50.10189,8.68069">Nord</a> · <a href="#50.07376,8.68826">Sachsenhausen</a> <span class="parts">(<a href="#50.09102,8.67285">Fritz-Kissel-Siedlung</a>, <a href="#50.07345,8.68982">Lerchesberg</a>)</span></p></section>
+            <section><h2><a href="#50.07293,8.57369">Schwanheim</a></h2><p><a href="#50.03955,8.57356">Frankfurt-Flughafen</a> · <a href="#50.07499,8.59110">Schwanheim</a></p></section>
+            <section><h2><a href="#50.14614,8.72580">Seckbach</a></h2></section>
+            <section><h2><a href="#50.08391,8.51221">Sindlingen</a></h2></section>
+            <section><h2><a href="#50.12124,8.57612">Sossenheim</a></h2></section>
+            <section><h2><a href="#50.10668,8.52856">Unterliederbach</a></h2></section>
+            <section><h2><a href="#50.11734,8.66212">Westend</a></h2></section>
+            <section><h2><a href="#50.12810,8.66382">Westend Nord</a></h2></section>
+            <section><h2><a href="#50.09801,8.49237">Zeilsheim</a></h2><p><a href="#50.09755,8.49150">Alt-Zeilsheim</a> · <a href="#50.09471,8.49875">Kolonie</a> · <a href="#50.09394,8.50774">Märchensiedlung</a> · <a href="#50.09914,8.51337">Siedlung Friedenau</a> · <a href="#50.10228,8.48711">Siedlung Taunusblick</a> · <a href="#50.09064,8.50140">Steinrutsch-Siedlung</a> · <a href="#50.09572,8.49471">Zeilsheim</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/cologne-de">Cologne</a> · <a href="/neighborhoods/stuttgart-de">Stuttgart</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a> · <a href="/neighborhoods/leipzig-de">Leipzig</a> · <a href="/neighborhoods/munich-de">Munich</a> · <a href="/neighborhoods/rotterdam-nl">Rotterdam</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

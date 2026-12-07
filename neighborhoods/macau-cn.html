@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Macau Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 50 neighborhoods in Macau, China on one map, from Areia Preta to Zona Nova de Aterros do Porto Exterior. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/macau-cn" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Macau Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 50 neighborhoods in Macau, China on one map, from Areia Preta to Zona Nova de Aterros do Porto Exterior. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/macau-cn" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Macau</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">China</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="113.52865,22.10979,113.59835,22.21704">
+        <p class="city-count">50 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 50, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#22.11440,113.55382">Coloane Village</a></h2><p><a href="#22.11428,113.55390">Coloane Village</a> <span class="parts">(<a href="#22.12308,113.54503">新家园社区</a>)</span> · <a href="#22.12727,113.55381">Concordia Industrial Park</a></p></section>
+            <section><h2><a href="#22.21001,113.55302">Fatima Parish</a></h2><p><a href="#22.20822,113.55730">Areia Preta</a> · <a href="#22.20861,113.54416">Fai Chi Kei</a> · <a href="#22.20816,113.54882">Fatima Parish</a> · <a href="#22.21338,113.55272">Hipódromo</a> · <a href="#22.21098,113.55186">Iao Hon</a> · <a href="#22.21290,113.54511">Toi San</a></p></section>
+            <section><h2><a href="#22.12182,113.56290">Hac Sa Village</a></h2><p><a href="#22.12154,113.56295">Hac Sa Village</a> · <a href="#22.11415,113.57059">Long Chao Kok</a> · <a href="#22.13575,113.55826">石排灣 Seac Pai Van</a> · <a href="#22.11390,113.56185">竹灣 Cheoc Van</a> · <a href="#22.13361,113.56458">蝴蝶谷 Vale das Borboletas</a></p></section>
+            <section><h2><a href="#22.14364,113.56894">Ka-Ho Village</a></h2><p><a href="#22.13545,113.57197">Ka-Ho Village</a> · <a href="#22.15837,113.56542">Nova City</a> · <a href="#22.15783,113.55130">Nova Taipa Gardens</a> · <a href="#22.16142,113.54304">Ocean Gardens</a> · <a href="#22.15297,113.55780">Taipa Old Village</a> · <a href="#22.16396,113.56906">北安 Pac On</a> · <a href="#22.16367,113.55796">北安灣 Baía do Pac On</a> · <a href="#22.15907,113.55453">氹仔市中心 Centro de Taipa</a> · <a href="#22.14499,113.56271">聖母灣 Baía de Nossa Senhora da Esperança</a></p></section>
+            <section><h2><a href="#22.21154,113.53742">Macau-Zhuhai Frontier Industrial Zone (Zone of Macau)</a></h2><p><a href="#22.21157,113.53745">Ilha Verde</a> · <a href="#22.20887,113.53524">Macau-Zhuhai Frontier Industrial Zone (Zone of Macau)</a></p></section>
+            <section><h2><a href="#22.20207,113.54188">Santo António</a></h2><p><a href="#22.20052,113.53869">Patane</a> · <a href="#22.19761,113.53968">Pátio do Espinho</a> · <a href="#22.21575,113.54977">Portas do Cerco</a> · <a href="#22.20241,113.54391">San Kio</a> · <a href="#22.20014,113.54190">Santo António</a> · <a href="#22.19424,113.54124">中區 Centro</a> · <a href="#22.20539,113.54219">林茂塘 Doca do Lam Mau</a></p></section>
+            <section><h2><a href="#22.20002,113.55029">São Lázaro</a></h2><p><a href="#22.19442,113.54581">Bairro Horta da Mitra</a> · <a href="#22.20053,113.57617">HZMB Macao Port Administration Area</a> · <a href="#22.20483,113.55032">Mong Ha</a> · <a href="#22.19972,113.55250">São Lázaro</a> · <a href="#22.19886,113.54585">Tap Siac</a> · <a href="#22.20142,113.56724">新城A區 Zona A dos Novos Aterros Urbanos</a></p></section>
+            <section><h2><a href="#22.18231,113.53428">São Lourenço</a></h2><p><a href="#22.18556,113.53106">Barra</a> · <a href="#22.19277,113.53686">Praça de Ponte e Horta</a> · <a href="#22.19026,113.53569">Rua da Praia do Manduco</a> · <a href="#22.18230,113.53450">Sai Wan</a> · <a href="#22.16746,113.54568">São Lourenço</a></p></section>
+            <section><h2><a href="#22.19006,113.55195">Sé</a></h2><p><a href="#22.19102,113.54211">Grand Beach</a> · <a href="#22.16902,113.55124">New Urban Zone Area B</a> · <a href="#22.18756,113.54682">Sé</a> · <a href="#22.18938,113.55207">Zona Nova de Aterros do Porto Exterior</a> · <a href="#22.19348,113.55192">新口岸填海區 Zona de Aterros do Porto Exterior</a></p></section>
+            <section><h2><a href="#22.14680,113.58229">Tai Tam Kok</a></h2><p><a href="#22.16409,113.58103">New Urban Zone Area E</a> · <a href="#22.14680,113.58229">Tai Tam Kok</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/hong-kong-cn">Hong Kong</a> · <a href="/neighborhoods/guangzhou-cn">Guangzhou</a> · <a href="/neighborhoods/hanoi-vn">Hanoi</a> · <a href="/neighborhoods/taipei-tw">Taipei</a> · <a href="/neighborhoods/wuhan-cn">Wuhan</a> · <a href="/neighborhoods/manila-ph">Manila</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

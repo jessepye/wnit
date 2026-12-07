@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bangkok Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 437 neighborhoods in Bangkok, Thailand on one map, from Akhan Songkhro to Zone Langkha Khiao 202. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/bangkok-th" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Bangkok Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 437 neighborhoods in Bangkok, Thailand on one map, from Akhan Songkhro to Zone Langkha Khiao 202. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/bangkok-th" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Bangkok</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Thailand</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="100.32801,13.49681,100.79414,13.95517">
+        <p class="city-count">437 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 437, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#13.79808,100.33475">Ban Charoen Suk</a></h2></section>
+            <section><h2><a href="#13.76475,100.34582">Ban Khlong Khut Maha Sawat</a></h2><p><a href="#13.78672,100.34415">Ban Khlong Khut Maha Sawat</a> · <a href="#13.76471,100.34582">Thawi Watthana</a> <span class="parts">(<a href="#13.73416,100.34938">Khlong Noen Sai</a>)</span></p></section>
+            <section><h2><a href="#13.79258,100.45536">Ban Khlong Khwang</a></h2></section>
+            <section><h2><a href="#13.75828,100.76759">Ban Khlong Ta Phuk</a></h2><p><a href="#13.72391,100.71313">Ban Khlong Ta Phuk</a> · <a href="#13.72909,100.78149">Hua Takhe</a> · <a href="#13.76939,100.76124">Khlong Sam Prawet</a> · <a href="#13.74001,100.71638">Khlong Song Ton Nun</a> <span class="parts">(<a href="#13.76584,100.74252">Phase 1 Zone 7</a>, <a href="#13.76185,100.73782">Phase 2 Zone 9</a>, <a href="#13.75826,100.73601">Phase 2 Zone 10</a>, <a href="#13.77056,100.73692">Phase 3 Zone 8</a>, <a href="#13.76807,100.73712">Phase 5 Zone 11</a>, <a href="#13.76361,100.73781">Phase 6 Zone 12</a>, <a href="#13.73418,100.71231">Rak Samakkkhi</a>, <a href="#13.77328,100.73570">Zone 1</a>, <a href="#13.77086,100.73101">Zone 2</a>, <a href="#13.76336,100.73196">Zone 3</a>, <a href="#13.76848,100.73378">Zone Langkha Khiao 202</a>)</span> · <a href="#13.72313,100.75292">Lat Krabang</a> · <a href="#13.72653,100.69663">Prawet</a> · <a href="#13.74196,100.69879">Thap Chang</a></p></section>
+            <section><h2><a href="#13.52710,100.43053">Ban Koh Pho</a></h2><p><a href="#13.55815,100.43250">Bang Pheniang</a> · <a href="#13.57979,100.43660">Huapa</a> · <a href="#13.52708,100.43051">Luang Phor Tao Commune</a></p></section>
+            <section><h2><a href="#13.68205,100.68006">Ban Prem Ruethai</a></h2><p><a href="#13.70971,100.65173">Ban Prem Ruethai</a> <span class="parts">(<a href="#13.65740,100.64641">Khlong Bang Na</a>)</span> · <a href="#13.68879,100.68537">Dok Mai</a> · <a href="#13.68380,100.66101">Nong Bon</a></p></section>
+            <section><h2><a href="#13.79306,100.44357">Ban Rong Mu</a></h2></section>
+            <section><h2><a href="#13.77030,100.38633">Ban Sala Klang</a></h2><p><a href="#13.80205,100.36405">Ban Sala Klang</a> · <a href="#13.77013,100.38610">Sala Thammasop</a> <span class="parts">(<a href="#13.76278,100.38172">Bang Phrom Ruamchai</a>)</span></p></section>
+            <section><h2><a href="#13.79109,100.42333">Ban Saphan Phak</a></h2><p><a href="#13.78843,100.41546">Ban Saphan Phak</a> · <a href="#13.78708,100.43209">Chimphli</a></p></section>
+            <section><h2><a href="#13.68894,100.40392">Bang Bon</a></h2><p><a href="#13.69302,100.41727">Bang Bon</a> · <a href="#13.67388,100.37635">Bang Bon Nuea</a> <span class="parts">(<a href="#13.67523,100.37772">Ban Sasithon</a>, <a href="#13.66727,100.37290">Liep Khlong Muen Chaem</a>, <a href="#13.65610,100.38859">Muban Lalin Kri Nawio</a>, <a href="#13.65040,100.37913">Muban Man Thi Ka</a>, <a href="#13.66046,100.37839">Muban Muanchon Laen</a>, <a href="#13.65470,100.39590">Muban Suk Sabai</a>)</span> · <a href="#13.67833,100.44437">Khlong Bang Bon</a> · <a href="#13.68204,100.43061">Khlong Bang Phran</a> <span class="parts">(<a href="#13.68544,100.43198">Rim Khlong Ratchamontri</a>)</span> · <a href="#13.69348,100.39620">Lak Song</a> · <a href="#13.71754,100.37353">Muban Setthakit</a> · <a href="#13.65476,100.40944">Muban Sunthon</a> · <a href="#13.66679,100.35925">Nong Khaem</a> <span class="parts">(<a href="#13.67657,100.34975">Chua Sanguan</a>, <a href="#13.68468,100.36506">Lang Wat Lak Sam</a>, <a href="#13.67830,100.33757">Liap Khlong Sri Samran</a>, <a href="#13.67177,100.34597">Muban Kanda</a>, <a href="#13.66321,100.36195">Saphan 1</a>, <a href="#13.67070,100.34099">Soi Sathit</a>, <a href="#13.67606,100.34288">Ton Makham</a>)</span> · <a href="#13.69469,100.34016">Nong Khang Phlu</a> <span class="parts">(<a href="#13.68543,100.33937">Chat San 1-2</a>)</span> · <a href="#13.71834,100.34723">ชุมชนซอยสามัคคี 4</a> <span class="parts">(<a href="#13.71976,100.33732">ชุมชนแยก 9 พัฒนา</a>)</span></p></section>
+            <section><h2><a href="#13.72878,100.63634">Bang Kapi</a></h2><p><a href="#13.76757,100.62899">Bang Kapi</a> · <a href="#13.74876,100.64680">Hua Mak</a> · <a href="#13.75040,100.62441">Lumpini Ville Ramkhamhaeng</a> · <a href="#13.72852,100.63674">Phatthanakan</a> <span class="parts">(<a href="#13.74291,100.68039">Yusabai</a>)</span></p></section>
+            <section><h2><a href="#13.86743,100.61492">Bang Khen</a></h2><p><a href="#13.87604,100.59706">Anusawari</a> · <a href="#13.86384,100.60659">Bang Khen</a> · <a href="#13.83457,100.60418">Chorakhe Bua</a> · <a href="#13.83796,100.56549">Lat Yao</a> · <a href="#13.82907,100.57784">Sena Nikhom</a> <span class="parts">(<a href="#13.84531,100.58425">Kaset</a>, <a href="#13.82851,100.58073">Ratchayothin</a>)</span> · <a href="#13.86954,100.63703">Tha Raeng</a></p></section>
+            <section><h2><a href="#13.69341,100.51602">Bang Kho Laem</a></h2><p><a href="#13.69322,100.51741">Bang Khlo</a> <span class="parts">(<a href="#13.70092,100.51589">Muang Yoo Dee</a>)</span> · <a href="#13.69571,100.49919">Bang Kho Laem</a> <span class="parts">(<a href="#13.69556,100.49364">Thanon Tok</a>, <a href="#13.70011,100.49748">Wat Lat Bua Khao</a>)</span> · <a href="#13.71433,100.51585">Wat Phraya Krai</a> <span class="parts">(<a href="#13.70378,100.51051">Baan Mai</a>, <a href="#13.71486,100.51660">Don Kuson Phatthana</a>, <a href="#13.70860,100.51258">Mit Samphan</a>)</span></p></section>
+            <section><h2><a href="#13.66076,100.48217">Bang Khun Thian</a></h2><p><a href="#13.64539,100.42795">Bang Khun Thian</a> <span class="parts">(<a href="#13.64629,100.39471">Foremost</a>, <a href="#13.62828,100.42187">Sak Mongkol Chai</a>, <a href="#13.61810,100.43178">Soi Dokrak</a>)</span> · <a href="#13.67014,100.46962">Bang Mot</a> · <a href="#13.66433,100.48962">Bang Pa Kok</a> · <a href="#13.69237,100.47889">Dao Khanong</a> · <a href="#13.66431,100.50802">Rat Burana</a> · <a href="#13.64060,100.45813">Tha Kham</a> · <a href="#13.62730,100.49510">Thung Khru</a></p></section>
+            <section><h2><a href="#13.67965,100.60491">Bang Na</a></h2><p><a href="#13.68345,100.60055">Bang Na</a> · <a href="#13.67701,100.63136">Bang Na Nuea</a> · <a href="#13.67286,100.60661">Bang Na Tai</a> · <a href="#13.70703,100.61159">On Nut</a> · <a href="#13.70126,100.60033">Phra Khanong Tai</a> <span class="parts">(<a href="#13.70758,100.59812">Roem Charoen</a>)</span> · <a href="#13.71883,100.60985">Suan Luang</a> · <a href="#13.70005,100.63495">ชุมชนเกตุไพเราะ 3,4,</a> <span class="parts">(<a href="#13.69250,100.62382">Raum Samakkhi Commune</a>)</span> · <a href="#13.69984,100.58781">ชุมชนแฟลต 23</a></p></section>
+            <section><h2><a href="#13.78493,100.48484">Bangkok Noi</a></h2><p><a href="#13.76635,100.48199">Arun Ammarin</a> · <a href="#13.78394,100.47969">Bang Bamru</a> · <a href="#13.80572,100.51237">Bang O</a> · <a href="#13.79344,100.49796">Bang Phlat</a> <span class="parts">(<a href="#13.78479,100.49767">Chao Phraya Siam</a>, <a href="#13.79340,100.49786">Khlong Manao</a>, <a href="#13.78585,100.50190">Wat Thephakon</a>)</span> · <a href="#13.77348,100.49045">Bang Yi Khan</a> · <a href="#13.75760,100.47599">Bangkok Noi</a> <span class="parts">(<a href="#13.75399,100.48030">Ban Chang Lo</a>, <a href="#13.76028,100.47778">Ban Noen</a>)</span> · <a href="#13.75874,100.48494">Siriraj</a></p></section>
+            <section><h2><a href="#13.73393,100.47872">Bangkok Yai</a></h2><p><a href="#13.74178,100.48048">Bangkok Yai</a> <span class="parts">(<a href="#13.74963,100.48144">Ban Khamin</a>, <a href="#13.73703,100.48369">Lan Pho</a>, <a href="#13.75358,100.48583">Sala Tonchan</a>, <a href="#13.74253,100.47912">Samphan</a>, <a href="#13.73849,100.48168">Trok Tatan</a>, <a href="#13.75561,100.48546">Wang Lang</a>, <a href="#13.73446,100.48109">Wat Mai Wichian Commnuity</a>, <a href="#13.75288,100.48431">Wat Rakhang</a>)</span> · <a href="#13.73640,100.49368">Kudi Chin</a> <span class="parts">(<a href="#13.73788,100.48960">Kudi Khao</a>, <a href="#13.73987,100.49197">Wat Kanlayanamit</a>)</span> · <a href="#13.74901,100.48547">Wat Arun</a> · <a href="#13.73885,100.49091">Wat Kanlaya</a> · <a href="#13.73236,100.46858">Wat Tha Phra</a> <span class="parts">(<a href="#13.73936,100.46616">Amnuaysuk</a>)</span></p></section>
+            <section><h2><a href="#13.79018,100.64356">Bueng Kum</a></h2><p><a href="#13.79953,100.65428">Bueng Kum</a> <span class="parts">(<a href="#13.80298,100.65462">Chumchon Santi Asok</a>, <a href="#13.75637,100.66209">Maccha</a>, <a href="#13.80028,100.67321">Navatanee</a>, <a href="#13.78072,100.65952">Soi Somwang</a>)</span> · <a href="#13.80172,100.69194">Khan Na Yao</a> · <a href="#13.77758,100.64249">Khlong Chan</a> · <a href="#13.78989,100.61992">Khlong Chao Khun Sing</a> <span class="parts">(<a href="#13.80375,100.62542">Moo 8</a>)</span> · <a href="#13.78426,100.67105">Khlong Kum</a> · <a href="#13.80686,100.71754">Min Buri</a> · <a href="#13.82796,100.63922">Nuan Chan</a> · <a href="#13.83117,100.65847">Ram Inthra</a> · <a href="#13.77732,100.70444">Rat Phatthana</a> · <a href="#13.75981,100.68794">Saphan Sung</a> <span class="parts">(<a href="#13.77717,100.67105">Rim Suan</a>, <a href="#13.77522,100.67485">Sammakon</a>, <a href="#13.77589,100.68314">โซน B</a>, <a href="#13.77015,100.67122">โซน E</a>)</span></p></section>
+            <section><h2><a href="#13.92442,100.61674">Don Mueang</a></h2><p><a href="#13.90298,100.56855">Don Mueang</a> <span class="parts">(<a href="#13.89874,100.56684">Kosum Ruam Chai 1</a>, <a href="#13.91553,100.57333">Kosum Ruam Chai 2</a>, <a href="#13.89154,100.57896">Kosum Ruam Chai 3</a>, <a href="#13.92678,100.56780">Si Khan</a>)</span> · <a href="#13.90968,100.62176">Khlong Thanon</a> <span class="parts">(<a href="#13.90216,100.62619">Wat Lum Charoen Sattha</a>)</span> · <a href="#13.93062,100.61882">Sanam Bin</a> · <a href="#13.89331,100.60523">Saphan Mai</a> · <a href="#13.93314,100.59634">Si Kan</a> <span class="parts">(<a href="#13.93593,100.58343">Mueang Mai Don Mueang</a>, <a href="#13.95097,100.57093">Pin Charoen 4</a>, <a href="#13.92874,100.59173">Suan Farang</a>)</span> · <a href="#13.88343,100.59471">Sorat Phahon</a></p></section>
+            <section><h2><a href="#13.84836,100.70878">Khlong Sam Wa</a></h2><p><a href="#13.82985,100.68985">Bang Chan</a> · <a href="#13.87203,100.66651">Khlong Sam Wa</a> <span class="parts">(<a href="#13.87219,100.66653">Watcharapranee</a>)</span> · <a href="#13.84065,100.76332">Krit Da Nakhon</a> · <a href="#13.82504,100.78130">Saen Saep</a> · <a href="#13.85684,100.77696">Sai Kong Din</a> · <a href="#13.84643,100.76263">Sai Kong Din Tai</a> · <a href="#13.89960,100.74783">Sam Wa Tawan Ok</a> · <a href="#13.88692,100.71025">Sam Wa Tawan Tok</a></p></section>
+            <section><h2><a href="#13.72137,100.59288">Khlong Toei</a></h2><p><a href="#13.72251,100.57209">Khlong Tan</a> · <a href="#13.73342,100.59319">Khlong Tan Nuea</a> <span class="parts">(<a href="#13.73953,100.59464">Nuan Chit</a>)</span> · <a href="#13.71322,100.56114">Khlong Toei</a> <span class="parts">(<a href="#13.72473,100.55120">Bon Kai</a>, <a href="#13.70072,100.54751">Caltex</a>, <a href="#13.70848,100.55275">Chuea Phloeng</a>, <a href="#13.70998,100.56515">Hua Khong</a>, <a href="#13.72661,100.54826">Kulap Daeng</a>, <a href="#13.71415,100.56751">Nong Mai</a>, <a href="#13.68745,100.54936">Pak Khlong Chong Nonsi</a>, <a href="#13.73046,100.54710">Phra Chen</a>, <a href="#13.72912,100.54934">Pluk Chit</a>, <a href="#13.70711,100.58373">Rim Khlong Wat Saphan</a>, <a href="#13.71897,100.55603">Rim Thang Rotfai Sai Tha Ruea</a>, <a href="#13.70617,100.58651">Rong Mu</a>, <a href="#13.70911,100.57438">ชุมชนหมู่บ้านพัฒนา 70 ไร่</a>)</span> · <a href="#13.71120,100.59392">Phra Khanong</a> <span class="parts">(<a href="#13.70948,100.59616">Koh Klang</a>, <a href="#13.71012,100.59319">Phum Chit</a>, <a href="#13.71080,100.59537">Piyavach</a>)</span> · <a href="#13.71683,100.58678">Phra Khanong area</a> <span class="parts">(<a href="#13.70619,100.59158">Rim Khlong Phra Khanong</a>, <a href="#13.71760,100.56770">Uthai Farm</a>, <a href="#13.71186,100.58186">Wanno Thai</a>)</span> · <a href="#13.71564,100.59759">Phra Khanong Nuea</a></p></section>
+            <section><h2><a href="#13.86485,100.55932">Lak Si</a></h2><p><a href="#13.83693,100.54270">Lak Si</a> <span class="parts">(<a href="#13.86857,100.55958">North Park</a>, <a href="#13.83694,100.54266">Thetsaban Nimit Nuea</a>)</span> · <a href="#13.86506,100.57907">Talat Bang Khen</a> · <a href="#13.89498,100.55532">Thung Song Hong</a></p></section>
+            <section><h2><a href="#13.73803,100.52993">Pathum Wan</a></h2><p><a href="#13.73803,100.52993">Pathum Wan</a> <span class="parts">(<a href="#13.74885,100.52278">Baan Krua Tai</a>, <a href="#13.74745,100.52376">Charoen Phon</a>, <a href="#13.73716,100.53206">Chula</a>, <a href="#13.74092,100.54412">Lang Suan</a>, <a href="#13.74096,100.53822">Mahatlek Luang</a>, <a href="#13.74697,100.54248">Ratchaprasong</a>, <a href="#13.73666,100.52433">Sam Yan</a>, <a href="#13.73608,100.54214">Sarasin</a>, <a href="#13.74729,100.53819">Siam</a>)</span> · <a href="#13.74510,100.52704">Wang Mai</a></p></section>
+            <section><h2><a href="#13.73913,100.41085">Phasi Charoen</a></h2><p><a href="#13.72791,100.44446">Bang Chak</a> · <a href="#13.74787,100.45685">Bang Chueak Nang</a> <span class="parts">(<a href="#13.74246,100.44961">Khlong Bang Noi</a>, <a href="#13.74125,100.45566">Wat Ko</a>, <a href="#13.74819,100.45481">Ying Ying Charoen</a>)</span> · <a href="#13.72058,100.43294">Bang Duan</a> · <a href="#13.71768,100.42222">Bang Khae</a> <span class="parts">(<a href="#13.69803,100.42988">Chumchon Tan Ruea</a>)</span> · <a href="#13.71463,100.41121">Bang Khae Nuea</a> · <a href="#13.70998,100.46544">Bang Kho</a> · <a href="#13.73247,100.39717">Bang Phai</a> <span class="parts">(<a href="#13.73358,100.37849">Nikon Lung</a>)</span> · <a href="#13.71628,100.44196">Bang Wa</a> · <a href="#13.73700,100.43672">Bang Waek</a> · <a href="#13.69316,100.46237">Chom Thong</a> · <a href="#13.72010,100.45173">Chumchon Phet Kasem</a> · <a href="#13.74439,100.42345">Khlong Khwang</a> · <a href="#13.73271,100.45690">Khuha Sawan</a> · <a href="#13.72022,100.46423">Pak Khlong Phasi Charoen</a> · <a href="#13.70446,100.44264">Phasi Charoen</a> <span class="parts">(<a href="#13.70445,100.44264">Chumchon Lang Rong Namtan Nio Kwang Sun Li</a>)</span></p></section>
+            <section><h2><a href="#13.77460,100.50607">Phra Nakhon</a></h2><p><a href="#13.76061,100.50620">Ban Phan Thom</a> <span class="parts">(<a href="#13.76274,100.50691">Wisutkasat</a>)</span> · <a href="#13.77480,100.50617">Bang Khun Phrom</a> <span class="parts">(<a href="#13.77478,100.50564">Wat Racha</a>, <a href="#13.77321,100.50326">Wat Thewarat Kunchon</a>)</span> · <a href="#13.76204,100.49665">Bang Lamphu</a> <span class="parts">(<a href="#13.76169,100.49670">Chakrapong Mosque</a>, <a href="#13.76278,100.49557">Khian Niwat</a>, <a href="#13.76419,100.49557">Phra Athit</a>)</span> · <a href="#13.75799,100.50309">Bowon Niwet</a> <span class="parts">(<a href="#13.75792,100.49970">Bantukdin Mosque</a>, <a href="#13.75746,100.50318">Trok Bowonrangsi</a>)</span> · <a href="#13.76029,100.49416">Chana Songkhram</a> · <a href="#13.75848,100.49148">Khaosan Road</a> <span class="parts">(<a href="#13.75840,100.49146">Tha Pra Chan</a>)</span> · <a href="#13.75034,100.49171">Phra Borom Maha Ratchawang</a> <span class="parts">(<a href="#13.75389,100.48903">Tawang</a>, <a href="#13.75232,100.48888">Tha Chang</a>)</span> · <a href="#13.75441,100.49382">Phra Nakhon</a> · <a href="#13.75526,100.50413">Samran Rat</a> <span class="parts">(<a href="#13.75528,100.50411">Lang Wat Ratchanatda</a>)</span> · <a href="#13.75594,100.49712">San Chao Pho Suea</a> <span class="parts">(<a href="#13.75385,100.49987">Bot Phram</a>, <a href="#13.75258,100.49644">Phraeng Nara</a>, <a href="#13.75186,100.49687">Phraeng Phuthorn</a>, <a href="#13.75406,100.49655">Phraeng Sapphasat</a>)</span> · <a href="#13.75364,100.50222">Sao Chingcha</a> <span class="parts">(<a href="#13.75255,100.50249">Suphapkun</a>, <a href="#13.75397,100.50205">Wat Thepthidaram</a>)</span> · <a href="#13.76059,100.49808">Talat Yot</a> · <a href="#13.74512,100.49378">Tha Tien</a> <span class="parts">(<a href="#13.74616,100.49070">Tha Tian</a>)</span> · <a href="#13.74433,100.49952">Wang Burapha</a> <span class="parts">(<a href="#13.74620,100.49854">Ban Mo</a>, <a href="#13.74427,100.49823">Phahurat</a>)</span> · <a href="#13.74565,100.50197">Wang Burapha Phirom</a> · <a href="#13.74939,100.49597">Wat Ratchabophit</a> <span class="parts">(<a href="#13.74980,100.49909">Trok Wisut</a>)</span> · <a href="#13.76548,100.49821">Wat Sam Phraya</a></p></section>
+            <section><h2><a href="#13.75509,100.51221">Pom Prap Sattru Phai</a></h2><p><a href="#13.75032,100.50598">Ban Bat</a> <span class="parts">(<a href="#13.74765,100.50532">Ban Dokmai</a>, <a href="#13.75472,100.50713">Borommabanphot</a>, <a href="#13.74952,100.50965">Suan Mali</a>, <a href="#13.75314,100.50792">Wat Saket</a>)</span> · <a href="#13.74479,100.51008">Charoen Chai</a> · <a href="#13.75337,100.51390">Khlong Maha Nak</a> · <a href="#13.74248,100.51480">Pom Prap</a> · <a href="#13.74474,100.51381">Pom Prap Sattru Phai</a> · <a href="#13.73994,100.51930">Rong Mueang</a> <span class="parts">(<a href="#13.74627,100.52203">Charoen Phon Commune</a>, <a href="#13.74693,100.51935">Flat Rotfai</a>, <a href="#13.74355,100.52152">Jaratmung</a>, <a href="#13.73851,100.52001">Trok Salak Hin</a>, <a href="#13.74186,100.51880">Wat Duang Khae</a>)</span> · <a href="#13.75049,100.51949">Si Yaek Maha Nak</a> <span class="parts">(<a href="#13.75049,100.51949">Bobae</a>)</span> · <a href="#13.75845,100.51127">Supamit</a> · <a href="#13.75897,100.51494">Talat Nang Loeng</a> · <a href="#13.76039,100.51055">Wat Sommanat</a> <span class="parts">(<a href="#13.76018,100.51187">Nang Loeng</a>)</span> · <a href="#13.74821,100.51330">Wat Thep Sirin</a> <span class="parts">(<a href="#13.74935,100.51483">Yotse</a>, <a href="#13.74908,100.51269">Yukol</a>)</span></p></section>
+            <section><h2><a href="#13.79271,100.52823">Ratchathewi</a></h2><p><a href="#13.78539,100.53702">Ari</a> <span class="parts">(<a href="#13.77802,100.53520">Ari Samphan</a>, <a href="#13.78103,100.54725">Chaloem Lap</a>, <a href="#13.78439,100.55430">Sai Lom</a>, <a href="#13.79349,100.54708">Saphan Khwai</a>, <a href="#13.77320,100.53389">Satsana</a>)</span> · <a href="#13.75189,100.52826">Ban Khrua</a> <span class="parts">(<a href="#13.75082,100.52767">Baan Krua Nuea</a>, <a href="#13.75792,100.52255">Uruphong</a>)</span> · <a href="#13.80881,100.53950">Bang Sue</a> · <a href="#13.80526,100.54934">Chatuchak</a> · <a href="#13.77173,100.51351">Dusit</a> · <a href="#13.77915,100.54291">Phaya Thai</a> · <a href="#13.75293,100.53549">Ratchathewi</a> · <a href="#13.76674,100.54433">Sam Sen Nai</a> <span class="parts">(<a href="#13.76498,100.55153">Bun Chusi</a>, <a href="#13.77394,100.55516">Mae Niew Yaek 3</a>, <a href="#13.77162,100.54481">Sanam Pao</a>)</span> · <a href="#13.79132,100.52263">Si Yan</a> <span class="parts">(<a href="#13.79419,100.51912">Kiak Kai</a>, <a href="#13.78625,100.51460">Ratchaphatsadu</a>)</span> · <a href="#13.76597,100.51976">Suan Chitlada</a> <span class="parts">(<a href="#13.76018,100.51722">Yommarat</a>)</span> · <a href="#13.79980,100.53118">Tao Poon</a> <span class="parts">(<a href="#13.80853,100.52377">Chan Kasem</a>, <a href="#13.81245,100.52826">Pracha Narumit Commune</a>, <a href="#13.80893,100.52986">Soi Boon</a>, <a href="#13.80777,100.52711">Soi Sanit</a>, <a href="#13.80672,100.53031">Tao Pun</a>)</span> · <a href="#13.78155,100.51900">Thanon Nakhon Chai Si</a> <span class="parts">(<a href="#13.77952,100.52628">Ratchawat</a>, <a href="#13.78259,100.52107">Soi Santi Suk</a>)</span> · <a href="#13.75851,100.53735">Thanon Phaya Thai</a> · <a href="#13.75304,100.53173">Thanon Phetchaburi</a> · <a href="#13.76496,100.53099">Thung Phaya Thai</a> · <a href="#13.78173,100.50729">Wachira Phayaban</a> · <a href="#13.82212,100.52343">Wong Sawang</a> <span class="parts">(<a href="#13.82617,100.51970">Ban Sam Ruaen</a>, <a href="#13.82212,100.51214">Khang Muban Piboon</a>, <a href="#13.81886,100.50814">Khang Thanakarn Akan Sonkhlor</a>)</span></p></section>
+            <section><h2><a href="#13.91160,100.65383">Sai Mai</a></h2><p><a href="#13.90477,100.68006">O Ngoen</a> · <a href="#13.91621,100.64829">Sai Mai</a></p></section>
+            <section><h2><a href="#13.74161,100.50572">Samphanthawong</a></h2><p><a href="#13.71987,100.51681">Bang Rak</a> · <a href="#13.74206,100.50184">Chakkrawat</a> · <a href="#13.74221,100.50850">Chinatown</a> <span class="parts">(<a href="#13.74085,100.51029">Yaowarat</a>)</span> · <a href="#13.74560,100.50395">Khlong Thom</a> · <a href="#13.73526,100.51781">Maha Phruettharam</a> <span class="parts">(<a href="#13.73370,100.51505">Chong Sawat</a>, <a href="#13.72993,100.51478">Hang Nai Loet</a>, <a href="#13.73116,100.51651">Phreak Ban Nai</a>)</span> · <a href="#13.73774,100.51048">Samphanthawong</a> · <a href="#13.74158,100.50455">Sampheng</a> · <a href="#13.73628,100.51478">Sieng Kong</a> <span class="parts">(<a href="#13.73566,100.51481">Choduek</a>, <a href="#13.73783,100.51586">Hua Lamphong</a>, <a href="#13.73731,100.51491">Odeon</a>, <a href="#13.73457,100.51334">Phuka Alai Kao</a>)</span> · <a href="#13.72634,100.51487">Talat Noi</a> <span class="parts">(<a href="#13.73173,100.51446">Rong Nam Khaeng</a>)</span></p></section>
+            <section><h2><a href="#13.71739,100.54017">Sathon</a></h2><p><a href="#13.70175,100.52499">Chan Saphan</a> <span class="parts">(<a href="#13.69984,100.52640">Phet Phai Ngern</a>, <a href="#13.70502,100.52088">Prong Arom</a>, <a href="#13.71631,100.52998">Saint Louis 3</a>, <a href="#13.70451,100.53549">Thanurat</a>)</span> · <a href="#13.73084,100.54192">Lumphini</a> · <a href="#13.71954,100.53478">Sathon</a> <span class="parts">(<a href="#13.71998,100.53479">Akhan Songkhro</a>, <a href="#13.72561,100.53002">Lalai Sap</a>, <a href="#13.72654,100.53796">Sala Daeng</a>, <a href="#13.72643,100.53254">Soi Phiphat 2</a>)</span> · <a href="#13.72971,100.53044">Si Lom</a> · <a href="#13.73278,100.52035">Si Phraya</a> <span class="parts">(<a href="#13.73280,100.52030">Soi Sawang</a>)</span> · <a href="#13.72808,100.52176">Suriyawong</a> <span class="parts">(<a href="#13.73007,100.51924">Mo Phet Mo Phloy</a>, <a href="#13.72503,100.52046">Pramot</a>, <a href="#13.72884,100.52197">Puttha Osot</a>, <a href="#13.73225,100.52482">Santiphap</a>)</span> · <a href="#13.71175,100.54225">Thung Maha Mek</a> <span class="parts">(<a href="#13.72252,100.54759">Na Samakhom Thammasat</a>, <a href="#13.71727,100.55092">Prasat Suk</a>, <a href="#13.72178,100.54059">Suan Phlu</a>, <a href="#13.70619,100.54126">Yen Akat</a>, <a href="#13.71056,100.54904">Yen Akat 2</a>)</span> · <a href="#13.71591,100.52355">Thung Wat Don</a> <span class="parts">(<a href="#13.70942,100.52136">Don Kuson Ruamjai</a>)</span></p></section>
+            <section><h2><a href="#13.76585,100.43998">Taling Chan</a></h2><p><a href="#13.76733,100.46931">Bang Khun Non</a> · <a href="#13.75947,100.46167">Bang Khun Si</a> · <a href="#13.76616,100.43717">Bang Ramat</a> · <a href="#13.77159,100.45498">Khlong Chak Phra</a> · <a href="#13.78098,100.46006">Taling Chan</a></p></section>
+            <section><h2><a href="#13.71742,100.48468">Thon Buri</a></h2><p><a href="#13.71303,100.50051">Bang Lamphu Lang</a> <span class="parts">(<a href="#13.71504,100.50721">U Mai</a>, <a href="#13.71222,100.50437">Wat Sawetachat</a>)</span> · <a href="#13.72276,100.48362">Bang Yi Ruea</a> · <a href="#13.71166,100.48480">Bukkhalo</a> · <a href="#13.73016,100.49075">Hiran Ruchi</a> · <a href="#13.73359,100.50589">Khlong San</a> <span class="parts">(<a href="#13.73355,100.50601">Tha Din Daeng</a>)</span> · <a href="#13.72218,100.50374">Khlong Ton Sai</a> · <a href="#13.70814,100.49138">Samre</a> · <a href="#13.73121,100.49828">Somdet Chao Phraya</a> · <a href="#13.70672,100.47385">Talat Phlu</a> · <a href="#13.71726,100.48946">Thon Buri</a> <span class="parts">(<a href="#13.71726,100.48946">Wongwian Yai</a>)</span></p></section>
+            <section><h2><a href="#13.74157,100.57359">Vadhana</a></h2><p><a href="#13.73602,100.55434">Clinton Plaza</a> <span class="parts">(<a href="#13.73705,100.54993">Ruam Rudi</a>, <a href="#13.73497,100.55585">Sama Han</a>, <a href="#13.73220,100.54980">Soi Polo</a>, <a href="#13.73485,100.54782">Soi Ruam Rudi Commnity</a>, <a href="#13.73962,100.54700">Witthayu</a>)</span> · <a href="#13.76931,100.56505">Din Daeng</a> <span class="parts">(<a href="#13.76921,100.56499">Mae Niew</a>, <a href="#13.75492,100.55591">Rim Khlong Sam Sen</a>)</span> · <a href="#13.73934,100.56095">Khlong Toei Nuea</a> · <a href="#13.75123,100.55096">Makkasan</a> · <a href="#13.74172,100.57360">Vadhana</a> <span class="parts">(<a href="#13.74890,100.55361">Makkasanpittaya</a>, <a href="#13.74713,100.55276">Reunrudee</a>, <a href="#13.73440,100.56883">Sukhumvit</a>)</span></p></section>
+            <section><h2><a href="#13.80599,100.60044">Wang Thonglang</a></h2><p><a href="#13.81189,100.57028">Chom Phon</a> · <a href="#13.77981,100.57812">Huai Khwang</a> · <a href="#13.81093,100.60313">Lat Phrao</a> · <a href="#13.75546,100.60253">Phlapphla</a> · <a href="#13.79062,100.57003">Ratchadaphisek</a> · <a href="#13.76974,100.58626">Sam Sen Nok</a> · <a href="#13.79529,100.59405">Saphan Song</a> · <a href="#13.77716,100.60419">Wang Thonglang</a></p></section>
+            <section><h2><a href="#13.68431,100.53666">Yan Nawa</a></h2><p><a href="#13.68512,100.52704">Bang Phongphang</a> · <a href="#13.69684,100.54309">Chong Nonsi</a> · <a href="#13.68209,100.53928">Yan Nawa</a></p></section>
+            <section><h2><a href="#13.60920,100.39617">บ้านแสมดำ</a></h2><p><a href="#13.64518,100.36492">Bang Bon Tai</a> <span class="parts">(<a href="#13.64519,100.36485">Mankong 113</a>)</span> · <a href="#13.60004,100.40041">Samae Dam</a> · <a href="#13.61513,100.39725">บ้านแสมดำ</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/vientiane-la">Vientiane</a> · <a href="/neighborhoods/phnom-penh-kh">Phnom Penh</a> · <a href="/neighborhoods/ho-chi-minh-city-vn">Ho Chi Minh City</a> · <a href="/neighborhoods/hanoi-vn">Hanoi</a> · <a href="/neighborhoods/kuala-lumpur-my">Kuala Lumpur</a> · <a href="/neighborhoods/singapore-sg">Singapore</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

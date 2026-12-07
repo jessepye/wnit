@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jerusalem Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 155 neighborhoods in Jerusalem, Israel on one map, from Abu Tor to Zikhron Moshe. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/jerusalem-il" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Jerusalem Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 155 neighborhoods in Jerusalem, Israel on one map, from Abu Tor to Zikhron Moshe. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/jerusalem-il" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Jerusalem</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Jerusalem District, Israel</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="35.15238,31.71704,35.26122,31.85973">
+        <p class="city-count">155 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 155, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#31.80658,35.25241">&#39;Anata</a></h2></section>
+            <section><h2><a href="#31.75956,35.23438">Abu Tor</a></h2></section>
+            <section><h2><a href="#31.73904,35.24522">Al-Sawahra al-Gharbiyye</a></h2></section>
+            <section><h2><a href="#31.74740,35.22189">Arnona</a></h2><p><a href="#31.74707,35.21840">Arnona</a> · <a href="#31.74654,35.22645">Arnona Hills</a></p></section>
+            <section><h2><a href="#31.78126,35.25085">at-Tur</a></h2></section>
+            <section><h2><a href="#31.85428,35.21864">Atarot industrial zone</a></h2></section>
+            <section><h2><a href="#31.78422,35.22960">Bab a-Zahara</a></h2><p><a href="#31.78423,35.22962">Bab a-Zahara</a> · <a href="#31.78309,35.23304">East Jerusalem</a></p></section>
+            <section><h2><a href="#31.75780,35.21903">Baka</a></h2><p><a href="#31.75720,35.22380">Allenby Compound</a></p></section>
+            <section><h2><a href="#31.76465,35.18688">Bayit Wegan</a></h2><p><a href="#31.76829,35.18455">Bayit VeGan</a> · <a href="#31.76196,35.18564">Bayit Wegan</a> <span class="parts">(<a href="#31.77062,35.18694">Holyland-Park</a>)</span></p></section>
+            <section><h2><a href="#31.78156,35.19006">Beit HaKerem</a></h2></section>
+            <section><h2><a href="#31.82775,35.22864">Beit Hanina</a></h2></section>
+            <section><h2><a href="#31.74617,35.20853">Beit Safafa</a></h2></section>
+            <section><h2><a href="#31.78919,35.22299">Beit Yisroel</a></h2><p><a href="#31.78736,35.22515">Batei Ungarin</a> · <a href="#31.78843,35.22180">Beit Yisrael</a> · <a href="#31.79006,35.22338">Beit Yisroel</a></p></section>
+            <section><h2><a href="#31.75092,35.23551">East Talpiot</a></h2></section>
+            <section><h2><a href="#31.76852,35.16379">Ein Kerem</a></h2></section>
+            <section><h2><a href="#31.80604,35.23754">French Hill</a></h2></section>
+            <section><h2><a href="#31.76479,35.22154">German Colony</a></h2><p><a href="#31.76287,35.21950">Emek Refaim</a> · <a href="#31.76511,35.22167">German Colony</a></p></section>
+            <section><h2><a href="#31.79015,35.21810">Geula</a></h2></section>
+            <section><h2><a href="#31.73641,35.17889">Gilo</a></h2></section>
+            <section><h2><a href="#31.75936,35.20293">Giv&#39;at Oranim</a></h2><p><a href="#31.75936,35.20296">Giv&#39;at Oranim</a> · <a href="#31.76132,35.20761">Katamon</a></p></section>
+            <section><h2><a href="#31.73739,35.20702">Givat Hamatos</a></h2></section>
+            <section><h2><a href="#31.80152,35.23230">Givat HaMivtar</a></h2></section>
+            <section><h2><a href="#31.76523,35.22712">Givat Hananya</a></h2></section>
+            <section><h2><a href="#31.74960,35.16987">Givat Massuah</a></h2></section>
+            <section><h2><a href="#31.76310,35.19671">Givat Mordekhay</a></h2><p><a href="#31.76524,35.19592">Givat Mordechai</a> · <a href="#31.76069,35.19697">Givat Mordekhay</a></p></section>
+            <section><h2><a href="#31.77581,35.19745">Givat Ram</a></h2></section>
+            <section><h2><a href="#31.79052,35.19204">Givat Shaul</a></h2></section>
+            <section><h2><a href="#31.76189,35.21548">Greek Colony</a></h2><p><a href="#31.76147,35.21512">Greek Colony</a> · <a href="#31.76497,35.21608">Talbiya</a></p></section>
+            <section><h2><a href="#31.79301,35.21938">HaBukharim</a></h2><p><a href="#31.79421,35.21957">Bukharim quarter</a> · <a href="#31.79199,35.22177">HaBukharim</a></p></section>
+            <section><h2><a href="#31.80281,35.20829">Har Hotzvim</a></h2></section>
+            <section><h2><a href="#31.72402,35.22183">Homat Shmuel</a></h2><p><a href="#31.72235,35.22860">Har Homa</a> · <a href="#31.72777,35.22147">Homat Shmuel</a></p></section>
+            <section><h2><a href="#31.75403,35.17204">Ir Gannim</a></h2><p><a href="#31.75371,35.17033">Ir Ganim</a> · <a href="#31.75603,35.17262">Ir Gannim</a></p></section>
+            <section><h2><a href="#31.79986,35.25270">Isawiya</a></h2></section>
+            <section><h2><a href="#31.75181,35.24943">Jabel Mukabar</a></h2></section>
+            <section><h2><a href="#31.75226,35.20115">Katamonim</a></h2></section>
+            <section><h2><a href="#31.77911,35.20437">Kiryat HaMemshalah</a></h2></section>
+            <section><h2><a href="#31.76632,35.17274">Kiryat HaYovel</a></h2></section>
+            <section><h2><a href="#31.75782,35.16648">Kiryat Menachem</a></h2><p><a href="#31.76188,35.16572">HaKfar HaShvedi</a></p></section>
+            <section><h2><a href="#31.78655,35.17581">Kiryat Moshe</a></h2><p><a href="#31.78910,35.17587">Har Nof</a> · <a href="#31.78525,35.19574">Kiryat Moshe</a></p></section>
+            <section><h2><a href="#31.76828,35.21137">Kiryat Shmuel</a></h2></section>
+            <section><h2><a href="#31.79490,35.22425">Maalot Dafna</a></h2><p><a href="#31.79353,35.22325">Arzei HaBira</a> · <a href="#31.79172,35.22691">Maalot Dafna</a> · <a href="#31.79564,35.22354">Shmuel HaNavi</a></p></section>
+            <section><h2><a href="#31.77724,35.21944">Mahane Israel</a></h2></section>
+            <section><h2><a href="#31.75329,35.18168">Malha</a></h2></section>
+            <section><h2><a href="#31.77795,35.22482">Mamilla</a></h2></section>
+            <section><h2><a href="#31.78558,35.22112">Meah Shearim</a></h2><p><a href="#31.78724,35.21929">Batei Warsaw</a> · <a href="#31.78302,35.21994">Beit David</a> · <a href="#31.78497,35.22348">Mea Shearim</a> · <a href="#31.78518,35.21959">Meah Shearim</a></p></section>
+            <section><h2><a href="#31.78993,35.21128">Mekor Baruch</a></h2><p><a href="#31.79104,35.21384">Kerem Avraham</a> · <a href="#31.78871,35.20864">Mekor Baruch</a></p></section>
+            <section><h2><a href="#31.75412,35.21112">Mekor Haim</a></h2><p><a href="#31.75365,35.20935">Mekor Chaim</a> · <a href="#31.75600,35.21373">Mekor Haim</a></p></section>
+            <section><h2><a href="#31.78168,35.22502">Morasha</a></h2><p><a href="#31.78132,35.22667">Morasha</a> · <a href="#31.78416,35.22581">Musrara</a> · <a href="#31.78115,35.22296">Nahalat Shiva</a></p></section>
+            <section><h2><a href="#31.76836,35.16021">Moskoviya</a></h2><p><a href="#31.76834,35.16018">Ein Karem</a> · <a href="#31.76387,35.15927">Moskoviya</a></p></section>
+            <section><h2><a href="#31.79360,35.24448">Mount Scopus</a></h2></section>
+            <section><h2><a href="#31.78440,35.21182">Nahlaot</a></h2><p><a href="#31.78008,35.21442">Batei Munkacs</a> · <a href="#31.78139,35.21749">Downtown Triangle</a> · <a href="#31.78307,35.21677">Even Yisrael</a> · <a href="#31.78192,35.21384">Knesset Yisrael</a> · <a href="#31.78425,35.20935">Mahane Yehuda</a> · <a href="#31.78492,35.21312">Mazkeret Moshe</a> · <a href="#31.78264,35.21098">Nachlaot</a> · <a href="#31.78294,35.21220">Nahlaot</a> · <a href="#31.78618,35.21101">Ohel Shlomo</a> · <a href="#31.78733,35.21133">Sha&#39;arei Yerushalayim</a></p></section>
+            <section><h2><a href="#31.77135,35.20425">Nayot</a></h2><p><a href="#31.77031,35.20196">Nayot</a> · <a href="#31.77169,35.20586">Neve Granot</a></p></section>
+            <section><h2><a href="#31.75793,35.24675">Nof Tsion</a></h2></section>
+            <section><h2><a href="#31.77935,35.23355">Old City</a></h2><p><a href="#31.77621,35.23372">Al-Maghariba Quarter</a> · <a href="#31.77837,35.22769">Christian Quarter</a> · <a href="#31.77506,35.23177">Jewish Quarter</a> · <a href="#31.77745,35.23014">Muristan</a> · <a href="#31.78127,35.23471">Muslim Quarter</a> · <a href="#31.77831,35.23256">Old City</a></p></section>
+            <section><h2><a href="#31.76399,35.21021">Old Katamon</a></h2></section>
+            <section><h2><a href="#31.81828,35.25185">Pisgat Ze&#39;ev</a></h2><p><a href="#31.84183,35.24870">Kiryat Kamnetz</a> · <a href="#31.84218,35.24247">Neve Yaakov</a> · <a href="#31.82935,35.24327">Pisgat Ze&#39;ev Central</a> · <a href="#31.82093,35.25288">Pisgat Ze&#39;ev East</a> · <a href="#31.83360,35.24679">Pisgat Ze&#39;ev North</a> · <a href="#31.82146,35.24184">Pisgat Ze&#39;ev West</a></p></section>
+            <section><h2><a href="#31.77340,35.19116">Ramat Beit HaKerem</a></h2><p><a href="#31.77485,35.19170">Givat Beit HaKerem</a> · <a href="#31.77151,35.19133">Ramat Beit HaKerem</a></p></section>
+            <section><h2><a href="#31.76480,35.17960">Ramat Denya</a></h2></section>
+            <section><h2><a href="#31.80364,35.22559">Ramat Eshkol</a></h2></section>
+            <section><h2><a href="#31.73528,35.22051">Ramat Rahel</a></h2></section>
+            <section><h2><a href="#31.75691,35.18558">Ramat Sharett</a></h2></section>
+            <section><h2><a href="#31.81095,35.21634">Ramat Shlomo</a></h2></section>
+            <section><h2><a href="#31.81661,35.19247">Ramot</a></h2></section>
+            <section><h2><a href="#31.81632,35.20023">Ramot Alef</a></h2><p><a href="#31.81452,35.20516">Ramot Alef</a> · <a href="#31.81883,35.19836">Ramot Polin</a></p></section>
+            <section><h2><a href="#31.81010,35.19867">Ramot Bet</a></h2></section>
+            <section><h2><a href="#31.76727,35.24629">Ras al-Amud</a></h2></section>
+            <section><h2><a href="#31.76406,35.20382">Rassco</a></h2></section>
+            <section><h2><a href="#31.77234,35.21096">Rehavia</a></h2></section>
+            <section><h2><a href="#31.79167,35.20297">Romema</a></h2><p><a href="#31.79405,35.20075">Kiryat Mattersdorf</a> · <a href="#31.79723,35.20847">Kiryat Sanz</a> <span class="parts">(<a href="#31.79683,35.20805">Kiryat Belz</a>)</span> · <a href="#31.79810,35.21139">Kiryat Unsdorf</a> · <a href="#31.79071,35.20343">Romema</a> · <a href="#31.79617,35.20099">Unsdorf</a></p></section>
+            <section><h2><a href="#31.75889,35.20634">San Simon</a></h2></section>
+            <section><h2><a href="#31.80212,35.21795">Sanhedria HaMurhevet</a></h2><p><a href="#31.80278,35.21738">Sanhedria HaMurhevet</a> · <a href="#31.80139,35.21790">Sanhedria Murhevet</a></p></section>
+            <section><h2><a href="#31.79842,35.22054">Sanhedriyya</a></h2><p><a href="#31.79815,35.22103">Sanhedria</a> · <a href="#31.79989,35.21895">Sanhedriyya</a></p></section>
+            <section><h2><a href="#31.77897,35.21130">Shaarei Hesed</a></h2></section>
+            <section><h2><a href="#31.73631,35.19890">Sharafat</a></h2></section>
+            <section><h2><a href="#31.79518,35.23176">Sheikh Jarrah</a></h2><p><a href="#31.79758,35.23314">Kiryat Menachem Begin</a> · <a href="#31.79475,35.23090">Sheikh Jarrah</a></p></section>
+            <section><h2><a href="#31.81302,35.23519">Shuafat</a></h2></section>
+            <section><h2><a href="#31.81099,35.24516">Shuafat refugee camp</a></h2><p><a href="#31.81270,35.24369">Ras Khamis</a> · <a href="#31.81042,35.24879">Shuafat refugee camp</a></p></section>
+            <section><h2><a href="#31.77153,35.23590">Silwan</a></h2><p><a href="#31.77045,35.23209">King&#39;s Garden</a> · <a href="#31.77245,35.23800">Silwan</a> <span class="parts">(<a href="#31.77100,35.24007">Maale HaZeitim</a>)</span></p></section>
+            <section><h2><a href="#31.74135,35.23014">Sur Baher</a></h2></section>
+            <section><h2><a href="#31.77100,35.21753">Talbiyeh</a></h2></section>
+            <section><h2><a href="#31.75362,35.22539">Talpiot</a></h2></section>
+            <section><h2><a href="#31.79621,35.21522">Tel Arza</a></h2><p><a href="#31.79570,35.21334">Ezrat Torah</a> · <a href="#31.79606,35.21765">Givat Moshe</a> · <a href="#31.79413,35.21010">Tel Arza</a></p></section>
+            <section><h2><a href="#31.73220,35.22912">Umm Tuba</a></h2></section>
+            <section><h2><a href="#31.78883,35.23504">Wadi al-Joz</a></h2><p><a href="#31.78955,35.23268">Bab az-Zahira</a> · <a href="#31.78843,35.24010">Beit Orot</a> · <a href="#31.79138,35.23768">Wadi al-Joz</a></p></section>
+            <section><h2><a href="#31.77424,35.18050">Yefe Nof</a></h2></section>
+            <section><h2><a href="#31.77449,35.22464">Yemin Moshe</a></h2><p><a href="#31.77566,35.22892">Armenian Quarter</a> · <a href="#31.77080,35.22447">Mishkenot Sha&#39;ananim</a> · <a href="#31.77465,35.22460">Yemin Moshe</a></p></section>
+            <section><h2><a href="#31.80181,35.24164">Zameret HaBira</a></h2></section>
+            <section><h2><a href="#31.78702,35.21647">Zikhron Moshe</a></h2><p><a href="#31.78392,35.21800">Ezrat Yisrael</a> · <a href="#31.78703,35.21647">Zikhron Moshe</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/amman-jo">Amman</a> · <a href="/neighborhoods/damascus-sy">Damascus</a> · <a href="/neighborhoods/beirut-lb">Beirut</a> · <a href="/neighborhoods/cairo-eg">Cairo</a> · <a href="/neighborhoods/alexandria-eg">Alexandria</a> · <a href="/neighborhoods/baghdad-iq">Baghdad</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

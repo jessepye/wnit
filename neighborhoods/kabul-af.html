@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kabul Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 102 neighborhoods in Kabul, Afghanistan on one map, from Abdara to Zema. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/kabul-af" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Kabul Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 102 neighborhoods in Kabul, Afghanistan on one map, from Abdara to Zema. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/kabul-af" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Kabul</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Kabul Province, Afghanistan</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="68.96556,34.29454,69.49293,34.80229">
+        <p class="city-count">102 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 102, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#34.51817,69.20170">1st District</a></h2><p><a href="#34.51817,69.20170">Chindawol</a></p></section>
+            <section><h2><a href="#34.52429,69.16703">2nd District</a></h2><p><a href="#34.52429,69.16703">Shash Darak</a> <span class="parts">(<a href="#34.53783,69.16311">Shar-i-Naw</a>)</span></p></section>
+            <section><h2><a href="#34.51799,69.12467">3rd District</a></h2><p><a href="#34.51799,69.12467">Kārte Parwān</a></p></section>
+            <section><h2><a href="#34.55501,69.14354">4th District</a></h2></section>
+            <section><h2><a href="#34.55446,69.10453">5th District</a></h2><p><a href="#34.55446,69.10453">Khushal Khan</a></p></section>
+            <section><h2><a href="#34.48545,69.11270">6th District</a></h2><p><a href="#34.48545,69.11270">Darulaman</a></p></section>
+            <section><h2><a href="#34.47151,69.17009">7th District</a></h2><p><a href="#34.47151,69.17009">Qala-e-Hashmat Khan</a></p></section>
+            <section><h2><a href="#34.49234,69.23355">8th District</a></h2><p><a href="#34.49234,69.23355">Beni Hesar</a></p></section>
+            <section><h2><a href="#34.55984,69.26428">9th District</a></h2></section>
+            <section><h2><a href="#34.55119,69.18269">10th District</a></h2><p><a href="#34.55119,69.18269">Wazir Akbar Khān</a> <span class="parts">(<a href="#34.55634,69.17532">Aria City</a>)</span></p></section>
+            <section><h2><a href="#34.58650,69.13332">11th District</a></h2><p><a href="#34.58650,69.13332">Hazara Bagh</a> <span class="parts">(<a href="#34.57744,69.12595">Hazara-I-Baghal</a>)</span></p></section>
+            <section><h2><a href="#34.51991,69.31528">12th District</a></h2><p><a href="#34.51991,69.31528">Ahmad Shah Baba Mina</a></p></section>
+            <section><h2><a href="#34.49019,69.06070">13th District</a></h2><p><a href="#34.50669,69.05598">Dashte Barchi</a> · <a href="#34.49559,69.01552">Ettefaq</a> · <a href="#34.48280,69.06662">دشت برچی</a></p></section>
+            <section><h2><a href="#34.53538,69.00537">14th District</a></h2></section>
+            <section><h2><a href="#34.65159,69.16269">15th District</a></h2><p><a href="#34.63731,69.15140">Alghoee</a> · <a href="#34.67084,69.17388">Danishmand</a> · <a href="#34.69656,69.17600">Intefat</a> · <a href="#34.57738,69.22604">Paymonar</a> · <a href="#34.71975,69.16080">Zema</a></p></section>
+            <section><h2><a href="#34.51931,69.25447">16th District</a></h2></section>
+            <section><h2><a href="#34.62485,69.03393">17th District</a></h2><p><a href="#34.62466,69.03408">Bala Karez</a> · <a href="#34.61962,69.10043">Injerak</a></p></section>
+            <section><h2><a href="#34.70830,69.33277">18th District</a></h2><p><a href="#34.70563,69.31156">Abdara</a> · <a href="#34.71341,69.36854">Abdara Bala</a> · <a href="#34.64993,69.22501">Afzal Khan</a> · <a href="#34.70227,69.33679">Akhbelandi</a> · <a href="#34.62923,69.37664">Ali Khil</a> · <a href="#34.78511,69.17500">Aqa Saray</a> · <a href="#34.68208,69.37542">Baba Qashqar</a> · <a href="#34.61946,69.27628">Bakhtiaran</a> · <a href="#34.71785,69.23614">Bandi Khana</a> · <a href="#34.72067,69.32717">Chenar Abdara</a> · <a href="#34.73451,69.34776">Dawood Shah</a> · <a href="#34.77656,69.04138">Deh Now-ye Farzah</a> · <a href="#34.61629,69.24776">Deh Yahya</a> · <a href="#34.65236,69.40426">Dehsabz Khas</a> · <a href="#34.74620,69.28741">Ferozi Teachers Town</a> · <a href="#34.72307,69.25833">Gagar</a> · <a href="#34.69598,69.25574">Ghulam Qadir</a> · <a href="#34.65177,69.37114">Gul Mohammad</a> · <a href="#34.67460,69.21876">Haji Sahib</a> · <a href="#34.76118,69.26367">Jarob</a> · <a href="#34.70614,69.21289">Juibar</a> · <a href="#34.75899,69.14597">Kalakan</a> · <a href="#34.72781,69.22337">Kata Cha</a> · <a href="#34.60199,69.36295">Kata Khil</a> · <a href="#34.64607,69.25497">Khwaja Chasht</a> · <a href="#34.61948,69.40779">Khwaja Ghar</a> · <a href="#34.75666,69.10588">Mir Bachah Kot</a> · <a href="#34.69998,69.24122">Mirza Zahid</a> · <a href="#34.68486,69.34303">Nawa</a> · <a href="#34.62455,69.35639">Qala Qazi</a> · <a href="#34.67120,69.32698">Qala Rustum</a> · <a href="#34.79604,69.01682">Qala-i-Karim</a> · <a href="#34.74274,69.22747">Sangab</a> · <a href="#34.71871,69.33801">Serkai</a> · <a href="#34.64662,69.34296">Shah Mohammad</a> · <a href="#34.75274,69.21912">Shekhoo</a> · <a href="#34.68829,69.19766">Takht</a> · <a href="#34.58376,69.26898">Tara Khil</a> · <a href="#34.60944,69.31133">Yaka Darakht</a> · <a href="#34.78348,69.21823">Zan Abad</a></p></section>
+            <section><h2><a href="#34.56211,69.30808">19th District</a></h2></section>
+            <section><h2><a href="#34.38640,69.14290">20th District</a></h2><p><a href="#34.37976,69.00993">Asmanqal&#39;eh</a> · <a href="#34.41745,69.15356">Chahar Asyab چهار اسیاب</a> · <a href="#34.37766,69.10950">Cheheldukhtaran</a> · <a href="#34.39505,69.02442">Gozar</a> · <a href="#34.35241,69.22115">Haji Khel</a> · <a href="#34.41840,69.17798">Khayrabad</a> · <a href="#34.34028,69.12199">Namunyaz</a> · <a href="#34.39743,69.12388">Qaleh-ye Hajiha</a> · <a href="#34.37124,69.17361">Qaleh-ye Na&#39;im</a> · <a href="#34.41840,69.09377">Tangi Saidan</a></p></section>
+            <section><h2><a href="#34.52109,69.37514">21st District</a></h2></section>
+            <section><h2><a href="#34.36884,69.41334">22nd District</a></h2><p><a href="#34.33105,69.44927">Chakari</a> · <a href="#34.40695,69.42866">Dowrankhil</a> · <a href="#34.35660,69.38551">Khake Jabar</a> · <a href="#34.35805,69.43727">Nawar</a> · <a href="#34.38215,69.40519">Shamanzai</a> · <a href="#34.47530,69.32410">Syed Jamaluddin Afghan Township</a> · <a href="#34.37556,69.43741">Zandan</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/islamabad-pk">Islamabad</a> · <a href="/neighborhoods/dushanbe-tj">Dushanbe</a> · <a href="/neighborhoods/tashkent-uz">Tashkent</a> · <a href="/neighborhoods/delhi-in">Delhi</a> · <a href="/neighborhoods/bishkek-kg">Bishkek</a> · <a href="/neighborhoods/ashgabat-tm">Ashgabat</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

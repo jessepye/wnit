@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Seville Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 137 neighborhoods in Seville, Spain on one map, from Aeropuerto Viejo to Villegas. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/seville-es" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Seville Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 137 neighborhoods in Seville, Spain on one map, from Aeropuerto Viejo to Villegas. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/seville-es" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Seville</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Andalusia, Spain</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-6.03292,37.30152,-5.81928,37.45296">
+        <p class="city-count">137 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 137, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#37.35375,-5.98248">Bellavista-La Palmera</a></h2><p><a href="#37.33109,-5.96759">Bellavista</a> <span class="parts">(<a href="#37.34068,-5.95980">Pítamo Sur</a>)</span> · <a href="#37.34053,-5.98368">Bellavista-La Palmera</a> <span class="parts">(<a href="#37.35075,-5.98099">Barriada de Elcano</a>, <a href="#37.35082,-5.97422">Barriada de Pineda</a>, <a href="#37.35513,-5.98657">Heliópolis</a>, <a href="#37.34782,-5.98789">Huertas de San Gonzalo</a>, <a href="#37.37592,-5.98869">La Palmera</a>, <a href="#37.34728,-5.97849">Los Bermejales</a>, <a href="#37.35589,-5.97638">Pedro Salvador - Las Palmeritas</a>)</span> · <a href="#37.35900,-5.96953">Las 3000 Viviendas</a> <span class="parts">(<a href="#37.35760,-5.95946">Antonio Machado</a>, <a href="#37.36265,-5.97901">Bami</a>, <a href="#37.35798,-5.97024">Barriada Murillo</a>, <a href="#37.36064,-5.96261">Las Letanías</a>, <a href="#37.35825,-5.95571">Martínez Montañés</a>, <a href="#37.35762,-5.96512">Polígono Sur</a>)</span></p></section>
+            <section><h2><a href="#37.38971,-5.99769">Casco Antiguo</a></h2><p><a href="#37.39316,-5.98566">Alfalfa</a> <span class="parts">(<a href="#37.39315,-5.98558">Santa Catalina</a>)</span> · <a href="#37.39626,-5.99400">Casco Antiguo</a> <span class="parts">(<a href="#37.39411,-5.99213">Encarnación-Regina</a>, <a href="#37.39797,-5.99099">Feria</a>, <a href="#37.39177,-6.00008">Museo</a>, <a href="#37.39906,-5.99652">San Lorenzo</a>, <a href="#37.39600,-6.00088">San Vicente</a>)</span> · <a href="#37.38536,-5.99020">Santa Cruz</a> <span class="parts">(<a href="#37.38829,-5.98731">San Bartolomé</a>)</span> · <a href="#37.38670,-5.99734">Sevilla</a></p></section>
+            <section><h2><a href="#37.37931,-5.92762">Cerro-Amate</a></h2><p><a href="#37.37862,-5.95764">Amate</a> · <a href="#37.36638,-5.95954">Avenida de la Paz</a> · <a href="#37.37397,-5.94313">Barriada Federico García Lorca</a> · <a href="#37.37390,-5.96000">Cerro del Águila</a> · <a href="#37.37648,-5.94967">Juan XXIII</a> · <a href="#37.37178,-5.93616">La Doctora</a> · <a href="#37.36007,-5.94576">La Plata</a> · <a href="#37.38360,-5.95679">Los Pájaros</a> · <a href="#37.37753,-5.92305">Palmete</a> · <a href="#37.37470,-5.95453">Rochelambert</a> · <a href="#37.38461,-5.95054">Santa Aurelia-Cantábrico-Atlántico-La Romería</a> · <a href="#37.39157,-5.92748">Urbanización Ciudad Verde. Primera fase</a> · <a href="#37.40093,-5.92943">Urbanización Ciudad Verde. Segunda fase</a></p></section>
+            <section><h2><a href="#37.40018,-5.90151">Este-Alcosa-Torreblanca</a></h2><p><a href="#37.42107,-5.93478">Aeropuerto Viejo</a> · <a href="#37.40944,-5.93649">Jardines del Edén</a> · <a href="#37.40902,-5.92716">Parque Alcosa</a> · <a href="#37.39026,-5.92016">Sevilla Este</a> · <a href="#37.40000,-5.89782">Torreblanca</a> · <a href="#37.41262,-5.94524">Urbanización Alhami</a> · <a href="#37.40628,-5.94437">Urbanización Jardín Este</a> · <a href="#37.40542,-5.93910">Urbanización Los Milanos</a> · <a href="#37.40562,-5.94180">Urbanización Los Mirtos</a> · <a href="#37.40344,-5.94608">Urbanización Nueva Itálica</a> · <a href="#37.41005,-5.95248">Urbanización Parque Este</a> · <a href="#37.40237,-5.93888">Urbanización Puerta Este</a> · <a href="#37.43295,-5.90932">Valdezorras</a></p></section>
+            <section><h2><a href="#37.35945,-6.00795">Los Remedios District</a></h2><p><a href="#37.37773,-5.99759">Los Remedios</a> <span class="parts">(<a href="#37.37627,-6.00692">Nucleo Residencial Argentina</a>, <a href="#37.37689,-6.00852">Nucleo Residencial Los Mimbrales</a>, <a href="#37.37458,-6.01087">Parque Rubén Darío</a>)</span> · <a href="#37.35951,-6.00792">Los Remedios District</a> <span class="parts">(<a href="#37.35830,-6.00791">Tablada</a>)</span></p></section>
+            <section><h2><a href="#37.40713,-5.98775">Macarena District</a></h2><p><a href="#37.40042,-5.97258">Árbol Gordo</a> · <a href="#37.40809,-5.97597">Begoña-Santa Catalina</a> · <a href="#37.40550,-5.97208">Campos de Soria</a> · <a href="#37.40400,-5.96959">Cisneo Alto-Santa María de Gracia</a> · <a href="#37.40010,-5.98184">Cruz Roja-Capuchinos</a> · <a href="#37.40915,-5.98742">El Carmen</a> · <a href="#37.39562,-5.98026">El Fontanal-María Auxiliadora-Carretera de Carmona</a> · <a href="#37.40191,-5.97039">El Zodiaco</a> · <a href="#37.40639,-5.98092">La Barzola</a> · <a href="#37.39940,-5.97555">La Rosaleda</a> · <a href="#37.40472,-5.98540">León XIII-Los Naranjos</a> · <a href="#37.40921,-5.96758">Los Arcos</a> · <a href="#37.41363,-5.97579">Los Príncipes-La Fontanilla</a> · <a href="#37.40873,-5.97197">Pino Flores</a> · <a href="#37.40509,-5.97779">Pío XII</a> · <a href="#37.41150,-5.98045">Polígono Norte</a> · <a href="#37.40100,-5.97820">Retiro Obrero</a> · <a href="#37.41239,-5.96846">San Diego</a> · <a href="#37.40185,-5.99253">San Gil</a> · <a href="#37.39614,-5.97556">San José Obrero</a> · <a href="#37.39795,-5.98511">San Julián</a> · <a href="#37.40272,-5.97529">Santa María de Ordás-San Nicolás</a> · <a href="#37.41092,-5.97299">Villegas</a></p></section>
+            <section><h2><a href="#37.38287,-5.96583">Nervión</a></h2><p><a href="#37.37821,-5.96486">Ciudad Jardín</a> · <a href="#37.37284,-5.96924">El Plantinar</a> · <a href="#37.37042,-5.98314">El Porvenir</a> · <a href="#37.37162,-5.97406">Felipe II-Los Diez Mandamientos</a> · <a href="#37.37422,-5.97659">Giralda Sur</a> · <a href="#37.37651,-5.98193">Huerta de la Salud</a> · <a href="#37.38586,-5.97564">Huerta del Pilar</a> · <a href="#37.38933,-5.97724">La Calzada</a> · <a href="#37.38643,-5.98313">La Florida</a> · <a href="#37.36744,-5.96849">La Oliva</a> · <a href="#37.38117,-5.98519">San Bernardo</a> · <a href="#37.39094,-5.98123">San Roque</a> · <a href="#37.36672,-5.97906">Tabladilla-La Estrella</a> · <a href="#37.36849,-5.97515">Tiro de Línea-Santa Genoveva</a></p></section>
+            <section><h2><a href="#37.43583,-5.96323">Norte District</a></h2><p><a href="#37.43859,-5.95065">Norte District</a> <span class="parts">(<a href="#37.41767,-5.97936">El Vacie</a>, <a href="#37.41510,-5.98522">La Bachillera</a>, <a href="#37.40966,-5.96001">Las Naciones-Parque Atlántico-Las Dalias</a>, <a href="#37.43665,-5.98812">San Jerónimo</a>, <a href="#37.44006,-5.94302">Urbanización La Rata</a>)</span> · <a href="#37.41734,-5.96963">Pino Montano</a> <span class="parts">(<a href="#37.41869,-5.96676">Consolación</a>, <a href="#37.41559,-5.96616">Las Almenas</a>, <a href="#37.41357,-5.97149">Los Carteros</a>)</span></p></section>
+            <section><h2><a href="#37.39498,-5.95444">San Pablo-Santa Justa</a></h2><p><a href="#37.38964,-5.97055">Huerta de Santa Teresa</a> · <a href="#37.40208,-5.96792">La Corza</a> · <a href="#37.39973,-5.96601">Las Huertas</a> · <a href="#37.39702,-5.97031">San Carlos-Tartessos</a> · <a href="#37.40403,-5.96715">San Matías</a> · <a href="#37.39370,-5.96780">San Pablo A y B</a> · <a href="#37.39329,-5.95948">San Pablo C</a> · <a href="#37.39935,-5.95919">San Pablo D y E</a> · <a href="#37.39976,-5.95134">Santa Clara</a></p></section>
+            <section><h2><a href="#37.41062,-6.00284">Triana</a></h2><p><a href="#37.37529,-6.01303">Barriada El Carmen</a> · <a href="#37.37970,-6.01230">Barrio León</a> · <a href="#37.37737,-6.01139">El Tardón</a> · <a href="#37.38367,-6.01204">El Turruñuelo</a> · <a href="#37.37832,-6.00858">Intercomunidad Juan Díaz de Solís-Pedro de Mendoza</a> · <a href="#37.37722,-6.00971">Núcleo Guadalquivir</a> · <a href="#37.38457,-6.01129">Núcleo Residencial Baleraes</a> · <a href="#37.38628,-6.01028">Nucleo Residencial Josefa Ramos de la Orden</a> · <a href="#37.38402,-6.00752">Nucleo Residencial La Pastora</a> · <a href="#37.37765,-6.01346">Nucleo Residencial Los Ángeles</a> · <a href="#37.38934,-6.00910">Nucleo Residencial Manuel Arellano</a> · <a href="#37.37665,-6.01797">Nucleo Residencial Santa Ana</a> · <a href="#37.38661,-6.02227">Nucleo Residencial Santa María</a> · <a href="#37.37627,-6.01084">Nucleo Residencial Santo Ángel de la Guarda</a> · <a href="#37.38465,-6.01005">Nucleo Residencial Virgen de la Esperanza</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/madrid-es">Madrid</a> · <a href="/neighborhoods/valencia-es">Valencia</a> · <a href="/neighborhoods/algiers-dz">Algiers</a> · <a href="/neighborhoods/barcelona-es">Barcelona</a> · <a href="/neighborhoods/marseille-fr">Marseille</a> · <a href="/neighborhoods/tunis-tn">Tunis</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

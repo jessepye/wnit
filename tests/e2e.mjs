@@ -671,6 +671,26 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => localStorage.getItem('wnit.switcher')), 'folded');
   });
 
+  // scripts/seo/build-cities.mjs: index.html, opened on a city, at /neighborhoods/<city>
+  await scenario("a city's own page: the city and every neighborhood in it, without asking where you are", GPS, async (page) => {
+    await page.goto(`${BASE}neighborhoods/austin-tx`);
+    await hood(page, /^Austin$/);
+    assert.equal(await page.getAttribute('#card', 'data-state'), 'city');
+    assert.equal(await text(page, '#where'), 'Texas, United States');
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('.maplibregl-marker').count(), 0, 'no pin: the city, not you, though location is allowed');
+    assert.ok((await page.evaluate(() => window.wnit.map.getZoom())) >= 10.5, 'close enough for its neighborhood map');
+    assert.equal(await page.isVisible('.city-list'), false, 'the list starts folded');
+    await page.click('.city-all summary');
+    await page.locator('.city-list a', { hasText: /^Hyde Park$/ }).click();
+    await hood(page, /^Hyde Park$/);
+    assert.equal(new URL(page.url()).pathname, '/neighborhoods/austin-tx', "the address stays the city's");
+    assert.equal(await page.isVisible('.city'), false);
+    await page.click('#close');
+    await hood(page, /^Austin$/);
+    assert.equal(await page.getAttribute('#card', 'data-state'), 'city', '× goes back to the city');
+  });
+
   await scenario('light/dark button: flips the page, survives a reload, flips back to following the system', GPS, async (page) => {
     await page.goto(BASE);
     await hood(page, /^Hyde Park$/);

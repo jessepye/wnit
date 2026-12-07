@@ -1,6 +1,7 @@
 // Zero-dependency static server for local development: `npm start`.
 // Geolocation needs a secure context; http://localhost counts as one.
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,8 @@ export function startServer(port = 8000, host = '127.0.0.1', { blankConfig = fal
       const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       let file = normalize(join(ROOT, path));
       if (file !== ROOT && !file.startsWith(ROOT + sep)) throw Object.assign(new Error('forbidden'), { code: 'EACCES' });
+      // /neighborhoods/austin-tx is neighborhoods/austin-tx.html, as on GitHub Pages
+      if (!extname(file) && !existsSync(file) && existsSync(`${file}.html`)) file = `${file}.html`;
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
       let body = await readFile(file);
       if (blankConfig && extname(file) === '.html') {

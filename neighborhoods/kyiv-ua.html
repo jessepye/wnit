@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kyiv Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 265 neighborhoods in Kyiv, Ukraine on one map, from Akademichne Settlement to Zvirynets. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/kyiv-ua" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Kyiv Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 265 neighborhoods in Kyiv, Ukraine on one map, from Akademichne Settlement to Zvirynets. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/kyiv-ua" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Kyiv</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Ukraine</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="30.23615,50.21427,30.82636,50.59081">
+        <p class="city-count">265 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 265, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#50.47116,30.38051">Akademmistechko</a></h2><p><a href="#50.46215,30.37933">Aviamistechko</a></p></section>
+            <section><h2><a href="#50.42343,30.60522">Berezniaky</a></h2><p><a href="#50.41442,30.61265">Korolok</a></p></section>
+            <section><h2><a href="#50.50480,30.38551">Berkovets</a></h2><p><a href="#50.50481,30.38551">Berkovets</a> <span class="parts">(<a href="#50.47727,30.40084">Vovcha Hora</a>)</span> · <a href="#50.51404,30.44763">Christer&#39;s Hill</a> · <a href="#50.51513,30.43149">Vitriani Hory</a> <span class="parts">(<a href="#50.50733,30.44036">Zapadynka</a>)</span> · <a href="#50.50989,30.45335">Vyshhorodskyi Massif</a></p></section>
+            <section><h2><a href="#50.46011,30.34749">Bilychi</a></h2><p><a href="#50.45754,30.35261">8-й мікрорайон Біличів</a> · <a href="#50.45721,30.34296">10-й мікрорайон Біличів</a> · <a href="#50.46237,30.35179">12-й мікрорайон Біличів</a> · <a href="#50.46200,30.34219">13-й мікрорайон Біличів</a> · <a href="#50.46568,30.34582">Derkachi</a></p></section>
+            <section><h2><a href="#50.42599,30.38098">Borshchahivka</a></h2><p><a href="#50.42149,30.39008">Borshchahivka</a> <span class="parts">(<a href="#50.41687,30.37661">Teterukova Dolyna</a>)</span> · <a href="#50.43005,30.37762">Mykilska Borshchahivka</a> <span class="parts">(<a href="#50.42379,30.36737">Krasna Hlyna</a>)</span> · <a href="#50.41068,30.39985">Pivdenna Borshchahivka</a> <span class="parts">(<a href="#50.40727,30.39271">Bolhary</a>, <a href="#50.40542,30.40386">Haiok</a>)</span></p></section>
+            <section><h2><a href="#50.38842,30.68146">Bortnychi</a></h2><p><a href="#50.38318,30.71106">Borova</a> · <a href="#50.38631,30.70128">Demydivka</a> · <a href="#50.36429,30.69912">Hati</a> · <a href="#50.38313,30.69287">Hora</a> · <a href="#50.38310,30.66792">Kalanchak</a> · <a href="#50.36201,30.68823">Mostova</a> · <a href="#50.37389,30.68357">Orokhiv</a> · <a href="#50.36636,30.68375">Sloboda</a> · <a href="#50.35593,30.67873">Stavy</a> · <a href="#50.37093,30.71052">Uholnia</a> · <a href="#50.35722,30.69016">Vyhin</a></p></section>
+            <section><h2><a href="#50.49510,30.68027">Bykivnia</a></h2><p><a href="#50.50006,30.68203">Bykivnia</a> · <a href="#50.47983,30.66994">Radystiv Village</a></p></section>
+            <section><h2><a href="#50.44529,30.50905">Centre</a></h2><p><a href="#50.44158,30.52118">Bessarabka</a> · <a href="#50.44778,30.50732">Centre</a> · <a href="#50.45300,30.51852">Old Kyiv</a> <span class="parts">(<a href="#50.45523,30.52425">Kyiv Kremlin</a>)</span> · <a href="#50.44043,30.50565">Pankivshchyna</a></p></section>
+            <section><h2><a href="#50.42411,30.44690">Chokolivka</a></h2><p><a href="#50.43372,30.46075">Chokolivka</a> · <a href="#50.42716,30.43670">Novokaravaievi Dachi</a> · <a href="#50.41523,30.43583">Post-Volynskyi</a></p></section>
+            <section><h2><a href="#50.42743,30.65455">Darnytsia</a></h2><p><a href="#50.43286,30.67423">Darnytsia</a> · <a href="#50.42605,30.66097">New Darnytsia</a> · <a href="#50.41739,30.62963">Pozniaky</a> <span class="parts">(<a href="#50.41931,30.62521">Mohucha</a>, <a href="#50.42565,30.63449">Ubyd</a>)</span></p></section>
+            <section><h2><a href="#50.43998,30.62987">Darnytskyi masyv</a></h2><p><a href="#50.44774,30.61691">Darnytskyi masyv</a> <span class="parts">(<a href="#50.45317,30.61853">Sotsmisto</a>)</span> · <a href="#50.44641,30.64529">Lisky</a> · <a href="#50.43863,30.63733">Old Darnytsia</a></p></section>
+            <section><h2><a href="#50.40441,30.51390">Demiivka</a></h2><p><a href="#50.40445,30.51021">Demiivka</a> · <a href="#50.39449,30.52173">Dobryi Shliakh</a> <span class="parts">(<a href="#50.39908,30.52427">Tsymbaliv Yar</a>)</span></p></section>
+            <section><h2><a href="#50.46185,30.69614">DVRZ</a></h2><p><a href="#50.45198,30.67437">DVRZ</a> · <a href="#50.46454,30.70233">Rybne</a></p></section>
+            <section><h2><a href="#50.34560,30.48641">Feofaniia</a></h2><p><a href="#50.34996,30.48177">Feofaniia</a> <span class="parts">(<a href="#50.35492,30.47316">Akademichne Settlement</a>)</span> · <a href="#50.34069,30.49524">Feofaniya</a></p></section>
+            <section><h2><a href="#50.37421,30.49069">Holosiiv</a></h2><p><a href="#50.39205,30.49186">Holosiiv</a> · <a href="#50.37186,30.49509">Samburky</a></p></section>
+            <section><h2><a href="#50.43933,30.44100">Karavaievi Dachi</a></h2></section>
+            <section><h2><a href="#50.41043,30.65204">Kharkivskyi masyv</a></h2><p><a href="#50.40955,30.67546">Chervonyi Khutir</a> · <a href="#50.41045,30.65202">Kharkivskyi masyv</a></p></section>
+            <section><h2><a href="#50.44014,30.53963">Klov</a></h2><p><a href="#50.44053,30.54716">Hresty</a></p></section>
+            <section><h2><a href="#50.23850,30.61305">Koncha-Zaspa</a></h2><p><a href="#50.29977,30.56596">Koncha-Zaspa</a> · <a href="#50.23848,30.61303">Mryhy</a></p></section>
+            <section><h2><a href="#50.48969,30.45615">Kurenivka</a></h2><p><a href="#50.49523,30.46108">Kurenivka</a> · <a href="#50.48746,30.45738">Shpolianka</a> <span class="parts">(<a href="#50.48723,30.45029">Kopyliv</a>)</span></p></section>
+            <section><h2><a href="#50.47485,30.62905">Lisovyi Masyv</a></h2></section>
+            <section><h2><a href="#50.46286,30.58941">Livoberezhnyi Masyv</a></h2><p><a href="#50.45337,30.59009">Livoberezhnyi Masyv</a> · <a href="#50.46802,30.59118">Mykilska Slobidka</a></p></section>
+            <section><h2><a href="#50.45899,30.48430">Lukianivka</a></h2><p><a href="#50.46025,30.49257">Kudriavets</a> · <a href="#50.45646,30.47026">Lukianivka</a> <span class="parts">(<a href="#50.46901,30.47884">Kmytiv Yar</a>, <a href="#50.47651,30.47391">Repiahiv Yar</a>, <a href="#50.47246,30.47166">Zahorivshchyna</a>)</span> · <a href="#50.45219,30.48181">Soldatska Slobidka</a> · <a href="#50.47174,30.49014">Tatarka</a> <span class="parts">(<a href="#50.46373,30.49370">Chmeliv Yar</a>, <a href="#50.46362,30.48884">Vovchyi Yar</a>)</span></p></section>
+            <section><h2><a href="#50.46940,30.54454">Lypky</a></h2><p><a href="#50.44544,30.55076">Askold&#39;s Grave</a></p></section>
+            <section><h2><a href="#50.39564,30.81647">Mala Oleksandrivka</a></h2></section>
+            <section><h2><a href="#50.51879,30.47042">Minskyi Masyv</a></h2><p><a href="#50.51202,30.47072">Konoplianka</a> · <a href="#50.56975,30.47681">Pisky</a></p></section>
+            <section><h2><a href="#50.37979,30.53364">Mysholovka</a></h2><p><a href="#50.38973,30.54206">Bahrynova Hora</a> · <a href="#50.36327,30.53863">Kytaiv</a> · <a href="#50.37586,30.52736">Mysholovka</a> · <a href="#50.40132,30.53279">Saperna Slobidka</a></p></section>
+            <section><h2><a href="#50.42316,30.52688">Nova Zabudova</a></h2><p><a href="#50.43121,30.52411">Cherepanova Hora</a> · <a href="#50.43097,30.50938">Nova Zabudova</a> <span class="parts">(<a href="#50.42283,30.51315">Yamky</a>)</span> · <a href="#50.42026,30.53258">Saperne Pole</a> · <a href="#50.41676,30.50711">Zabaikivia</a></p></section>
+            <section><h2><a href="#50.46995,30.33741">Novobilychi</a></h2><p><a href="#50.47155,30.35216">Novobilychi</a> <span class="parts">(<a href="#50.47008,30.33304">19-й мікрорайон Біличів</a>, <a href="#50.46605,30.35345">Syvani</a>, <a href="#50.47202,30.35200">Tsundari</a>)</span> · <a href="#50.46684,30.33821">Selo Bilychi</a> <span class="parts">(<a href="#50.46838,30.34684">Khaily</a>, <a href="#50.46675,30.33742">Shuliaky</a>)</span></p></section>
+            <section><h2><a href="#50.47061,30.41640">Nyvky</a></h2><p><a href="#50.46345,30.41994">Dekhtiari</a> · <a href="#50.48658,30.41235">Kvitnytstvo</a> · <a href="#50.47260,30.41345">Nyvky</a></p></section>
+            <section><h2><a href="#50.51864,30.50097">Obolon</a></h2></section>
+            <section><h2><a href="#50.41584,30.46701">Oleksandrivska Slobidka</a></h2></section>
+            <section><h2><a href="#50.42967,30.55062">Pechersk</a></h2><p><a href="#50.43310,30.56131">Berestove</a> <span class="parts">(<a href="#50.43308,30.56014">Kyiv citadel</a>)</span> · <a href="#50.43010,30.54738">Pechersk</a> <span class="parts">(<a href="#50.42483,30.55547">Navodnychi</a>, <a href="#50.42536,30.54714">Tsarskoe Selo</a>)</span></p></section>
+            <section><h2><a href="#50.46395,30.61211">Pivnichno-Brovarskyi masyv</a></h2></section>
+            <section><h2><a href="#50.49154,30.49622">Pochaina</a></h2></section>
+            <section><h2><a href="#50.46790,30.50895">Podil</a></h2><p><a href="#50.48239,30.48086">Bohuslavshchyna</a> · <a href="#50.45993,30.50143">Hlybochytsia</a> <span class="parts">(<a href="#50.45895,30.50286">Voznesenskyi yar</a>)</span> · <a href="#50.46212,30.51282">Honchari-Kozhumiaky</a> <span class="parts">(<a href="#50.46012,30.51767">Honchari</a>, <a href="#50.46265,30.51262">Kozhumiaky</a>)</span> · <a href="#50.47066,30.51213">Podil</a> · <a href="#50.47957,30.53120">Rybalsky island</a> · <a href="#50.46525,30.50418">Shchekavytsia</a> · <a href="#50.47135,30.49927">Yurkovytsia</a></p></section>
+            <section><h2><a href="#50.50126,30.45790">Priorka</a></h2></section>
+            <section><h2><a href="#50.41806,30.76058">Prolisky</a></h2></section>
+            <section><h2><a href="#50.56227,30.74568">Pukhivka</a></h2></section>
+            <section><h2><a href="#50.55044,30.43574">Pushcha-Vodytsia</a></h2><p><a href="#50.55441,30.29803">Mostyshche</a></p></section>
+            <section><h2><a href="#50.34944,30.51930">Pyrohiv</a></h2><p><a href="#50.34813,30.51745">Honcharivska Hora</a> · <a href="#50.34691,30.53793">Khreshchatyk</a> · <a href="#50.34400,30.53048">Kovtunivshchyna</a> · <a href="#50.35302,30.53407">Sorokova Hora</a> · <a href="#50.33335,30.51350">Tsyhanshchyna</a> · <a href="#50.35426,30.51291">Yarovtsi</a> · <a href="#50.34711,30.54710">Zhabokrukivka</a></p></section>
+            <section><h2><a href="#50.41821,30.69562">Rembaza</a></h2></section>
+            <section><h2><a href="#50.48038,30.29150">Romanivka</a></h2><p><a href="#50.44761,30.31926">Katerynivka</a> <span class="parts">(<a href="#50.44786,30.30600">Sontstaun</a>)</span> · <a href="#50.48038,30.29152">Romanivka</a> <span class="parts">(<a href="#50.45549,30.33005">Movchuny</a>, <a href="#50.46328,30.33014">Vovky</a>)</span> · <a href="#50.47663,30.35219">Sakhalin</a></p></section>
+            <section><h2><a href="#50.44167,30.57686">Rusanivka</a></h2></section>
+            <section><h2><a href="#50.48409,30.57023">Rusanivski Sady</a></h2><p><a href="#50.47721,30.58818">Dubyna</a> · <a href="#50.47869,30.58438">Voskresenska Slobidka</a> · <a href="#50.48703,30.57048">Voskresenski Gardens</a></p></section>
+            <section><h2><a href="#50.46591,30.45650">Shuliavka</a></h2></section>
+            <section><h2><a href="#50.42953,30.48765">Solomianka</a></h2><p><a href="#50.43213,30.49626">Batyieva Hora</a> <span class="parts">(<a href="#50.43151,30.48991">Kuchmyn Yar</a>)</span> · <a href="#50.43224,30.47966">Solomianka</a> <span class="parts">(<a href="#50.43743,30.47762">Bohdaniv Yar</a>)</span> · <a href="#50.44527,30.48929">Yevbaz</a> · <a href="#50.42356,30.49371">Zaliznychnyi</a></p></section>
+            <section><h2><a href="#50.40585,30.48265">Sovky</a></h2><p><a href="#50.41345,30.49582">Montazhnyk</a> <span class="parts">(<a href="#50.41607,30.49458">Bozhkiv Yar</a>)</span> · <a href="#50.42412,30.50418">Protasiv Yar</a> <span class="parts">(<a href="#50.42145,30.49996">Klinichne Mistechko</a>)</span> · <a href="#50.40072,30.49637">Shyrma</a> · <a href="#50.40546,30.48219">Sovky</a></p></section>
+            <section><h2><a href="#50.44718,30.37457">Sviatoshyn</a></h2><p><a href="#50.45533,30.36913">Sviatoshyn</a> <span class="parts">(<a href="#50.44092,30.38916">Peremoha</a>)</span> · <a href="#50.44107,30.37026">Zhovtneve</a> <span class="parts">(<a href="#50.44440,30.37677">Skarbovyi Forest</a>)</span></p></section>
+            <section><h2><a href="#50.47784,30.43996">Syrets</a></h2><p><a href="#50.47611,30.45587">Dorohozhychi</a></p></section>
+            <section><h2><a href="#50.39890,30.56879">Telychka</a></h2></section>
+            <section><h2><a href="#50.36612,30.44908">Teremky</a></h2></section>
+            <section><h2><a href="#50.44141,30.41489">Vidradnyi</a></h2><p><a href="#50.45279,30.40823">Galagany</a> <span class="parts">(<a href="#50.45686,30.39783">Rubezhivka</a>)</span> · <a href="#50.45226,30.42618">Hrushky</a> · <a href="#50.42534,30.41421">Vidradnyi</a> <span class="parts">(<a href="#50.41218,30.41354">Cherepky</a>, <a href="#50.42042,30.41605">Muly</a>, <a href="#50.42335,30.40056">Prykhidky</a>)</span></p></section>
+            <section><h2><a href="#50.32322,30.54760">Vita-Lytovska</a></h2><p><a href="#50.36308,30.55464">Korchuvate</a> · <a href="#50.32322,30.54760">Vita-Lytovska</a> <span class="parts">(<a href="#50.33904,30.53693">Borzakovshchyna</a>, <a href="#50.32243,30.54916">Brody</a>, <a href="#50.32888,30.56723">Buhaivka</a>, <a href="#50.34255,30.56966">Ostriv hamlet</a>, <a href="#50.34032,30.55108">Shtatnii</a>, <a href="#50.32801,30.55006">Sosny</a>, <a href="#50.32466,30.52980">Tserkovschina</a>)</span></p></section>
+            <section><h2><a href="#50.49014,30.59543">Voskresenka</a></h2><p><a href="#50.48487,30.60683">Kulykove</a> · <a href="#50.49383,30.59355">Kybalchych</a> <span class="parts">(<a href="#50.49001,30.60814">4-й мікрорайон Воскресенського масиву</a>)</span> · <a href="#50.48609,30.58725">Raiduzhnyi Masyv</a> <span class="parts">(<a href="#50.49213,30.57917">3-й мікрорайон Райдужного масиву</a>)</span> · <a href="#50.47855,30.59816">Voskresenka</a></p></section>
+            <section><h2><a href="#50.41613,30.56551">Vydubychi</a></h2></section>
+            <section><h2><a href="#50.51797,30.60374">Vyhurivshchyna-Troieshchyna</a></h2><p><a href="#50.51776,30.58205">Troieshchyna</a> <span class="parts">(<a href="#50.51500,30.59592">26-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.51664,30.60176">27-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.51412,30.57148">Horodyshche</a>, <a href="#50.52089,30.59142">Hutovtsi</a>, <a href="#50.51894,30.58115">Kopylshchany</a>, <a href="#50.53233,30.58101">Kryvushchany</a>, <a href="#50.50961,30.58213">Kuchanskyi</a>, <a href="#50.51915,30.57113">Stare Selo</a>)</span> · <a href="#50.52125,30.62409">Vyhurivshchyna-Troieshchyna</a> <span class="parts">(<a href="#50.50501,30.59218">1-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.50158,30.60989">5-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.50774,30.61355">6-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.50817,30.60220">7-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.51817,30.61189">9-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.51440,30.62039">11-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.52687,30.61401">14-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.52651,30.63924">20-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.52093,30.60234">21-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.52594,30.60487">22nd microdistrict of Vyhurivshchyna-Troieshchyna</a>, <a href="#50.53129,30.60262">23-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.52931,30.59688">24-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.53392,30.59478">25-й мікрорайон Вигурівщини-Троєщини</a>, <a href="#50.49385,30.61311">Kvartal</a>, <a href="#50.49930,30.60276">Vyhurivshchyna</a>)</span></p></section>
+            <section><h2><a href="#50.50090,30.42185">Vynohradar</a></h2><p><a href="#50.49359,30.42907">Bilyche Pole</a> · <a href="#50.49968,30.44354">Mostytskyi Masyv</a> <span class="parts">(<a href="#50.49772,30.44798">Zamkovyshche</a>)</span> · <a href="#50.50637,30.41920">Vynohradar</a> <span class="parts">(<a href="#50.49804,30.41606">Varshavskyi Masyv</a>)</span></p></section>
+            <section><h2><a href="#50.39887,30.44541">Zhuliany</a></h2><p><a href="#50.40389,30.41695">Mykhailivska Borshchahivka</a> <span class="parts">(<a href="#50.40463,30.42021">Chevalaky</a>, <a href="#50.40780,30.41364">Dolyna</a>, <a href="#50.40619,30.41160">Kakuny</a>, <a href="#50.40305,30.40964">Makaiudy</a>, <a href="#50.40969,30.41703">Verby</a>, <a href="#50.40818,30.42451">Zaliziaka</a>)</span> · <a href="#50.39887,30.44532">Zhuliany</a> <span class="parts">(<a href="#50.40122,30.46429">Bilyi Khutir</a>, <a href="#50.40512,30.43715">Dzhygyrivshchyna</a>, <a href="#50.39088,30.45452">Grekivshchyna</a>, <a href="#50.38793,30.46420">Khutir</a>, <a href="#50.39075,30.43735">Komandyrivshchyna</a>, <a href="#50.39267,30.43105">Kozliivshchyna</a>, <a href="#50.39508,30.45288">Latunivshchyna</a>, <a href="#50.38820,30.44480">Lushpiivshchyna</a>, <a href="#50.39977,30.43131">Marchenkiv</a>, <a href="#50.39391,30.42392">Mohyliv</a>, <a href="#50.38781,30.43813">Piatykhatky</a>, <a href="#50.39698,30.42662">Zabara</a>)</span></p></section>
+            <section><h2><a href="#50.41116,30.54708">Zvirynets</a></h2><p><a href="#50.41283,30.55289">Busova Hill</a> <span class="parts">(<a href="#50.40486,30.55846">Verkhnia Telychka</a>)</span> · <a href="#50.41025,30.54157">Chorna Hill</a> · <a href="#50.41949,30.55101">Zvirynets</a></p></section>
+            <section><h2><a href="#50.53897,30.78168">Зелена Поляна-2</a></h2><p><a href="#50.53896,30.78160">Brovary Forestry</a> · <a href="#50.51045,30.74533">Heolohorozvidka</a> · <a href="#50.50347,30.72004">Зелена Поляна-2</a></p></section>
+            <section><h2><a href="#50.38494,30.61001">Нижні Сади</a></h2><p><a href="#50.38721,30.61662">Osokorky</a> <span class="parts">(<a href="#50.38900,30.59852">Bessarabochka</a>, <a href="#50.39654,30.60066">Zanokhyn</a>, <a href="#50.40044,30.61045">Zaryvakha</a>, <a href="#50.39052,30.61461">Zavalna</a>)</span> · <a href="#50.35850,30.61234">Нижні Сади</a> <span class="parts">(<a href="#50.35386,30.60375">Maslivka</a>, <a href="#50.37667,30.59554">Pidbirna</a>, <a href="#50.36958,30.59502">Pidlypka</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/kharkiv-ua">Kharkiv</a> · <a href="/neighborhoods/minsk-by">Minsk</a> · <a href="/neighborhoods/odesa-ua">Odesa</a> · <a href="/neighborhoods/lviv-ua">Lviv</a> · <a href="/neighborhoods/vilnius-lt">Vilnius</a> · <a href="/neighborhoods/warsaw-pl">Warsaw</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

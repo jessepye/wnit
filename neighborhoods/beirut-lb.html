@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beirut Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 177 neighborhoods in Beirut, Lebanon on one map, from Aabadiye to Zqaq Al Blat. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/beirut-lb" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Beirut Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 177 neighborhoods in Beirut, Lebanon on one map, from Aabadiye to Zqaq Al Blat. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/beirut-lb" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Beirut</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Beirut Governorate, Lebanon</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="35.46681,33.78809,35.63213,33.98571">
+        <p class="city-count">177 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 177, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#33.84391,35.61881">Aabadiye</a></h2></section>
+            <section><h2><a href="#33.89821,35.56483">Aamaret Chalhoub</a></h2></section>
+            <section><h2><a href="#33.82959,35.58530">Aaraiya</a></h2></section>
+            <section><h2><a href="#33.88694,35.52602">Achrafieh</a></h2><p><a href="#33.89150,35.53179">Karm El Zeitoun</a> · <a href="#33.88506,35.51845">Mar Mitr</a> · <a href="#33.88451,35.52638">Syoufi</a></p></section>
+            <section><h2><a href="#33.80112,35.55278">Ain Anoub</a></h2></section>
+            <section><h2><a href="#33.80704,35.59089">Ain El Remmaneh</a></h2></section>
+            <section><h2><a href="#33.80694,35.61775">Ain Jdideh</a></h2></section>
+            <section><h2><a href="#33.86051,35.58491">Ain Saadeh</a></h2></section>
+            <section><h2><a href="#33.95768,35.63010">Aintoura</a></h2></section>
+            <section><h2><a href="#33.89092,35.55004">Al Daoura</a></h2></section>
+            <section><h2><a href="#33.84574,35.55155">Al Fayyadiya</a></h2></section>
+            <section><h2><a href="#33.91326,35.58984">Antelias</a></h2></section>
+            <section><h2><a href="#33.79127,35.56035">Aytat</a></h2></section>
+            <section><h2><a href="#33.83484,35.54900">Baabda</a></h2></section>
+            <section><h2><a href="#33.92727,35.61861">Bait Ash Shaar</a></h2></section>
+            <section><h2><a href="#33.88866,35.50356">Bashura</a></h2><p><a href="#33.89081,35.50368">Bashura</a> <span class="parts">(<a href="#33.88683,35.50493">Basta Tahta</a>)</span> · <a href="#33.88491,35.50204">Bourj Abi Haidar</a> <span class="parts">(<a href="#33.88441,35.50384">Basta Faouka</a>)</span></p></section>
+            <section><h2><a href="#33.88908,35.55759">Bauchrieh</a></h2></section>
+            <section><h2><a href="#33.81396,35.57149">Bdedoun</a></h2></section>
+            <section><h2><a href="#33.86441,35.60406">Beit Mery</a></h2></section>
+            <section><h2><a href="#33.79577,35.60624">Bhouara</a></h2></section>
+            <section><h2><a href="#33.89521,35.58413">Biaqout</a></h2></section>
+            <section><h2><a href="#33.80212,35.53907">Bisaba</a></h2></section>
+            <section><h2><a href="#33.79913,35.62255">Bkhichtay</a></h2></section>
+            <section><h2><a href="#33.80979,35.55255">Blaybel</a></h2></section>
+            <section><h2><a href="#33.79833,35.56359">Bmekkine</a></h2></section>
+            <section><h2><a href="#33.90153,35.58771">Bqennaya</a></h2></section>
+            <section><h2><a href="#33.88543,35.62659">Broumana</a></h2></section>
+            <section><h2><a href="#33.89217,35.60865">Bsalim</a></h2></section>
+            <section><h2><a href="#33.81910,35.57793">Bsous</a></h2></section>
+            <section><h2><a href="#33.82512,35.49295">Burj El Brajneh</a></h2><p><a href="#33.81858,35.48891">Ouzai</a></p></section>
+            <section><h2><a href="#33.88817,35.53861">Burj Hammoud</a></h2><p><a href="#33.89214,35.53809">Bourj Hammoud</a> · <a href="#33.88670,35.53704">Burj Hammoud</a></p></section>
+            <section><h2><a href="#33.82811,35.54061">Butshay</a></h2></section>
+            <section><h2><a href="#33.86301,35.52184">Chiyah</a></h2><p><a href="#33.86807,35.51374">Tayouneh</a></p></section>
+            <section><h2><a href="#33.83467,35.60381">Chouit</a></h2></section>
+            <section><h2><a href="#33.84452,35.50791">Dahieh</a></h2></section>
+            <section><h2><a href="#33.87066,35.56299">Dahr El Hossein</a></h2></section>
+            <section><h2><a href="#33.81491,35.60073">Dahr El Wahech</a></h2></section>
+            <section><h2><a href="#33.85019,35.57827">Daychouniyeh</a></h2></section>
+            <section><h2><a href="#33.93866,35.59234">Dbayeh</a></h2></section>
+            <section><h2><a href="#33.86817,35.55555">Deir Mar Roukoz</a></h2><p><a href="#33.87032,35.54867">Tall Al Zaatar</a></p></section>
+            <section><h2><a href="#33.79279,35.50954">Deir Qoubel</a></h2></section>
+            <section><h2><a href="#33.94216,35.61813">Deir Tamiche</a></h2></section>
+            <section><h2><a href="#33.88169,35.54743">Dekwaneh</a></h2></section>
+            <section><h2><a href="#33.81845,35.62417">Dhour Al Aabaydiyeh</a></h2></section>
+            <section><h2><a href="#33.93155,35.62113">Dik El Mehdi</a></h2></section>
+            <section><h2><a href="#33.88243,35.57532">Fanar</a></h2></section>
+            <section><h2><a href="#33.87354,35.52405">Forn el Chebbak</a></h2><p><a href="#33.87977,35.51756">Adliyeh</a></p></section>
+            <section><h2><a href="#33.97056,35.62942">Ghadir</a></h2></section>
+            <section><h2><a href="#33.86223,35.50019">Ghobeiry</a></h2><p><a href="#33.86151,35.50749">Ghobeiry</a> <span class="parts">(<a href="#33.86277,35.50826">Musharafieh</a>)</span> · <a href="#33.86255,35.49988">Shatila refugee camp</a></p></section>
+            <section><h2><a href="#33.83710,35.53473">Hadath</a></h2><p><a href="#33.83675,35.53631">El Antouniye</a></p></section>
+            <section><h2><a href="#33.93878,35.60012">Haret El Belleni</a></h2></section>
+            <section><h2><a href="#33.85315,35.51552">Haret Hreik</a></h2></section>
+            <section><h2><a href="#33.85473,35.53580">Hazmieh</a></h2></section>
+            <section><h2><a href="#33.91040,35.58339">Jal El Dib</a></h2></section>
+            <section><h2><a href="#33.82598,35.56729">Jamhour</a></h2></section>
+            <section><h2><a href="#33.89012,35.56782">Jdeideh</a></h2></section>
+            <section><h2><a href="#33.86583,35.48939">Jnah</a></h2><p><a href="#33.85890,35.48958">Bir Hassan</a> · <a href="#33.87407,35.49249">Mar Elias</a></p></section>
+            <section><h2><a href="#33.89231,35.63131">Jouret Ballout</a></h2></section>
+            <section><h2><a href="#33.82001,35.58803">Kahale</a></h2></section>
+            <section><h2><a href="#33.98269,35.62145">Kaslik</a></h2></section>
+            <section><h2><a href="#33.81720,35.53716">Kfarshima</a></h2></section>
+            <section><h2><a href="#33.83408,35.56426">Luwayza</a></h2></section>
+            <section><h2><a href="#33.79337,35.53057">Maaroufiye</a></h2></section>
+            <section><h2><a href="#33.89357,35.58889">Majzoub</a></h2></section>
+            <section><h2><a href="#33.85320,35.56499">Mansourieh</a></h2></section>
+            <section><h2><a href="#33.87342,35.50123">Mazraa</a></h2><p><a href="#33.87455,35.51222">Badaro</a> <span class="parts">(<a href="#33.87786,35.51854">Palais de Justice</a>, <a href="#33.87548,35.51085">Park</a>)</span> · <a href="#33.88076,35.50057">Burj Abi Haidar</a> <span class="parts">(<a href="#33.87957,35.50284">Al Mazraa</a>)</span> · <a href="#33.87567,35.50350">Mazraa</a> <span class="parts">(<a href="#33.87712,35.50652">Barbir</a>, <a href="#33.87653,35.50177">Malaab</a>)</span> · <a href="#33.88129,35.50936">Ras El Nabaa</a> <span class="parts">(<a href="#33.88110,35.50565">Al Eamiliyeh</a>)</span> · <a href="#33.86986,35.50323">Sabra</a> <span class="parts">(<a href="#33.87244,35.50537">Tariq El Jdideh</a>)</span></p></section>
+            <section><h2><a href="#33.93071,35.62997">Mazraat Yachou</a></h2></section>
+            <section><h2><a href="#33.93231,35.61102">Mazraet Deir Aoukar</a></h2></section>
+            <section><h2><a href="#33.93174,35.60172">Mazraet El Hadira</a></h2></section>
+            <section><h2><a href="#33.90202,35.52875">Medawar</a></h2><p><a href="#33.89856,35.53155">Karantina</a> · <a href="#33.90326,35.52970">Medawar</a> <span class="parts">(<a href="#33.90468,35.53092">Khodr</a>)</span></p></section>
+            <section><h2><a href="#33.90855,35.59569">Mezher</a></h2></section>
+            <section><h2><a href="#33.89851,35.49957">Mina al-Husn</a></h2><p><a href="#33.89721,35.49019">Mina al-Husn</a> <span class="parts">(<a href="#33.89788,35.48810">Janbulat</a>, <a href="#33.89728,35.49393">Qantari</a>)</span> · <a href="#33.89646,35.49961">Wadi Abu Jamil</a> <span class="parts">(<a href="#33.89802,35.50303">Bab Idriss</a>, <a href="#33.90004,35.50354">Majidiyeh</a>, <a href="#33.89501,35.49948">Serail</a>)</span></p></section>
+            <section><h2><a href="#33.82539,35.53516">Mirdasha</a></h2></section>
+            <section><h2><a href="#33.85846,35.55361">Mkalles</a></h2></section>
+            <section><h2><a href="#33.84943,35.58938">Montiverdi</a></h2></section>
+            <section><h2><a href="#33.85552,35.57832">Mountazah</a></h2></section>
+            <section><h2><a href="#33.88337,35.49037">Moussaitbeh</a></h2><p><a href="#33.88930,35.48914">Aicha Bakkar</a> · <a href="#33.88763,35.49487">Al-Lija</a> · <a href="#33.88688,35.48790">Dar Al Fatwa</a> · <a href="#33.88654,35.49739">Msaitbeh</a> · <a href="#33.88344,35.49760">Salim Slam</a> · <a href="#33.88141,35.48753">Tallet Khayat</a> · <a href="#33.89141,35.48623">Tel Druze</a> · <a href="#33.88046,35.48276">Unesco</a> · <a href="#33.87852,35.49320">Wata El Moussaitbeh</a></p></section>
+            <section><h2><a href="#33.92058,35.61288">Mtaileb</a></h2></section>
+            <section><h2><a href="#33.89799,35.61256">Nabay</a></h2></section>
+            <section><h2><a href="#33.92208,35.59600">Naqqach</a></h2><p><a href="#33.90113,35.54629">Jisr</a></p></section>
+            <section><h2><a href="#33.89767,35.51297">Port</a></h2><p><a href="#33.89594,35.51041">Gemmayzeh</a> · <a href="#33.89462,35.51596">Mar Nicolas</a></p></section>
+            <section><h2><a href="#33.90472,35.62608">Qennabet Broummana</a></h2></section>
+            <section><h2><a href="#33.79777,35.58241">Qmatiyeh</a></h2></section>
+            <section><h2><a href="#33.91504,35.62596">Qornet Shahwane</a></h2></section>
+            <section><h2><a href="#33.85728,35.62341">Qortada</a></h2></section>
+            <section><h2><a href="#33.92077,35.60680">Rabieh</a></h2></section>
+            <section><h2><a href="#33.89445,35.47770">Ras Beirut</a></h2><p><a href="#33.88665,35.47976">Ain El Tineh</a> · <a href="#33.90043,35.48118">American University</a> · <a href="#33.90013,35.49225">Ayn El Mrayseh</a> · <a href="#33.89606,35.48016">El Hamra</a> · <a href="#33.89354,35.47219">Manara</a> · <a href="#33.89055,35.47992">Qoreitem</a> · <a href="#33.88726,35.47532">Raoucheh</a> · <a href="#33.89295,35.48446">Snoubra</a> · <a href="#33.88393,35.48194">Verdun</a></p></section>
+            <section><h2><a href="#33.79158,35.62505">Rejmeh</a></h2></section>
+            <section><h2><a href="#33.89507,35.52445">Rmeil</a></h2><p><a href="#33.89197,35.51938">Al Hikmat</a> · <a href="#33.89387,35.53004">El Jeitaoui</a> · <a href="#33.89710,35.52305">Mar Mikhael</a> · <a href="#33.89349,35.52627">Orthodox Hospital</a></p></section>
+            <section><h2><a href="#33.88615,35.61232">Roumieh</a></h2></section>
+            <section><h2><a href="#33.87577,35.55816">Sadd El Baouchriyeh</a></h2></section>
+            <section><h2><a href="#33.89046,35.51081">Saifi</a></h2><p><a href="#33.89042,35.51083">Saifi</a> <span class="parts">(<a href="#33.88933,35.51406">Furn El Hayek</a>, <a href="#33.88933,35.50760">Monot</a>, <a href="#33.88476,35.51336">Nasrah</a>, <a href="#33.89046,35.50926">Yesouiyeh</a>, <a href="#33.88805,35.51146">بيضون</a>)</span> · <a href="#33.89647,35.50499">Saifi Village</a></p></section>
+            <section><h2><a href="#33.97685,35.61820">Sarba</a></h2></section>
+            <section><h2><a href="#33.82324,35.51583">Shoueifat</a></h2><p><a href="#33.82460,35.50878">Hay El Sullom</a> · <a href="#33.83137,35.51874">Lailake</a></p></section>
+            <section><h2><a href="#33.87299,35.53770">Sinn El Fil</a></h2></section>
+            <section><h2><a href="#33.79311,35.57410">Souk El Gharb</a></h2></section>
+            <section><h2><a href="#33.81789,35.55621">Wadi Chahrour</a></h2></section>
+            <section><h2><a href="#33.79316,35.48831">Yanar</a></h2></section>
+            <section><h2><a href="#33.82780,35.55040">Yarzeh</a></h2></section>
+            <section><h2><a href="#33.88274,35.56091">Zaaitriye</a></h2></section>
+            <section><h2><a href="#33.93513,35.63053">Zakrit</a></h2></section>
+            <section><h2><a href="#33.89729,35.57404">Zalqa</a></h2></section>
+            <section><h2><a href="#33.95060,35.60039">Zouk el Kharab</a></h2></section>
+            <section><h2><a href="#33.96787,35.62059">Zouk Mikael</a></h2></section>
+            <section><h2><a href="#33.95452,35.61395">Zouk Mosbeh</a></h2></section>
+            <section><h2><a href="#33.89192,35.49722">Zqaq Al Blat</a></h2><p><a href="#33.89230,35.49419">Al Zarif</a> · <a href="#33.88990,35.49738">Patriarcat</a> · <a href="#33.89226,35.48979">Sanayeh</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/damascus-sy">Damascus</a> · <a href="/neighborhoods/amman-jo">Amman</a> · <a href="/neighborhoods/jerusalem-il">Jerusalem</a> · <a href="/neighborhoods/cairo-eg">Cairo</a> · <a href="/neighborhoods/alexandria-eg">Alexandria</a> · <a href="/neighborhoods/ankara-tr">Ankara</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

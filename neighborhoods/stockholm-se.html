@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stockholm Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 180 neighborhoods in Stockholm, Sweden on one map, from Abrahamsberg to Zinkensdamm. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/stockholm-se" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Stockholm Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 180 neighborhoods in Stockholm, Sweden on one map, from Abrahamsberg to Zinkensdamm. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/stockholm-se" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Stockholm</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Sweden</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="17.76969,59.22967,18.20008,59.44009">
+        <p class="city-count">180 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 180, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#59.33158,17.94961">Abrahamsberg</a></h2></section>
+            <section><h2><a href="#59.41738,17.91196">Akalla</a></h2></section>
+            <section><h2><a href="#59.33835,17.93067">Åkeshov</a></h2></section>
+            <section><h2><a href="#59.33589,17.94073">Åkeslund</a></h2></section>
+            <section><h2><a href="#59.32454,17.95079">Ålsten</a></h2></section>
+            <section><h2><a href="#59.33288,17.97643">Alvik</a></h2></section>
+            <section><h2><a href="#59.27395,18.00362">Älvsjö</a></h2></section>
+            <section><h2><a href="#59.32739,17.97352">Äppelviken</a></h2></section>
+            <section><h2><a href="#59.29886,18.04349">Årsta</a></h2><p><a href="#59.29353,18.04720">Årsta</a> · <a href="#59.30097,18.05189">Skanstull</a></p></section>
+            <section><h2><a href="#59.30911,17.99550">Aspudden</a></h2><p><a href="#59.31467,17.99795">Ekensberg</a></p></section>
+            <section><h2><a href="#59.27748,18.13344">Bagarmossen</a></h2></section>
+            <section><h2><a href="#59.36066,17.92922">Bällsta</a></h2></section>
+            <section><h2><a href="#59.26908,18.05308">Bandhagen</a></h2></section>
+            <section><h2><a href="#59.35584,17.89365">Beckomberga</a></h2></section>
+            <section><h2><a href="#59.28902,18.11792">Björkhagen</a></h2></section>
+            <section><h2><a href="#59.34577,17.88058">Blackeberg</a></h2></section>
+            <section><h2><a href="#59.29272,17.93504">Bredäng</a></h2></section>
+            <section><h2><a href="#59.34016,17.93737">Bromma</a></h2></section>
+            <section><h2><a href="#59.35421,17.91532">Bromma Kyrka</a></h2></section>
+            <section><h2><a href="#59.38135,17.91138">Bromsten</a></h2></section>
+            <section><h2><a href="#59.31405,18.10564">Danviken</a></h2></section>
+            <section><h2><a href="#59.33680,18.12914">Djurgården</a></h2><p><a href="#59.33207,18.09893">Diplomatstaden</a> · <a href="#59.32553,18.11953">Djurgården</a> <span class="parts">(<a href="#59.32502,18.13980">Blockhusudden</a>, <a href="#59.32877,18.09276">Djurgårdsstaden</a>)</span> · <a href="#59.33794,18.12994">Lindarängen</a> <span class="parts">(<a href="#59.33530,18.13103">Kaknäs</a>, <a href="#59.33169,18.13937">Lidingöbro</a>)</span></p></section>
+            <section><h2><a href="#59.35935,17.90753">Eneby</a></h2></section>
+            <section><h2><a href="#59.28892,18.07492">Enskede gård</a></h2></section>
+            <section><h2><a href="#59.27804,18.10488">Enskededalen</a></h2></section>
+            <section><h2><a href="#59.28651,18.05573">Enskedefältet</a></h2></section>
+            <section><h2><a href="#59.25483,18.06132">Fagersjö</a></h2><p><a href="#59.24991,18.06977">Yrkesgatsområdet</a></p></section>
+            <section><h2><a href="#59.23167,18.10227">Fållan</a></h2></section>
+            <section><h2><a href="#59.24648,18.08211">Farsta</a></h2><p><a href="#59.24955,18.08227">Rottnerosbacken</a></p></section>
+            <section><h2><a href="#59.23484,18.09946">Farsta strand</a></h2></section>
+            <section><h2><a href="#59.23770,18.07269">Farstanäset</a></h2></section>
+            <section><h2><a href="#59.25988,18.14557">Flaten</a></h2></section>
+            <section><h2><a href="#59.36939,17.90127">Flysta</a></h2></section>
+            <section><h2><a href="#59.33004,18.00504">Fredhäll</a></h2></section>
+            <section><h2><a href="#59.28642,17.96047">Fruängen</a></h2></section>
+            <section><h2><a href="#59.28177,18.08737">Gamla Enskede</a></h2></section>
+            <section><h2><a href="#59.32511,18.07105">Gamla stan</a></h2></section>
+            <section><h2><a href="#59.34383,18.09995">Gärdet</a></h2><p><a href="#59.35043,18.06377">Albano</a> <span class="parts">(<a href="#59.35043,18.06381">Ruddammen</a>)</span> · <a href="#59.34381,18.10020">Gärdet</a> <span class="parts">(<a href="#59.34727,18.09776">Gärdeshöjden</a>)</span> · <a href="#59.35070,18.07490">Lärkstaden</a></p></section>
+            <section><h2><a href="#59.35564,17.85968">Grimsta</a></h2></section>
+            <section><h2><a href="#59.31527,18.00857">Gröndal</a></h2></section>
+            <section><h2><a href="#59.26285,18.08978">Gubbängen</a></h2></section>
+            <section><h2><a href="#59.30472,17.96727">Hägersten</a></h2><p><a href="#59.30402,17.97735">Axelsberg</a> · <a href="#59.30472,17.96727">Hägersten</a></p></section>
+            <section><h2><a href="#59.30122,17.98289">Hägerstensåsen</a></h2></section>
+            <section><h2><a href="#59.26598,18.01393">Hagsätra</a></h2></section>
+            <section><h2><a href="#59.29419,18.09184">Hammarbyhöjden</a></h2></section>
+            <section><h2><a href="#59.36860,17.84565">Hässelby gård</a></h2></section>
+            <section><h2><a href="#59.36725,17.83167">Hässelby strand</a></h2></section>
+            <section><h2><a href="#59.38550,17.81027">Hässelby Villastad</a></h2><p><a href="#59.39215,17.78190">Backlura</a></p></section>
+            <section><h2><a href="#59.30968,18.10821">Henriksdal</a></h2></section>
+            <section><h2><a href="#59.27157,17.96406">Herrängen</a></h2><p><a href="#59.27707,17.95775">Jakobslund</a></p></section>
+            <section><h2><a href="#59.35492,18.09566">Hjorthagen</a></h2><p><a href="#59.35826,18.09102">Värtagasverket</a></p></section>
+            <section><h2><a href="#59.25948,18.04163">Högdalen</a></h2></section>
+            <section><h2><a href="#59.32315,17.93654">Höglandet</a></h2></section>
+            <section><h2><a href="#59.25465,18.08905">Hökarängen</a></h2><p><a href="#59.25419,18.09145">Kryddhyllan</a> · <a href="#59.25203,18.07979">Tobaksområdet</a></p></section>
+            <section><h2><a href="#59.40638,17.92262">Husby</a></h2></section>
+            <section><h2><a href="#59.29542,18.07749">Johanneshov</a></h2><p><a href="#59.29877,18.08414">Johanneshov</a> · <a href="#59.29537,18.06288">Stockholm Globe City</a></p></section>
+            <section><h2><a href="#59.37715,17.84562">Kälvesta</a></h2></section>
+            <section><h2><a href="#59.29700,18.11405">Kärrtorp</a></h2></section>
+            <section><h2><a href="#59.40368,17.94847">Kista</a></h2></section>
+            <section><h2><a href="#59.33567,18.00373">Kristineberg</a></h2><p><a href="#59.33940,18.00842">Hornsberg</a></p></section>
+            <section><h2><a href="#59.33135,18.03997">Kungsholmen</a></h2></section>
+            <section><h2><a href="#59.28141,17.98416">Långbro</a></h2></section>
+            <section><h2><a href="#59.31574,18.04267">Långholmen</a></h2><p><a href="#59.31574,18.04265">Hornstull</a> <span class="parts">(<a href="#59.31593,18.04259">Zinkensdamm</a>)</span> · <a href="#59.32139,18.02829">Långholmen</a></p></section>
+            <section><h2><a href="#59.27017,17.98199">Långsjö</a></h2></section>
+            <section><h2><a href="#59.24025,18.11157">Larsboda</a></h2></section>
+            <section><h2><a href="#59.30669,18.02236">Liljeholmen</a></h2><p><a href="#59.30430,18.02729">Nybohov</a></p></section>
+            <section><h2><a href="#59.35989,17.96126">Lilla Alby</a></h2></section>
+            <section><h2><a href="#59.32434,18.00500">Lilla Essingen</a></h2></section>
+            <section><h2><a href="#59.29387,18.02745">Liseberg</a></h2></section>
+            <section><h2><a href="#59.38877,17.87806">Lunda</a></h2></section>
+            <section><h2><a href="#59.29766,17.95180">Mälarhöjden</a></h2></section>
+            <section><h2><a href="#59.32837,18.01816">Marieberg</a></h2></section>
+            <section><h2><a href="#59.36124,17.95043">Mariehäll</a></h2><p><a href="#59.36347,17.94832">Annedal</a> · <a href="#59.36716,17.94587">Hästhagen</a></p></section>
+            <section><h2><a href="#59.30163,17.99747">Midsommarkransen</a></h2></section>
+            <section><h2><a href="#59.37660,17.88029">Nälsta</a></h2></section>
+            <section><h2><a href="#59.32887,17.92292">Nockeby</a></h2></section>
+            <section><h2><a href="#59.33796,17.91352">Nockebyhov</a></h2></section>
+            <section><h2><a href="#59.34783,17.90447">Norra Ängby</a></h2></section>
+            <section><h2><a href="#59.36247,18.07123">Norra Djurgården</a></h2><p><a href="#59.36552,18.05651">Frescati</a> <span class="parts">(<a href="#59.37193,18.05358">Ekhagen</a>)</span> · <a href="#59.36422,18.09115">Lilla Skuggan</a> · <a href="#59.36758,18.07209">Norra Djurgården</a> <span class="parts">(<a href="#59.37180,18.06383">Lappkärrsberget</a>)</span></p></section>
+            <section><h2><a href="#59.33461,18.06250">Norrmalm</a></h2><p><a href="#59.33040,18.06457">Klara</a> · <a href="#59.33655,18.06473">Norrmalm</a> <span class="parts">(<a href="#59.33942,18.07169">Eriksberg</a>)</span> · <a href="#59.33114,18.07320">Sillhovet</a></p></section>
+            <section><h2><a href="#59.33005,17.93899">Olovslund</a></h2></section>
+            <section><h2><a href="#59.27254,18.03089">Örby</a></h2></section>
+            <section><h2><a href="#59.28073,18.02904">Örby slott</a></h2></section>
+            <section><h2><a href="#59.24801,18.13823">Orhem</a></h2></section>
+            <section><h2><a href="#59.28868,18.03481">Östberga</a></h2></section>
+            <section><h2><a href="#59.33639,18.08406">Östermalm</a></h2><p><a href="#59.34254,18.07474">Villastaden</a></p></section>
+            <section><h2><a href="#59.36153,17.88621">Råcksta</a></h2></section>
+            <section><h2><a href="#59.25404,18.03174">Rågsved</a></h2></section>
+            <section><h2><a href="#59.31832,18.02269">Reimersholme</a></h2><p><a href="#59.31542,18.03229">Bergsund</a></p></section>
+            <section><h2><a href="#59.34736,17.94387">Riksby</a></h2></section>
+            <section><h2><a href="#59.39032,17.92924">Rinkeby</a></h2><p><a href="#59.39156,17.91646">Sörgården</a> · <a href="#59.38218,17.93553">Vikingen</a></p></section>
+            <section><h2><a href="#59.28875,17.91115">Sätra</a></h2></section>
+            <section><h2><a href="#59.27652,17.89880">Skärholmen</a></h2></section>
+            <section><h2><a href="#59.26897,18.12043">Skarpnäcks gård</a></h2><p><a href="#59.26700,18.13318">Skarpnäcks gård</a> · <a href="#59.26585,18.10926">Skarpnäcksfältet</a></p></section>
+            <section><h2><a href="#59.32543,18.08402">Skeppsholmen</a></h2></section>
+            <section><h2><a href="#59.25502,18.11781">Sköndal</a></h2></section>
+            <section><h2><a href="#59.24055,18.18601">Skrubba</a></h2><p><a href="#59.24622,18.19583">Lindalen</a></p></section>
+            <section><h2><a href="#59.32047,17.96614">Smedslätten</a></h2></section>
+            <section><h2><a href="#59.26466,17.98247">Snättringe</a></h2></section>
+            <section><h2><a href="#59.31475,18.07170">Södermalm</a></h2><p><a href="#59.31036,18.06792">Helgalunden</a> · <a href="#59.30700,18.07876">Norra Hammarbyhamnen</a> · <a href="#59.31650,18.07125">Södermalm</a> · <a href="#59.31118,18.09060">SoFo</a> <span class="parts">(<a href="#59.31272,18.09953">Danvikstull</a>)</span></p></section>
+            <section><h2><a href="#59.34170,17.89716">Södra Ängby</a></h2></section>
+            <section><h2><a href="#59.30346,18.09554">Södra Hammarbyhamnen</a></h2><p><a href="#59.30230,18.09381">Hammarby</a> · <a href="#59.30514,18.10936">Hammarby Sjöstad</a> <span class="parts">(<a href="#59.31178,18.10483">Danviksklippan</a>)</span> · <a href="#59.30512,18.09629">Södra Hammarbyhamnen</a></p></section>
+            <section><h2><a href="#59.28402,18.00424">Solberga</a></h2></section>
+            <section><h2><a href="#59.37902,17.89848">Solhem</a></h2></section>
+            <section><h2><a href="#59.33543,18.01733">Stadshagen</a></h2><p><a href="#59.33971,18.01491">Karlberg</a></p></section>
+            <section><h2><a href="#59.32145,17.99171">Stora Essingen</a></h2></section>
+            <section><h2><a href="#59.33166,17.96161">Stora Mossen</a></h2></section>
+            <section><h2><a href="#59.27961,18.04914">Stureby</a></h2></section>
+            <section><h2><a href="#59.37221,17.91381">Sundby</a></h2><p><a href="#59.37545,17.92794">Batteriet</a></p></section>
+            <section><h2><a href="#59.26789,18.07087">Svedmyra</a></h2></section>
+            <section><h2><a href="#59.27033,18.08306">Tallkrogen</a></h2></section>
+            <section><h2><a href="#59.39289,17.90280">Tensta</a></h2><p><a href="#59.38508,17.90290">Solhöjden</a></p></section>
+            <section><h2><a href="#59.33741,17.98438">Traneberg</a></h2></section>
+            <section><h2><a href="#59.33806,17.96408">Ulvsunda</a></h2></section>
+            <section><h2><a href="#59.34666,17.96681">Ulvsunda industriområde</a></h2></section>
+            <section><h2><a href="#59.36774,17.87123">Vällingby</a></h2></section>
+            <section><h2><a href="#59.27498,17.87886">Vårberg</a></h2><p><a href="#59.27950,17.87959">Johannesdal</a></p></section>
+            <section><h2><a href="#59.34328,18.04405">Vasastaden</a></h2><p><a href="#59.33838,18.03789">Atlasområdet</a> · <a href="#59.34201,18.02844">Birkastan</a> · <a href="#59.34861,18.04074">Hagastaden</a> · <a href="#59.34381,18.03861">Röda bergen</a> · <a href="#59.33990,18.03311">Rörstrand</a> · <a href="#59.33904,18.04419">Sabbatsberg</a> · <a href="#59.34736,18.05778">Sibirien</a> · <a href="#59.34526,18.03091">Torsplan</a></p></section>
+            <section><h2><a href="#59.29494,18.01121">Västberga</a></h2></section>
+            <section><h2><a href="#59.29392,17.97035">Västertorp</a></h2></section>
+            <section><h2><a href="#59.37531,17.86233">Vinsta</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/helsinki-fi">Helsinki</a> · <a href="/neighborhoods/copenhagen-dk">Copenhagen</a> · <a href="/neighborhoods/vilnius-lt">Vilnius</a> · <a href="/neighborhoods/saint-petersburg-ru">Saint Petersburg</a> · <a href="/neighborhoods/hamburg-de">Hamburg</a> · <a href="/neighborhoods/berlin-de">Berlin</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

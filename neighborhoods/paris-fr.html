@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Paris Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 107 neighborhoods in Paris, France on one map, from Alésia to Vincennes. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/paris-fr" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Paris Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 107 neighborhoods in Paris, France on one map, from Alésia to Vincennes. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/paris-fr" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Paris</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Ile-de-France, France</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="2.22521,48.81558,2.4697,48.90216">
+        <p class="city-count">107 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 107, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#48.86575,2.32813">1st Arrondissement</a></h2></section>
+            <section><h2><a href="#48.86749,2.34773">2nd Arrondissement</a></h2><p><a href="#48.86918,2.33957">Rive Droite</a> · <a href="#48.86594,2.34928">Sentier</a></p></section>
+            <section><h2><a href="#48.86415,2.36220">3rd Arrondissement</a></h2><p><a href="#48.86415,2.36220">Le Marais</a> <span class="parts">(<a href="#48.86295,2.35362">Quartier de l&#39;Horloge</a>)</span></p></section>
+            <section><h2><a href="#48.85479,2.36347">4th Arrondissement</a></h2><p><a href="#48.85676,2.35816">Pletzl</a> <span class="parts">(<a href="#48.85916,2.35127">Beaubourg</a>, <a href="#48.84995,2.36615">Le Village Saint-Paul</a>)</span> · <a href="#48.86194,2.34617">Quartier des Halles</a></p></section>
+            <section><h2><a href="#48.84511,2.34977">5th Arrondissement</a></h2><p><a href="#48.84085,2.34052">Faubourg Saint-Jacques</a> · <a href="#48.84078,2.35422">Faubourg Saint-Marcel</a> · <a href="#48.84825,2.34776">Latin Quarter</a></p></section>
+            <section><h2><a href="#48.84738,2.32605">6th Arrondissement</a></h2><p><a href="#48.84698,2.32624">Montparnasse</a> · <a href="#48.84943,2.33676">Quartier de l&#39;Odéon</a> · <a href="#48.85569,2.33077">Saint-Germain-des-Prés</a></p></section>
+            <section><h2><a href="#48.85778,2.30203">7th Arrondissement</a></h2><p><a href="#48.85581,2.32315">Faubourg Saint-Germain</a> · <a href="#48.85802,2.30092">Gros-Caillou</a> · <a href="#48.85896,2.31627">Invalides</a></p></section>
+            <section><h2><a href="#48.87274,2.30393">8th Arrondissement</a></h2><p><a href="#48.87350,2.30846">Faubourg Saint-Honoré</a> · <a href="#48.87574,2.31776">Quartier de l&#39;Europe</a> · <a href="#48.86881,2.30173">Quartier des Champs-Élysées</a></p></section>
+            <section><h2><a href="#48.87868,2.34320">9th Arrondissement</a></h2><p><a href="#48.87355,2.34011">Faubourg Montmartre</a> · <a href="#48.87421,2.34529">Faubourg Poissonnière</a> · <a href="#48.87352,2.33152">Opéra</a> · <a href="#48.88215,2.33048">Quartier Pigalle</a> · <a href="#48.87872,2.33681">Quartier Saint-Georges</a></p></section>
+            <section><h2><a href="#48.87759,2.35953">10th Arrondissement</a></h2><p><a href="#48.88000,2.35624">Faubourg Saint-Denis</a> · <a href="#48.87399,2.37168">Faubourg Saint-Martin</a> <span class="parts">(<a href="#48.87404,2.37161">Grange aux Belles</a>)</span> · <a href="#48.87113,2.36214">République</a></p></section>
+            <section><h2><a href="#48.85564,2.38210">11th Arrondissement</a></h2><p><a href="#48.85478,2.37169">Bastille</a> · <a href="#48.86824,2.37659">Faubourg du Temple</a> · <a href="#48.85338,2.38972">Faubourg Saint-Antoine</a> · <a href="#48.86193,2.38064">Popincourt</a> · <a href="#48.84696,2.37260">Quinze-Vingts</a></p></section>
+            <section><h2><a href="#48.83112,2.43990">12th Arrondissement</a></h2><p><a href="#48.84000,2.40475">Bel-Air</a> · <a href="#48.84346,2.39397">Picpus</a> <span class="parts">(<a href="#48.84412,2.39272">Reuilly</a>)</span> · <a href="#48.84087,2.38046">Quartier de Bercy</a> <span class="parts">(<a href="#48.82990,2.39733">Valmy</a>)</span> · <a href="#48.82939,2.41291">Saint-Mandé</a> · <a href="#48.82632,2.45187">Saint-Maurice</a> <span class="parts">(<a href="#48.81867,2.46204">Joinville-le-Pont</a>, <a href="#48.81732,2.45418">Panoramis</a>)</span> · <a href="#48.84094,2.44343">Vincennes</a></p></section>
+            <section><h2><a href="#48.82701,2.36764">13th Arrondissement</a></h2><p><a href="#48.83333,2.34938">Croulebarbe</a> <span class="parts">(<a href="#48.83819,2.36610">Les Gobelins</a>)</span> · <a href="#48.82348,2.34670">Floral City</a> <span class="parts">(<a href="#48.82814,2.35328">Butte-aux-Cailles</a>, <a href="#48.83032,2.34253">Quartier de la Glacière</a>)</span> · <a href="#48.81801,2.34695">Gentilly</a> · <a href="#48.83183,2.37280">Paris Rive Gauche</a> · <a href="#48.82222,2.36587">Quartier Asiatique</a> · <a href="#48.82494,2.38611">Quartier Bruneseau</a></p></section>
+            <section><h2><a href="#48.83171,2.32010">14th Arrondissement</a></h2><p><a href="#48.82614,2.32415">Alésia</a> · <a href="#48.82428,2.31308">Montrouge</a> · <a href="#48.82118,2.33623">Parc-de-Montsouris</a> · <a href="#48.83069,2.33000">Petit-Montrouge</a> · <a href="#48.83071,2.31611">Plaisance</a></p></section>
+            <section><h2><a href="#48.83504,2.29724">15th Arrondissement</a></h2><p><a href="#48.84998,2.29177">Grenelle</a> · <a href="#48.84211,2.28148">Javel</a> <span class="parts">(<a href="#48.83192,2.27350">Cité des Frères Voisin</a>)</span> · <a href="#48.84245,2.31704">Rive Gauche</a> · <a href="#48.83610,2.29955">Vaugirard</a></p></section>
+            <section><h2><a href="#48.86070,2.24874">16th Arrondissement</a></h2><p><a href="#48.85648,2.25024">Auteuil</a> <span class="parts">(<a href="#48.84181,2.25687">hameau Boileau</a>, <a href="#48.86907,2.23171">Le Village Anglais</a>)</span> · <a href="#48.87944,2.29133">Les Ternes</a> <span class="parts">(<a href="#48.87807,2.28193">Villa des Ternes</a>)</span> · <a href="#48.86303,2.28071">Passy</a></p></section>
+            <section><h2><a href="#48.88707,2.30679">17th Arrondissement</a></h2><p><a href="#48.88480,2.30251">Plaine de Monceau</a> · <a href="#48.88512,2.31849">Quartier des Batignolles</a></p></section>
+            <section><h2><a href="#48.89293,2.35741">18th Arrondissement</a></h2><p><a href="#48.89617,2.34502">Clignancourt</a> · <a href="#48.89989,2.35497">Colline du crack</a> · <a href="#48.88877,2.35297">La Goutte d&#39;Or</a> · <a href="#48.89272,2.32424">Les Épinettes</a> · <a href="#48.88677,2.33946">Montmartre</a> <span class="parts">(<a href="#48.88464,2.34836">Barbès</a>, <a href="#48.88690,2.34862">Château Rouge</a>)</span> · <a href="#48.89244,2.36147">Quartier de la Chapelle</a></p></section>
+            <section><h2><a href="#48.88924,2.38228">19th Arrondissement</a></h2><p><a href="#48.88394,2.39288">Le Pré-Saint-Gervais</a> · <a href="#48.89438,2.38308">Quartier de la Villette</a></p></section>
+            <section><h2><a href="#48.85808,2.40384">20th Arrondissement</a></h2><p><a href="#48.86822,2.40792">Bagnolet</a> <span class="parts">(<a href="#48.86819,2.40549">Campagne à Paris</a>)</span> · <a href="#48.87035,2.38308">Belleville</a> · <a href="#48.85798,2.40197">Charonne</a> <span class="parts">(<a href="#48.85879,2.40660">Saint-Blaise</a>)</span> · <a href="#48.87082,2.39590">Ménilmontant</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/london-gb">London</a> · <a href="/neighborhoods/rotterdam-nl">Rotterdam</a> · <a href="/neighborhoods/cologne-de">Cologne</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a> · <a href="/neighborhoods/amsterdam-nl">Amsterdam</a> · <a href="/neighborhoods/frankfurt-de">Frankfurt</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

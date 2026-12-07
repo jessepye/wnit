@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tampa Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 307 neighborhoods in Tampa, Florida on one map, from Aberdeen on Glen to Zambito. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/tampa-fl" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Tampa Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 307 neighborhoods in Tampa, Florida on one map, from Aberdeen on Glen to Zambito. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/tampa-fl" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Tampa</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Florida, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-82.64852,27.82136,-82.26434,28.17135">
+        <p class="city-count">307 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 307, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#27.88777,-82.48882">Ballast Point</a></h2><p><a href="#27.86591,-82.49104">Bayhaven</a> · <a href="#27.86783,-82.49311">Bayshore Reserve</a> · <a href="#27.87115,-82.49268">Fosterville</a> · <a href="#27.86832,-82.49078">MacDill Estates</a> · <a href="#27.86935,-82.49329">Meadowlawn</a> · <a href="#27.87013,-82.48993">Northpointe at Bayshore</a> · <a href="#27.87315,-82.49007">Old Bayshore Point</a></p></section>
+            <section><h2><a href="#27.90027,-82.49631">Bayshore Beautiful</a></h2></section>
+            <section><h2><a href="#27.90309,-82.52488">Bayside West</a></h2><p><a href="#27.90578,-82.52093">Anita</a></p></section>
+            <section><h2><a href="#27.93919,-82.52166">Beach Park</a></h2><p><a href="#27.94342,-82.52588">Beans</a> · <a href="#27.94384,-82.52912">Hesperides</a> · <a href="#27.94525,-82.53246">West View</a></p></section>
+            <section><h2><a href="#27.96880,-82.39743">Beasley</a></h2></section>
+            <section><h2><a href="#27.91199,-82.52163">Belmar Gardens</a></h2></section>
+            <section><h2><a href="#27.94117,-82.49952">Bon Air</a></h2><p><a href="#27.93932,-82.49749">Aberdeen on Glen</a></p></section>
+            <section><h2><a href="#28.16064,-82.28416">Branchton</a></h2></section>
+            <section><h2><a href="#27.95883,-82.51180">Carver City</a></h2><p><a href="#27.95423,-82.51023">Belvedere Park</a> · <a href="#27.95241,-82.52801">Cloverdale</a> · <a href="#27.96195,-82.51512">Cornerstone Plaza</a> · <a href="#27.95450,-82.51835">Cypress Estates</a> · <a href="#27.94806,-82.53207">East View</a> · <a href="#27.95709,-82.52779">Eleanor Villas</a> · <a href="#27.95149,-82.52300">Entrada</a> · <a href="#27.95789,-82.51679">Forest Heights</a> · <a href="#27.94919,-82.53304">Gray Terrace</a> · <a href="#27.96323,-82.50974">Lincoln Gardens</a> · <a href="#27.95380,-82.53913">Paradise</a> · <a href="#27.94966,-82.52798">Tampania</a> · <a href="#27.95835,-82.51473">Triangle Heights</a> · <a href="#27.95981,-82.51635">Villa Sonoma at International Plaza</a> · <a href="#27.95127,-82.52519">White Estates</a></p></section>
+            <section><h2><a href="#27.94927,-82.44849">Channelside</a></h2><p><a href="#27.95310,-82.44800">Cairo</a> · <a href="#27.94431,-82.45004">Chamberlins</a> · <a href="#27.95330,-82.44618">Estuary</a> · <a href="#27.94266,-82.45300">Wilhelmina</a></p></section>
+            <section><h2><a href="#27.97773,-82.43014">College Hill</a></h2></section>
+            <section><h2><a href="#28.13583,-82.30233">Cory Lake Isles</a></h2></section>
+            <section><h2><a href="#27.94107,-82.48427">Courier City</a></h2><p><a href="#27.94350,-82.48656">Arrawana Park</a></p></section>
+            <section><h2><a href="#27.92893,-82.51616">Culbreath</a></h2></section>
+            <section><h2><a href="#27.91798,-82.45451">Davis Island</a></h2><p><a href="#27.91798,-82.45451">Davis Island</a> · <a href="#27.93070,-82.45659">Davis Islands</a></p></section>
+            <section><h2><a href="#27.95145,-82.45721">Downtown</a></h2><p><a href="#27.95244,-82.46206">Clarkes</a></p></section>
+            <section><h2><a href="#27.98776,-82.51280">Drew Park</a></h2><p><a href="#27.99793,-82.50822">West Park Estates</a></p></section>
+            <section><h2><a href="#27.98862,-82.43326">East Tampa</a></h2><p><a href="#27.98768,-82.42137">Belmont Heights</a> <span class="parts">(<a href="#27.98516,-82.41829">Altamira Heights</a>, <a href="#27.99012,-82.41565">Miranda</a>, <a href="#27.99265,-82.41726">Shadowlawn Village</a>, <a href="#27.99425,-82.42029">Tulsa Heights</a>, <a href="#27.99452,-82.42783">West Rosedale</a>)</span> · <a href="#27.97198,-82.42149">East Tampa</a> <span class="parts">(<a href="#27.96648,-82.44160">Fiorito</a>, <a href="#27.96918,-82.41850">Vedado</a>)</span> · <a href="#27.98780,-82.44647">Southeast Seminole Heights</a> <span class="parts">(<a href="#27.99472,-82.44908">Aurora</a>, <a href="#27.99565,-82.44898">Dyal</a>, <a href="#27.98438,-82.43149">Hampshire Park</a>, <a href="#27.99517,-82.44402">Sperry</a>, <a href="#27.99500,-82.43969">Sperry Grove Estates</a>, <a href="#27.99109,-82.43884">Tampa Gardens</a>, <a href="#27.99318,-82.44560">Turner</a>, <a href="#27.99384,-82.43724">Vick</a>, <a href="#27.99361,-82.44198">Wagner Place</a>, <a href="#27.99304,-82.45244">Witchmere</a>)</span></p></section>
+            <section><h2><a href="#27.95935,-82.40879">East Ybor</a></h2><p><a href="#27.96397,-82.41740">Alma Heights</a> · <a href="#27.95764,-82.42817">Archer</a> · <a href="#27.96651,-82.40280">Capitano</a> · <a href="#27.96294,-82.41578">Darcy</a> · <a href="#27.96165,-82.42030">East Bay</a> · <a href="#27.95627,-82.42068">East Bay Park</a> · <a href="#27.95744,-82.42418">El Valle de Tampa</a> · <a href="#27.96171,-82.40854">Enterprise</a> · <a href="#27.96417,-82.42842">Futchs</a> · <a href="#27.96326,-82.42444">Jochumsen</a> · <a href="#27.96551,-82.40429">Maudot Village</a> · <a href="#27.95639,-82.40651">Mills</a> · <a href="#27.96371,-82.41079">Rosalie</a> · <a href="#27.96366,-82.41299">Tyner</a> · <a href="#27.96453,-82.40648">Wallis</a> · <a href="#27.96120,-82.41658">Whitesburg</a> · <a href="#27.96443,-82.41533">Wilsons</a></p></section>
+            <section><h2><a href="#27.90209,-82.51108">Fairoaks</a></h2><p><a href="#27.89553,-82.50931">Al Mar</a></p></section>
+            <section><h2><a href="#27.97356,-82.39885">Florence</a></h2></section>
+            <section><h2><a href="#28.04456,-82.46665">Forest Hills</a></h2><p><a href="#28.05057,-82.47792">Armenia Acres</a> · <a href="#28.03778,-82.48044">Armenia Heights</a> · <a href="#28.03578,-82.48424">Goldstein</a></p></section>
+            <section><h2><a href="#27.88583,-82.50298">Gandy-Sun Bay South</a></h2><p><a href="#27.88147,-82.51241">Alta Vista Tracts</a> · <a href="#27.87432,-82.51883">Manors at Manhattan</a> · <a href="#27.87413,-82.50974">Monnette</a></p></section>
+            <section><h2><a href="#27.93027,-82.50068">Golf View</a></h2></section>
+            <section><h2><a href="#27.97875,-82.39855">Grant Park</a></h2></section>
+            <section><h2><a href="#27.93692,-82.45094">Harbour Island</a></h2></section>
+            <section><h2><a href="#27.97244,-82.40797">Highland Pines</a></h2></section>
+            <section><h2><a href="#28.13604,-82.34746">Hunters Green</a></h2><p><a href="#28.13541,-82.32479">Arbor Greene</a></p></section>
+            <section><h2><a href="#27.86942,-82.50126">Interbay</a></h2><p><a href="#27.87694,-82.49619">Allerton Park</a> · <a href="#27.87066,-82.49955">Crescent Park</a> · <a href="#27.86703,-82.49738">Peninsula Heights</a> · <a href="#27.86704,-82.50956">Pinewood</a></p></section>
+            <section><h2><a href="#27.99973,-82.42738">Live Oaks Square</a></h2><p><a href="#28.00193,-82.41708">Mora</a> · <a href="#28.00152,-82.42400">North Oak Heights</a> · <a href="#27.99976,-82.43056">Oak Heights</a> · <a href="#28.00202,-82.42107">Oakhurst</a> · <a href="#27.99750,-82.42338">Oakland Park</a> · <a href="#28.00055,-82.41504">Sunray Hills</a></p></section>
+            <section><h2><a href="#28.02451,-82.47388">Lowry Park Central</a></h2><p><a href="#28.01730,-82.47884">Almima</a> · <a href="#28.02354,-82.48531">Armenia Court</a> · <a href="#28.01418,-82.46859">Hillsborough River Estates</a></p></section>
+            <section><h2><a href="#27.84527,-82.50025">Macdill Afb Area</a></h2><p><a href="#27.84527,-82.50025">Port Tampa Communities</a></p></section>
+            <section><h2><a href="#28.14603,-82.30049">New Tampa</a></h2></section>
+            <section><h2><a href="#27.94851,-82.50981">North Bon Air</a></h2><p><a href="#27.94566,-82.51293">Chandler</a> · <a href="#27.94779,-82.51147">Rosedale North</a></p></section>
+            <section><h2><a href="#27.94286,-82.46648">North Hyde Park</a></h2><p><a href="#27.93660,-82.47344">Hyde Park</a> · <a href="#27.94580,-82.46752">North Hyde Park</a> <span class="parts">(<a href="#27.94308,-82.46151">Riverside</a>)</span></p></section>
+            <section><h2><a href="#28.04503,-82.44885">North Tampa</a></h2></section>
+            <section><h2><a href="#27.99833,-82.41174">Northeast</a></h2><p><a href="#27.99821,-82.40363">Betty Jean Heights</a> · <a href="#27.99725,-82.40721">Funks Home Park</a> · <a href="#28.00010,-82.41311">Georgia Terrace</a> · <a href="#27.99878,-82.40884">Northview Terrace</a> · <a href="#27.99728,-82.41140">Powhatan Hills</a></p></section>
+            <section><h2><a href="#27.96513,-82.49559">Northeast Macfarlane</a></h2><p><a href="#27.96780,-82.49189">Macfarlane Park</a> · <a href="#27.95984,-82.50021">Northeast Macfarlane</a></p></section>
+            <section><h2><a href="#27.98745,-82.40802">Northview Hills</a></h2><p><a href="#27.99286,-82.41148">Galloway Heights</a> · <a href="#27.99520,-82.40744">Hillsborough Heights East</a></p></section>
+            <section><h2><a href="#27.95057,-82.49292">Oakford Park</a></h2><p><a href="#27.94848,-82.50103">Oakford</a> <span class="parts">(<a href="#27.94911,-82.49637">Barmac</a>, <a href="#27.94787,-82.49637">Fairview</a>, <a href="#27.95033,-82.49584">Harding</a>, <a href="#27.95087,-82.49987">Lamb</a>, <a href="#27.94913,-82.49843">Lincoln</a>, <a href="#27.95033,-82.49687">Lincoln Square</a>, <a href="#27.94790,-82.49875">Lincoln Terrace</a>, <a href="#27.94791,-82.50052">Masons</a>, <a href="#27.95150,-82.49636">Matanzas Park</a>, <a href="#27.95028,-82.49801">McCallum Park</a>, <a href="#27.95037,-82.50354">Midwest</a>, <a href="#27.94635,-82.49837">Oriole</a>, <a href="#27.95367,-82.50323">Palermo</a>, <a href="#27.94669,-82.50370">Palmere</a>, <a href="#27.94541,-82.49599">Roland Place</a>, <a href="#27.94634,-82.49688">Whittemore</a>, <a href="#27.94592,-82.49431">Wood Lynne</a>, <a href="#27.95030,-82.49429">Yalaha</a>)</span> · <a href="#27.95298,-82.48893">West Tampa</a> <span class="parts">(<a href="#27.95594,-82.50067">Belvedere Acres</a>)</span></p></section>
+            <section><h2><a href="#28.00423,-82.44384">Old Seminol Heights</a></h2><p><a href="#27.99978,-82.44946">Hampton Terrace</a> <span class="parts">(<a href="#28.00198,-82.44533">Alta Vista</a>, <a href="#27.99732,-82.45239">East Suwanee Heights</a>, <a href="#27.99747,-82.44954">Powhatan Heights</a>)</span> · <a href="#28.00889,-82.44497">Old Seminol Heights</a> <span class="parts">(<a href="#28.00427,-82.43679">Altamonte Heights</a>, <a href="#28.00180,-82.44050">Arrand Heights</a>, <a href="#27.99747,-82.43628">Marie</a>, <a href="#27.99794,-82.44085">Tripoli Place</a>)</span></p></section>
+            <section><h2><a href="#27.96142,-82.47909">Old West Tampa</a></h2><p><a href="#27.96855,-82.48275">Bowman Heights</a> <span class="parts">(<a href="#27.96697,-82.47696">Michigan Park</a>, <a href="#27.96855,-82.48275">West Tampa Heights</a>)</span> · <a href="#27.96147,-82.47917">Old West Tampa</a> <span class="parts">(<a href="#27.95813,-82.46650">Cartagena</a>)</span></p></section>
+            <section><h2><a href="#27.95830,-82.38080">Orient Park</a></h2><p><a href="#27.95830,-82.38080">Dixie Farms</a> <span class="parts">(<a href="#27.94942,-82.39808">Tampa Springs Estates</a>)</span></p></section>
+            <section><h2><a href="#27.92063,-82.49748">Palma Ceia</a></h2></section>
+            <section><h2><a href="#27.92845,-82.50998">Palma Ceia West</a></h2></section>
+            <section><h2><a href="#27.92324,-82.43593">Palmetto Beach</a></h2><p><a href="#27.95374,-82.42941">Albion</a></p></section>
+            <section><h2><a href="#27.93402,-82.48815">Parkland Estates</a></h2><p><a href="#27.93606,-82.48197">Amelia</a></p></section>
+            <section><h2><a href="#27.99209,-82.49700">Plaza Terrace</a></h2><p><a href="#27.99793,-82.49825">Al Dana Park</a> · <a href="#27.99445,-82.49080">Avondale</a> · <a href="#27.97772,-82.50071">Fair Ground Farms</a> · <a href="#27.99328,-82.49603">Homelands</a> · <a href="#27.99805,-82.49061">Larchmont</a></p></section>
+            <section><h2><a href="#27.99401,-82.62163">Point at Mobbly Bay</a></h2></section>
+            <section><h2><a href="#27.86027,-82.52817">Port Tampa</a></h2></section>
+            <section><h2><a href="#27.88975,-82.51743">Rattlesnake</a></h2><p><a href="#27.88734,-82.51961">Arlene Manor</a></p></section>
+            <section><h2><a href="#27.96484,-82.46998">Ridgewood Park</a></h2></section>
+            <section><h2><a href="#28.01862,-82.42713">River Grove</a></h2></section>
+            <section><h2><a href="#28.00542,-82.47935">Riverside</a></h2><p><a href="#28.00697,-82.47525">Riverbend</a> <span class="parts">(<a href="#28.00575,-82.47253">Gilberts</a>, <a href="#28.00905,-82.47423">Marco</a>, <a href="#27.99729,-82.47419">Riverside Estates</a>, <a href="#28.00868,-82.46548">Riverside West</a>, <a href="#28.00694,-82.47196">Riviera</a>, <a href="#28.00872,-82.46956">Willow Pines</a>)</span> · <a href="#27.99965,-82.48151">Riverside</a> <span class="parts">(<a href="#27.99910,-82.48506">Armenia Terrace</a>)</span></p></section>
+            <section><h2><a href="#27.97361,-82.47354">Riverside Heights</a></h2><p><a href="#27.97779,-82.47535">Crabcake</a> · <a href="#27.97279,-82.47822">River Heights</a> · <a href="#27.97079,-82.47852">Rivere</a> · <a href="#27.97246,-82.48030">Riverwoods</a> · <a href="#27.96953,-82.47281">Suburb Royal</a></p></section>
+            <section><h2><a href="#28.00248,-82.46024">Seminol Heights</a></h2><p><a href="#27.99869,-82.46622">Bettis</a> · <a href="#28.00097,-82.46996">Cartertown</a> · <a href="#28.00064,-82.46223">Catherine City</a> · <a href="#28.00631,-82.46379">Curlin Place</a> · <a href="#28.00289,-82.46085">Edwards</a> · <a href="#28.01291,-82.45705">Florida Avenue Heights</a> · <a href="#28.00870,-82.46055">Hiawatha Highlands</a> · <a href="#28.00246,-82.46810">Idlewild on the Hillsborough</a> · <a href="#28.00096,-82.46606">Kenilworth Grove</a> · <a href="#28.00289,-82.46355">Norris</a> · <a href="#28.01736,-82.46196">Poinsettia Park</a> · <a href="#27.99725,-82.46455">Rose</a> · <a href="#27.99839,-82.45642">Suwanee Heights</a> · <a href="#28.00971,-82.46287">Tuxedo Springs</a> · <a href="#27.99796,-82.46150">West Suwanee Heights</a> · <a href="#28.00635,-82.45647">Woodcleft</a></p></section>
+            <section><h2><a href="#27.98752,-82.46050">South Seminol Heights</a></h2><p><a href="#27.99301,-82.45720">Rivercrest</a> <span class="parts">(<a href="#27.99514,-82.45426">Seminole Heights East</a>, <a href="#27.99244,-82.45734">Seminole Heights of North Tampa</a>)</span> · <a href="#27.98516,-82.45789">South Seminol Heights</a> · <a href="#27.98529,-82.46617">South Seminole Heights</a> <span class="parts">(<a href="#27.98334,-82.46554">Alice Heights</a>, <a href="#27.98319,-82.47128">River Haven</a>, <a href="#27.98245,-82.46864">Roslyn Homes</a>, <a href="#27.98714,-82.46595">Spring Heights</a>)</span></p></section>
+            <section><h2><a href="#28.02572,-82.44331">Sulphur Springs</a></h2></section>
+            <section><h2><a href="#27.92456,-82.52395">Sunset Park</a></h2><p><a href="#27.92113,-82.52960">Sunset Beach</a></p></section>
+            <section><h2><a href="#27.93853,-82.50990">Swann Estates</a></h2><p><a href="#27.94303,-82.51000">Anadell</a> · <a href="#27.93852,-82.51201">Andrea</a></p></section>
+            <section><h2><a href="#27.96650,-82.46059">Tampa Heights</a></h2><p><a href="#27.97577,-82.45831">Arlington Heights</a> · <a href="#27.98028,-82.46232">Arlington Heights North</a> · <a href="#27.97662,-82.46560">Arlington Heights West</a> · <a href="#27.96497,-82.46560">Courtney Place</a> · <a href="#27.96128,-82.46724">Dills</a> · <a href="#27.96163,-82.46289">Mathews Place</a> · <a href="#27.95883,-82.45768">Oakridge</a></p></section>
+            <section><h2><a href="#27.97030,-82.53181">Tampa International Airport Area</a></h2><p><a href="#27.97668,-82.55588">Dana Shores</a> · <a href="#27.97907,-82.54982">Pelican Island</a> · <a href="#27.97031,-82.53187">West Shore Estates</a></p></section>
+            <section><h2><a href="#28.09639,-82.38802">Tampa Palms</a></h2><p><a href="#28.06922,-82.36686">Preserve at Fletcher Avenue</a> · <a href="#28.07541,-82.36175">The Arbors at Fletcher Island</a> · <a href="#28.10738,-82.39212">Vieux Carre</a> · <a href="#28.06882,-82.35902">Wetherington</a></p></section>
+            <section><h2><a href="#27.92611,-82.48549">Tampa-Bayshore Gardens</a></h2></section>
+            <section><h2><a href="#28.02680,-82.41301">Temple Crest</a></h2><p><a href="#28.01373,-82.41823">Altos Verdes</a> · <a href="#28.02726,-82.41037">Temple Crest</a></p></section>
+            <section><h2><a href="#28.04700,-82.41183">Temple Park</a></h2></section>
+            <section><h2><a href="#27.95396,-82.54602">The Reserve of Old Tampa Bay</a></h2></section>
+            <section><h2><a href="#28.04749,-82.43453">University Square</a></h2></section>
+            <section><h2><a href="#27.91502,-82.51074">Virginia Park</a></h2></section>
+            <section><h2><a href="#27.98852,-82.48038">Wellswood</a></h2><p><a href="#27.98471,-82.48624">Armenia Estates</a> · <a href="#27.99095,-82.48653">Armenia Gardens</a> · <a href="#27.99757,-82.48717">Bour Lands</a> · <a href="#27.99462,-82.48765">Habana Court North</a> · <a href="#27.99433,-82.48447">Hepp Heights</a> · <a href="#27.99269,-82.46915">Lamont</a> · <a href="#27.99285,-82.48664">Lamour Court</a> · <a href="#27.99323,-82.47568">Mendenhall Terrace</a> · <a href="#27.97853,-82.48577">Princess Park</a> · <a href="#27.98126,-82.48000">Richardsons Village</a> · <a href="#27.98780,-82.47350">Rivershores</a> · <a href="#27.99385,-82.48092">Zambito</a></p></section>
+            <section><h2><a href="#28.13763,-82.37250">West Meadows</a></h2><p><a href="#28.14962,-82.35907">Pebble Creek</a> <span class="parts">(<a href="#28.15776,-82.36401">Hammocks</a>, <a href="#28.14968,-82.35907">Trout Creek Commons</a>)</span> · <a href="#28.13916,-82.37347">West Meadows</a> <span class="parts">(<a href="#28.16378,-82.37209">Club Manor East of Grand Hampton</a>, <a href="#28.16134,-82.38327">Grand Hampton</a>, <a href="#28.13180,-82.37694">Highwoods Preserve</a>, <a href="#28.13602,-82.36790">Richmond Place</a>, <a href="#28.14388,-82.37136">Stone Ridge at Highwoods Preserve</a>)</span></p></section>
+            <section><h2><a href="#27.95301,-82.47305">West Riverfront</a></h2></section>
+            <section><h2><a href="#27.94778,-82.51750">West Shore Palms</a></h2><p><a href="#27.94965,-82.52137">Ad Mer</a> · <a href="#27.94742,-82.51909">Beverly Park</a> · <a href="#27.94901,-82.51701">Hanan Estates</a> · <a href="#27.94699,-82.52560">Hanan Park</a> · <a href="#27.94568,-82.51908">Manhattan</a> · <a href="#27.94886,-82.53007">Ownby</a> · <a href="#27.94742,-82.52113">The Borghese Villas at Westshore</a></p></section>
+            <section><h2><a href="#28.00699,-82.43058">Woodland Terrace</a></h2></section>
+            <section><h2><a href="#27.96095,-82.44568">Ybor City</a></h2><p><a href="#27.97667,-82.44832">Alameda</a> · <a href="#27.96411,-82.43925">La Casa</a> · <a href="#27.96282,-82.44890">Morey Heights</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/orlando-fl">Orlando</a> · <a href="/neighborhoods/havana-cu">Havana</a> · <a href="/neighborhoods/new-orleans-la">New Orleans</a> · <a href="/neighborhoods/charlotte-nc">Charlotte</a> · <a href="/neighborhoods/nashville-tn">Nashville</a> · <a href="/neighborhoods/memphis-tn">Memphis</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

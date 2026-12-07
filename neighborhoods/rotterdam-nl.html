@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Rotterdam Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 135 neighborhoods in Rotterdam, Netherlands on one map, from Afrikaanderwijk to Zwansnesse. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/rotterdam-nl" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Rotterdam Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 135 neighborhoods in Rotterdam, Netherlands on one map, from Afrikaanderwijk to Zwansnesse. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/rotterdam-nl" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Rotterdam</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">South Holland, Netherlands</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="4.37931,51.86167,4.60181,51.99427">
+        <p class="city-count">135 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 135, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#51.87239,4.46568">Charlois</a></h2><p><a href="#51.88861,4.48022">Carnisserbuurt</a> <span class="parts">(<a href="#51.88645,4.48840">Zuidplein</a>)</span> · <a href="#51.88166,4.47902">Charlois</a> · <a href="#51.87533,4.41936">Heijplaat</a> <span class="parts">(<a href="#51.89434,4.40267">Quarantaine-Inrichting</a>)</span> · <a href="#51.89991,4.47907">Katendrecht</a> · <a href="#51.90443,4.49479">Kop van Zuid</a> · <a href="#51.89058,4.49161">Millinxbuurt</a> · <a href="#51.89039,4.46722">Oud-Charlois</a> · <a href="#51.89267,4.48466">Tarwewijk</a> · <a href="#51.88641,4.50018">Vreewijk</a> <span class="parts">(<a href="#51.88445,4.49815">De Vaan</a>, <a href="#51.88841,4.50337">De Valkenier</a>, <a href="#51.88483,4.50350">Het Zuiderhof</a>, <a href="#51.88895,4.49898">Landbouwbuurt</a>)</span> · <a href="#51.87331,4.44253">Wielewaal</a> · <a href="#51.87403,4.49993">Zuidwijk</a> <span class="parts">(<a href="#51.87276,4.50590">Burgen</a>, <a href="#51.87135,4.48696">Hoeken</a>, <a href="#51.87706,4.49896">Horsten</a>, <a href="#51.87579,4.49215">Kampen</a>, <a href="#51.87528,4.48094">Lo&#39;s</a>, <a href="#51.87508,4.48663">Steinen</a>, <a href="#51.86621,4.46988">Tiengemeten Midden</a>, <a href="#51.86842,4.48137">Velden</a>, <a href="#51.87092,4.49241">Voordes/Rodes</a>)</span></p></section>
+            <section><h2><a href="#51.93954,4.49411">Crooswijk</a></h2><p><a href="#51.93952,4.49418">Crooswijk</a> <span class="parts">(<a href="#51.94223,4.49909">Nieuw Kralingen</a>, <a href="#51.93811,4.49169">Nieuw-Crooswijk</a>, <a href="#51.93228,4.48897">Oud Crooswijk</a>)</span> · <a href="#51.92718,4.49142">Rubroek</a></p></section>
+            <section><h2><a href="#51.91209,4.43295">Delfshaven</a></h2><p><a href="#51.90960,4.44337">Bospolder</a> · <a href="#51.90957,4.43939">Bospolder-Tussendijken</a> · <a href="#51.90605,4.44991">Delfshaven</a> · <a href="#51.90630,4.46964">Lloydkwartier</a> · <a href="#51.91330,4.46006">Middelland</a> · <a href="#51.90893,4.42608">Nieuw-Mathenesse</a> · <a href="#51.91678,4.44949">Nieuwe Westen</a> · <a href="#51.91720,4.42028">Oud-Mathenesse</a> · <a href="#51.90469,4.44012">Schiemond</a> · <a href="#51.91925,4.43315">Spangen</a> · <a href="#51.91390,4.44253">Tussendijken</a> · <a href="#51.91522,4.42705">Witte Dorp</a></p></section>
+            <section><h2><a href="#51.89902,4.50572">Feijenoord</a></h2><p><a href="#51.90131,4.50126">Afrikaanderwijk</a> <span class="parts">(<a href="#51.90006,4.50748">Tweebosbuurt</a>, <a href="#51.90787,4.49091">Wilhelminapier</a>)</span> · <a href="#51.89580,4.50067">Bloemhof</a> · <a href="#51.89798,4.54273">De Veranda</a> · <a href="#51.91146,4.50667">Feijenoord</a> · <a href="#51.89456,4.51286">Hillesluis</a> · <a href="#51.89203,4.50529">Kiefhoek</a> · <a href="#51.90847,4.50294">Kop van Zuid-Entrepot</a> · <a href="#51.91518,4.49808">Noordereiland</a></p></section>
+            <section><h2><a href="#51.88307,4.53509">IJsselmonde</a></h2><p><a href="#51.89649,4.56706">Beverwaard</a> · <a href="#51.89054,4.55399">Groenenhagen-Tuinenhoven</a> · <a href="#51.88384,4.54366">Groot-IJsselmonde</a> · <a href="#51.87600,4.53441">Homerusbuurt</a> <span class="parts">(<a href="#51.87029,4.52934">Pascalkwartier</a>)</span> · <a href="#51.87846,4.54389">Hordijkerveld</a> · <a href="#51.88574,4.53841">IJsselmonde</a> · <a href="#51.88068,4.51227">Karl Marxbuurt</a> <span class="parts">(<a href="#51.88280,4.50743">Buurt Negen</a>)</span> · <a href="#51.88353,4.53265">Kreekhuizen</a> · <a href="#51.87807,4.52015">Lombardijen</a> · <a href="#51.87271,4.51904">Molièrebuurt</a> · <a href="#51.90056,4.54074">Oud-IJsselmonde</a> · <a href="#51.88114,4.55697">Reyeroord</a> · <a href="#51.89839,4.55140">Sagenbuurt</a> · <a href="#51.88631,4.51898">Smeetsland</a> <span class="parts">(<a href="#51.88593,4.51858">Dalenbuurt</a>, <a href="#51.88916,4.51100">De Vlieger</a>)</span> · <a href="#51.89019,4.53415">Sportdorp</a> · <a href="#51.88056,4.52482">Zenobuurt</a> · <a href="#51.89430,4.54203">Zomerland</a></p></section>
+            <section><h2><a href="#51.92259,4.52477">Kralingen</a></h2><p><a href="#51.91041,4.52789">De Esch</a> · <a href="#51.93048,4.52957">Kralingen</a> <span class="parts">(<a href="#51.92220,4.52039">Kralingen Oost</a>)</span> · <a href="#51.91197,4.55428">Kralingseveer</a> · <a href="#51.90925,4.54951">Rivium</a> · <a href="#51.91956,4.51261">Struisenburg</a></p></section>
+            <section><h2><a href="#51.95603,4.42327">Overschie</a></h2><p><a href="#51.92637,4.44209">Kleinpolder</a> <span class="parts">(<a href="#51.92651,4.44216">Blijdorpse polder</a>, <a href="#51.93311,4.42746">Kleinpolder-West</a>)</span> · <a href="#51.95485,4.39829">Overschie</a> · <a href="#51.93347,4.41376">Spaanse Polder</a> · <a href="#51.95346,4.44051">Zestienhoven</a> <span class="parts">(<a href="#51.93552,4.44026">Kleinpolder-Oost</a>, <a href="#51.94889,4.42939">Landzicht</a>, <a href="#51.94296,4.45411">Park 16Hoven</a>)</span></p></section>
+            <section><h2><a href="#51.95724,4.54262">Prins Alexander</a></h2><p><a href="#51.92578,4.55739">&#39;s-Gravenland</a> · <a href="#51.91668,4.53720">Fascinatio</a> · <a href="#51.94424,4.53635">Het Lage Land</a> · <a href="#51.98309,4.58838">Nesselande</a> <span class="parts">(<a href="#51.98156,4.58248">Newport Nesselande</a>, <a href="#51.97534,4.58429">Strand Noord</a>)</span> · <a href="#51.95931,4.54513">Ommoord</a> <span class="parts">(<a href="#51.96507,4.55241">Baersmeer</a>, <a href="#51.96073,4.53523">Boekholt</a>, <a href="#51.96705,4.53914">Hoogerbrugge</a>, <a href="#51.96788,4.55233">Keizershof</a>, <a href="#51.95507,4.53662">Machielencamp</a>, <a href="#51.96228,4.54162">Romeijnshof</a>, <a href="#51.95710,4.54635">Willekenscamp</a>, <a href="#51.95743,4.55565">Zwansnesse</a>)</span> · <a href="#51.94528,4.56303">Oosterflank</a> · <a href="#51.94695,4.55281">Prins Alexander</a> · <a href="#51.93354,4.54634">Prinsenland</a> · <a href="#51.95277,4.52254">Terbregge</a> <span class="parts">(<a href="#51.95228,4.52091">Nieuw-Terbregge</a>)</span> · <a href="#51.95976,4.52645">Varenbuurt</a> · <a href="#51.96534,4.56791">Zevenkamp</a> <span class="parts">(<a href="#51.96353,4.55912">Buitenlust</a>)</span></p></section>
+            <section><h2><a href="#51.91812,4.47434">Rotterdam Centrum</a></h2><p><a href="#51.91787,4.48380">Cool district</a> · <a href="#51.91338,4.47392">Dijkzigt</a> · <a href="#51.91771,4.46771">Oude Westen</a> <span class="parts">(<a href="#51.92170,4.46942">Chinatown</a>)</span> · <a href="#51.91993,4.47611">Rotterdam Centrum</a> · <a href="#51.91019,4.47999">Scheepvaartkwartier</a> · <a href="#51.92179,4.48491">Stadsdriehoek</a> <span class="parts">(<a href="#51.92270,4.49222">Hoogkwartier</a>)</span></p></section>
+            <section><h2><a href="#51.93171,4.46983">Rotterdam-Noord</a></h2><p><a href="#51.92919,4.47669">Agniesebuurt</a> · <a href="#51.93501,4.46166">Bergpolder</a> · <a href="#51.92725,4.45441">Blijdorp</a> · <a href="#51.92138,4.44823">C.S. kwartier</a> · <a href="#51.93768,4.47432">Liskwartier</a> · <a href="#51.93503,4.48288">Oude Noorden</a> · <a href="#51.92855,4.46581">Provenierswijk</a> · <a href="#51.93374,4.47098">Rotterdam-Noord</a></p></section>
+            <section><h2><a href="#51.95281,4.47476">Schiebroek</a></h2><p><a href="#51.96626,4.48382">110-Morgen</a> · <a href="#51.95823,4.49011">Hillegersberg</a> · <a href="#51.94515,4.47110">Kleiwegkwartier</a> · <a href="#51.95903,4.50784">Molenlaankwartier</a> · <a href="#51.95759,4.47000">Schiebroek</a> <span class="parts">(<a href="#51.97463,4.46441">Parc Rodenrijs</a>, <a href="#51.97471,4.47291">Polderwijk</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/amsterdam-nl">Amsterdam</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a> · <a href="/neighborhoods/cologne-de">Cologne</a> · <a href="/neighborhoods/london-gb">London</a> · <a href="/neighborhoods/frankfurt-de">Frankfurt</a> · <a href="/neighborhoods/paris-fr">Paris</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
