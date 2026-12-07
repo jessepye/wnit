@@ -71,6 +71,19 @@ export const areaScore = (kind, p) => {
   return 10 * log10(Math.max(p.pop, 1000)) + { country: 10, state: 5, county: -15 }[kind];
 };
 
+/**
+ * A town's short names, the way people type them ("nyc", "la", "nola"). GeoNames lists airport
+ * codes the same way, and nearly all of its three-letter ones are codes: "CAN" for Guangzhou,
+ * "LOS" for Lagos, "DIS" for Dolisie, which put those towns ahead of Canada, Los Angeles and
+ * anything else starting with those letters. So three letters only when they're the town's own
+ * initials ("NYC", "SLC", "PAP" for Port-au-Prince).
+ */
+export function shortNames(t) {
+  const initials = (s) => normalize(s).split(' ').map((w) => w[0]).join('');
+  const own = new Set([initials(t.name), initials(t.ascii || t.name)]);
+  return (t.alias || []).map(normalize).filter((a) => a.length !== 3 || own.has(a));
+}
+
 /** Index entries for the world map's places (scripts/worldmap/build.py --places). */
 export function placeEntries(places) {
   const out = [];
@@ -95,7 +108,7 @@ export function placeEntries(places) {
     const where = [t.region, country].filter(Boolean).join(', ');
     const keys = new Set(keysFor(t.name));
     if (t.ascii) for (const k of keysFor(t.ascii)) keys.add(k);
-    for (const a of t.alias || []) keys.add(`=${normalize(a)}`); // "NYC": only when that's all that's typed
+    for (const a of shortNames(t)) keys.add(`=${a}`); // "NYC": only when that's all that's typed
     add(t.name, where, kind, t.ll, townScore(t), around(t.ll, clamp(Math.sqrt(pop) / 40, 1.5, 30)), [...keys]);
   }
   return out;

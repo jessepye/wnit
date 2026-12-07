@@ -156,10 +156,27 @@ test('placeEntries: kinds, where, how well known, a box to show', () => {
   assert.equal(by('Travis County', 'county')[5], 40);
   const [w, s, e, n] = austin[6];
   assert.ok(e - w > 0.4 && e - w < 0.7 && n - s > 0.35 && n - s < 0.5, 'a box about 50 km across for a city of a million');
-  assert.ok(placeEntries(PLACES).some((x) => x[0] === 'Austin' && x[7] === '=aus'), 'its short name, exactly');
+  assert.ok(!placeEntries(PLACES).some((x) => x[7] === '=aus'), 'AUS is its airport, not a name people type');
   assert.equal(by('Hyde Park', 'hood')[1], 'Cook County, Illinois, United States', "GeoNames' parts of cities are neighborhoods");
   assert.equal(by('Sainte-Foy', 'town')[1], 'Canada', 'no state: the country by its code');
   assert.ok(placeEntries(PLACES).some((x) => x[0] === 'Sainte-Foy' && x[7] === 'ste foy'));
+});
+
+test('placeEntries: short names people type, not airport codes', () => {
+  const town = (name, alias) => ({ name, alias, fc: 'PPL', cc: 'us', pop: 500_000, ll: [0, 0] });
+  const towns = [
+    town('New York City', ['NY', 'NYC']),
+    town('New Orleans', ['MSY', 'NOLA']),
+    town('Port-au-Prince', ['PAP']),
+    town('Guangzhou', ['CAN']),
+    town('Dolisie', ['DIS']),
+  ];
+  const short = (name) => placeEntries({ towns }).filter((e) => e[0] === name && e[7]?.[0] === '=').map((e) => e[7]);
+  assert.deepEqual(short('New York City'), ['=ny', '=nyc'], 'two letters, and three that are its initials');
+  assert.deepEqual(short('New Orleans'), ['=nola'], 'four letters; its airport, MSY, left out');
+  assert.deepEqual(short('Port-au-Prince'), ['=pap'], 'initials across hyphens');
+  assert.deepEqual(short('Guangzhou'), [], '"can" is for Canada');
+  assert.deepEqual(short('Dolisie'), []);
 });
 
 test('shard: small prefixes whole, big ones split with their best known kept', () => {
