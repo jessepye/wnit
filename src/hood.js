@@ -231,19 +231,15 @@ export function pickBoundary(found) {
 
 // ------------------------------------------------------------------- input
 
-/**
- * Accepts "30.3, -97.7", "30.3 -97.7" or a "#30.3,-97.7" URL hash. A third number is a zoom
- * ("#30.267,-97.743,12", how a city page opens its city), kept when it is one.
- */
+/** Accepts "30.3, -97.7", "30.3 -97.7" or a "#30.3,-97.7" URL hash. */
 export function parseLatLon(text) {
   const m = String(text || '')
     .trim()
     .replace(/^#/, '')
-    .match(/^(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)(?:\s*[, ]\s*(\d+(?:\.\d+)?))?$/);
+    .match(/^(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)(?:\s*[, ]\s*\d+(?:\.\d+)?)?$/);
   if (!m) return null;
   const lat = Number(m[1]);
   const lon = Number(m[2]);
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-  const zoom = m[3] === undefined ? NaN : Number(m[3]);
-  return zoom >= 1 && zoom <= 20 ? { lat, lon, zoom } : { lat, lon };
+  return { lat, lon };
 }

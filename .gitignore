@@ -8,4 +8,3 @@ server/.aws-sam/
 server/samconfig.toml
 scripts/worldmap/in/
 scripts/worldmap/out/
-.cache/

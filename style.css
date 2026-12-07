@@ -633,10 +633,6 @@ body[data-ad='leaderboard'] {
   font-size: 15px;
 }
 
-.intro a {
-  color: inherit;
-}
-
 .card:not([data-state='welcome'], [data-state='locating']) .intro {
   display: none;
 }
