@@ -98,7 +98,7 @@
       <p id="via" class="via" hidden></p>
       <div class="actions" id="actions" hidden>
         <button id="share" type="button" class="chip">Share this spot</button>
-        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+        <button id="fix" type="button" class="chip ghost">Wrong?</button>
       </div>
       <p class="credits">
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
@@ -122,6 +122,13 @@
       <p class="eyebrow">Why this name?</p>
       <h2 id="about-title">…</h2>
       <div id="about-why" class="about-why"></div>
+
+      <section id="wrong" class="wrong" aria-labelledby="wrong-title" hidden>
+        <h3 id="wrong-title">Wrong?</h3>
+        <p id="wrong-text" class="small"></p>
+        <p id="wrong-note" class="wrong-note" hidden></p>
+        <a id="wrong-go" class="chip ghost" target="_blank" rel="noopener"></a>
+      </section>
 
       <fieldset class="sources">
         <legend>Data source <span class="hint">· what each one says here</span></legend>

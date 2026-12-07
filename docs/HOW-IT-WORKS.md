@@ -134,10 +134,13 @@ If it finds one, the map draws it in orange and zooms to fit.
 Tap **?** and the app shows:
 
 - **why** it chose the name (`explain()` in `src/answer.js`),
+- who can fix it if it's **wrong**,
 - every level the spot belongs to,
 - what **every source** says.
 
 Each source is asked once per spot and its answer remembered, so switching sources is instant. Your choice is saved in the browser and can be shared with `?source=zillow` in the link.
+
+The card's **Wrong?** button opens the same panel at its "Wrong?" part, which goes by where the name came from (`nameFrom()` in `src/answer.js`). Only OpenStreetMap's mappers can fix a name from OpenStreetMap, so for those it offers a note to paste into OpenStreetMap's note form at the spot. The note says what WNIT shows and where that came from; the person adds what locals call the place. (The form can't be filled in from a link, so the button copies the note as it opens the form.) Everything else goes to a GitHub issue, already filled in: names from WNIT's own maps and rules of thumb, Zillow's boundaries, geoBoundaries' counties and states, and the IHO's seas. Telling OpenStreetMap about those would only leave its volunteers notes they can't act on. Esri's names go nowhere: only Esri can fix them.
 
 ```mermaid
 sequenceDiagram

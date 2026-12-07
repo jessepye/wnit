@@ -469,6 +469,29 @@ body[data-ad='leaderboard'] {
   font-size: 15px;
 }
 
+/* "Wrong?": who can fix this name, a note to start from, and where to send it */
+.wrong-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 14px;
+  user-select: all; /* one tap selects it, if copying doesn't work */
+}
+
+.wrong {
+  margin-bottom: 8px;
+}
+
+.wrong .chip {
+  margin-top: 10px;
+}
+
+.wrong .chip[hidden] {
+  display: none;
+}
+
 .small {
   margin: 0;
   font-size: 14px;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { answerFor, emptyReport, explain, levelsOf, wantsWater } from '../src/answer.js';
+import { answerFor, emptyReport, explain, levelsOf, nameFrom, wantsWater, wrongHelp } from '../src/answer.js';
 import { createLabelSource } from '../src/labels.js';
 import { createNominatim } from '../src/nominatim.js';
 import {
@@ -390,4 +390,51 @@ test("Best guess: a lake (only the country's shape there) is OpenStreetMap's to 
   const d = ownData({ at: { district: null, region: null, country: 'United States', iso: 'USA', land: true, sea: null, coast: null } });
   await d.auto.lookup(43.8, -87.0); // Lake Michigan
   assert.equal(d.asked.osm, 1);
+});
+
+// ------------------------------------------------------------------ "Wrong?"
+
+test('"Wrong?": OpenStreetMap names get a note to finish, with what WNIT showed and from what', async () => {
+  const { auto, autoWithLabels, osm } = setup();
+  const hyde = await auto.lookup(30.306, -97.729); // OSM and Zillow agree: OSM's name
+  const h = wrongHelp(answerFor(hyde), hyde);
+  assert.equal(h.from, 'osm');
+  assert.match(h.text, /OpenStreetMap, the map anyone can edit/);
+  assert.equal(h.note, "The What Neighborhood Is This app calls this spot “Hyde Park”, from OpenStreetMap's address here (neighbourhood). What people here call this place: ");
+
+  const third = await autoWithLabels().lookup(29.72437, -95.3576); // the map label nearest the pin
+  assert.match(wrongHelp(answerFor(third), third).note, /calls this spot “Third Ward”: the nearest place=suburb label on OpenStreetMap, 1\d0 m away\./);
+
+  const panhandle = await osm.lookup(35.4, -102.3);
+  assert.match(wrongHelp(answerFor(panhandle), panhandle).note, /finds no town or neighborhood here on OpenStreetMap, only “Oldham County”/);
+
+  const plano = await osm.lookup(33.0198, -96.6989);
+  assert.match(wrongHelp(answerFor(plano), plano).note, /puts this spot in “Plano” \(city\), from OpenStreetMap/);
+});
+
+test('"Wrong?": names OpenStreetMap can\'t fix go to WNIT (no note), and Esri\'s to no one', async () => {
+  const { auto, esri, zillow, osm, waterAt } = setup();
+  const seattle = await auto.lookup(47.6253, -122.3222); // Zillow's Capitol Hill won over OSM's Madison Valley
+  assert.deepEqual(wrongHelp(answerFor(seattle), seattle).from, 'zillow');
+  assert.equal(wrongHelp(answerFor(seattle), seattle).note, null);
+
+  const z = await zillow.lookup(30.306, -97.729);
+  assert.equal(nameFrom(answerFor(z), z), 'zillow');
+  const e = await esri.lookup(30.306, -97.729);
+  assert.equal(nameFrom(answerFor(e), e), 'esri');
+  assert.match(wrongHelp(answerFor(e), e).text, /only Esri can fix/);
+
+  const sea = await osm.lookup(5, -140);
+  Object.assign(sea, { water: await waterAt(5, -140), waterSource: 'iho' });
+  assert.equal(nameFrom(answerFor(sea), sea), 'iho');
+
+  const own = { ...emptyReport('auto'), neighborhoods: [{ key: 'hood-label', name: 'Chestnut', adminCode: false, weak: false }], hoodmap: { names: {} } };
+  assert.equal(nameFrom(answerFor(own), own), 'wnit', "WNIT's own shapes");
+
+  const world = { ...emptyReport('auto'), county: 'Oldham County', region: 'Texas', country: 'United States', via: 'world' };
+  assert.equal(nameFrom(answerFor(world), world), 'geoboundaries');
+  const nearTown = { ...world, settlement: { name: 'Vega', kind: 'town' }, settlementStatus: 'in', town: { name: 'Vega', cls: 'town', km: 1.2 } };
+  assert.equal(nameFrom(answerFor(nearTown), nearTown), 'wnit', 'in a town by how far its point is: our rule of thumb');
+  const inLimits = { ...nearTown, town: { ...nearTown.town, limits: true } };
+  assert.equal(nameFrom(answerFor(inLimits), inLimits), 'osm', "inside the town's limits, which are OpenStreetMap's");
 });

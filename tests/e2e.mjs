@@ -141,7 +141,6 @@ if (!LIVE) {
     assert.equal(await text(page, '#tag'), 'neighborhood');
     assert.match(await text(page, '#where'), /Austin, Texas/);
     assert.equal(new URL(page.url()).hash, '#30.30600,-97.72900');
-    assert.match(await page.locator('#fix').getAttribute('href'), /map=18\/30\.30600\/-97\.72900/);
     assert.equal(await page.locator('.maplibregl-marker').count(), 1);
     assert.equal(await page.isVisible('.intro'), false, 'the intro goes once there is an answer');
     await waitBoundary(page, 'Hyde Park'); // WNIT's own shape
@@ -388,6 +387,31 @@ if (!LIVE) {
     await page.goto(`${BASE}#40.78700,-73.97540`);
     await hood(page, /^Upper West Side$/);
     assert.equal(await text(page, '#broader'), 'in Manhattan');
+  });
+
+  await scenario('"Wrong?": an OpenStreetMap name -> a note to paste on its note form; WNIT\'s own map -> a GitHub issue', GPS, async (page) => {
+    await page.goto(`${BASE}#40.78700,-73.97540`);
+    await hood(page, /^Upper West Side$/);
+    await page.click('#fix');
+    await page.locator('#about[open]').waitFor();
+    assert.match(await text(page, '#wrong-text'), /OpenStreetMap, the map anyone can edit/);
+    assert.match(await text(page, '#wrong-note'), /^The What Neighborhood Is This app calls this spot “Upper West Side”/);
+    assert.equal(await page.locator('#wrong-go').getAttribute('href'), 'https://www.openstreetmap.org/note/new#map=18/40.78700/-73.97540');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'wrong-go', 'the panel opens at "Wrong?"');
+    await shot(page, 'wrong-osm');
+    await page.keyboard.press('Escape');
+
+    await page.evaluate(() => window.wnit.go({ lat: 30.306, lon: -97.729 })); // Austin: WNIT's own map
+    await hood(page, /^Hyde Park$/);
+    await page.click('#fix');
+    await page.locator('#about[open]').waitFor();
+    assert.match(await text(page, '#wrong-text'), /WNIT's own call/);
+    assert.equal(await page.isVisible('#wrong-note'), false);
+    const issue = new URL(await page.locator('#wrong-go').getAttribute('href'));
+    assert.equal(issue.origin + issue.pathname, 'https://github.com/jessepye/wnit/issues/new');
+    assert.equal(issue.searchParams.get('title'), 'Wrong here: “Hyde Park”');
+    assert.match(issue.searchParams.get('body'), /^WNIT says: Hyde Park \(neighborhood\), Austin, Texas, United States\nSource: Best guess\nSpot: \S+#30\.30600,-97\.72900\n/);
+    assert.match(issue.searchParams.get('body'), /> On WNIT's own neighborhood map of Austin/);
   });
 
   await scenario('no neighborhood -> the city you are in, outlined', {}, async (page) => {

@@ -189,6 +189,67 @@ export function explain(answer, report, { outline = null } = {}) {
   return out;
 }
 
+/**
+ * Who can fix the name on the card: OpenStreetMap's mappers ('osm'), or no one but WNIT:
+ * its own call ('wnit'), or data nobody outside can edit ('zillow', 'geoboundaries', 'iho',
+ * 'esri'). The "Wrong?" part of the "?" panel goes by it.
+ */
+export function nameFrom(answer, report) {
+  const r = report;
+  if (r.source === 'esri' || r.source === 'zillow') return r.source;
+  if (r.source === 'hoodmap' || r.hoodmap) return 'wnit'; // WNIT drew the shapes
+  switch (answer.kind) {
+    case 'neighborhood':
+      // no map label here, and Zillow's boundary won over OpenStreetMap's name
+      return !r.label && r.merge && !r.merge.agreed && sameName(r.merge.zillow, answer.title) ? 'zillow' : 'osm';
+    case 'settlement':
+      // by how far the towns on the map are: WNIT's rule of thumb, not the town's limits
+      return r.via === 'world' && !r.town?.limits ? 'wnit' : 'osm';
+    case 'water':
+      return r.waterSource === 'iho' ? 'iho' : 'osm';
+    case 'county':
+    case 'region':
+    case 'country':
+      return r.via === 'world' ? 'geoboundaries' : 'osm';
+    default:
+      return 'osm'; // no name at all: mappers can add one
+  }
+}
+
+const WRONG = {
+  osm: "This comes from OpenStreetMap, the map anyone can edit. Its volunteer mappers fix it when people tell them: copy this note, then paste and finish it on OpenStreetMap. Notes are public.",
+  wnit: "This is WNIT's own call, worked out from OpenStreetMap's labels and streets, so it's ours to fix. Issues on GitHub are public.",
+  zillow: "This comes from Zillow's 2015 neighborhood boundaries, which nobody updates, so it's ours to fix. Issues on GitHub are public.",
+  geoboundaries: "Counties, states and countries come from geoBoundaries. Tell us and we'll look into it. Issues on GitHub are public.",
+  iho: "Sea names come from the IHO's official sea areas. Tell us and we'll look into it. Issues on GitHub are public.",
+  esri: "This comes from Esri's commercial data, which only Esri can fix.",
+};
+
+/** What the "Wrong?" part of the "?" panel says: who can fix this name, and for OpenStreetMap, a note to start from. */
+export function wrongHelp(answer, report) {
+  const from = nameFrom(answer, report);
+  return { from, text: WRONG[from], note: from === 'osm' ? osmNote(answer, report) : null };
+}
+
+/** A note for OpenStreetMap's mappers, for the person to paste at the spot and finish: what WNIT shows there, and from what. */
+export function osmNote(answer, report) {
+  const t = `“${answer.title}”`;
+  const primary = rankNeighborhoods(report.neighborhoods || []).primary;
+  const said =
+    answer.kind === 'none'
+      ? 'finds no name for this spot on OpenStreetMap'
+      : answer.kind === 'neighborhood' && report.label
+        ? `calls this spot ${t}: the nearest place=${report.label.cls} label on OpenStreetMap, ${formatKm(report.label.km)} away`
+        : answer.kind === 'neighborhood'
+          ? `calls this spot ${t}, from OpenStreetMap's address here${primary?.key ? ` (${primary.key})` : ''}`
+          : answer.kind === 'settlement'
+            ? `puts this spot in ${t} (${answer.tag}), from OpenStreetMap`
+            : answer.kind === 'water'
+              ? `calls this water ${t}, from OpenStreetMap`
+              : `finds no town or neighborhood here on OpenStreetMap, only ${t}`;
+  return `The What Neighborhood Is This app ${said}. What people here call this place: `;
+}
+
 function formatKm(km) {
   return km < 1 ? `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m` : `${km.toFixed(1)} km`;
 }

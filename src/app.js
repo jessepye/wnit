@@ -5,7 +5,7 @@
 // and static files shipped with the site (Zillow boundaries, IHO sea areas).
 import { startDebug } from './debug.js'; // first: with ?debug it starts listening before anything loads
 import { adNetwork, createAds } from './ads.js';
-import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
+import { answerFor, explain, levelsOf, wantsWater, wrongHelp } from './answer.js';
 import { apiBase, hoodsBase, searchBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
 import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
@@ -49,6 +49,7 @@ const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 const ids = [
   'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
   'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
+  'wrong', 'wrong-text', 'wrong-note', 'wrong-go',
   'ad', 'ad-slot', 'ads-setting', 'ads-state', 'ads-toggle',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
@@ -396,7 +397,6 @@ function lookup(lat, lon, { accuracy } = {}) {
   spot = s;
   setBoundary(null);
   const ll = `${lat.toFixed(5)}/${lon.toFixed(5)}`;
-  els.fix.href = `https://www.openstreetmap.org/note/new#map=18/${ll}`;
   els.osmLink.href = `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=17/${ll}`;
   render({ state: 'loading', eyebrow: 'Looking up', title: 'This spot…', note: `${lat.toFixed(5)}, ${lon.toFixed(5)}` });
   return show(s, sourceId);
@@ -577,12 +577,22 @@ function toast(msg) {
 
 // ------------------------------------------- "why this name?" + sources
 
-els.why.addEventListener('click', () => {
+function openAbout() {
   if (!spot) return;
   buildSourceList();
   els.about.showModal();
   refreshAbout();
   compareAll(spot);
+}
+els.why.addEventListener('click', openAbout);
+// "Wrong?" opens the same panel, at the part that says who can fix this name.
+els.fix.addEventListener('click', () => {
+  openAbout();
+  if (!els.wrong.hidden && !els.wrongGo.hidden) els.wrongGo.focus();
+});
+// For OpenStreetMap, the note goes on the clipboard as its form opens (the form can't be filled in from a link).
+els.wrongGo.addEventListener('click', () => {
+  if (!els.wrongNote.hidden) navigator.clipboard?.writeText(els.wrongNote.textContent).catch(() => {});
 });
 els.about.addEventListener('click', (e) => {
   if (e.target === els.about) els.about.close(); // tap on the backdrop
@@ -636,11 +646,13 @@ function refreshAbout() {
     els.aboutTitle.textContent = 'Looking…';
     els.aboutWhy.replaceChildren();
     els.levels.replaceChildren();
+    els.wrong.hidden = true;
     return;
   }
   const { answer, report, outline } = shown;
   els.aboutTitle.textContent = answer.kind === 'none' ? 'No name here' : `“${answer.title}”`;
   els.aboutWhy.replaceChildren(...explain(answer, report, { outline }).map((t) => el('p', '', t)));
+  renderWrong(spot);
   els.levels.replaceChildren(
     ...levelsOf(report).map((row) => {
       const li = el('li');
@@ -651,6 +663,41 @@ function refreshAbout() {
     }),
   );
   if (!els.levels.children.length) els.levels.append(el('li', 'small', 'Nothing: this source has no data here.'));
+}
+
+/** Who can fix this name: OpenStreetMap's mappers (a note to start from, and its note form at the spot), or WNIT (a GitHub issue). */
+function renderWrong(s) {
+  const { answer, report } = s.shown;
+  const help = wrongHelp(answer, report);
+  els.wrong.hidden = false;
+  els.wrongText.textContent = help.text;
+  setText(els.wrongNote, help.note || '');
+  els.wrongGo.hidden = help.from === 'esri';
+  els.wrongGo.textContent = help.note ? 'Copy the note, open OpenStreetMap' : 'Tell us on GitHub';
+  els.wrongGo.href = help.note
+    ? `https://www.openstreetmap.org/note/new#map=18/${s.lat.toFixed(5)}/${s.lon.toFixed(5)}`
+    : issueUrl(s);
+}
+
+/** A new GitHub issue, filled in with what the card says here and why, for the person to finish. */
+function issueUrl(s) {
+  const { id, answer, report, outline } = s.shown;
+  const said = answer.kind === 'none'
+    ? 'no name'
+    : `${answer.title} (${answer.tag})${[answer.broader.length && `in ${answer.broader.join(' · ')}`, answer.where].filter(Boolean).map((x) => `, ${x}`).join('')}`;
+  const url = new URL('https://github.com/jessepye/wnit/issues/new');
+  url.searchParams.set('title', `Wrong here: ${answer.kind === 'none' ? 'no name' : `“${answer.title}”`}`);
+  url.searchParams.set('body', [
+    `WNIT says: ${said}`,
+    `Source: ${SOURCE_INFO[id].label}`,
+    `Spot: ${shareUrl()}`,
+    '',
+    ...explain(answer, report, { outline }).map((t) => `> ${t}`),
+    '',
+    "**What's wrong, and what do people here call this place?**",
+    '',
+  ].join('\n'));
+  return url.href;
 }
 
 function chooseSource(id) {
