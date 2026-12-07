@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Las Vegas Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 72 neighborhoods in Las Vegas, Nevada on one map, from Angel Park to West Las Vegas. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/las-vegas-nv" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Las Vegas Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 72 neighborhoods in Las Vegas, Nevada on one map, from Angel Park to West Las Vegas. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/las-vegas-nv" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Las Vegas</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Nevada, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-115.40654,36.12955,-115.06217,36.3839">
+        <p class="city-count">72 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 72, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#36.16858,-115.27467">Angel Park Lindell</a></h2><p><a href="#36.17087,-115.26893">Angel Park</a></p></section>
+            <section><h2><a href="#36.15143,-115.25744">Buffalo</a></h2></section>
+            <section><h2><a href="#36.29360,-115.28498">Centennial Hills</a></h2><p><a href="#36.29603,-115.29270">Centennial Springs</a></p></section>
+            <section><h2><a href="#36.17033,-115.22960">Charleston Heights</a></h2><p><a href="#36.16552,-115.25221">Charleston Heights Southwest</a></p></section>
+            <section><h2><a href="#36.18061,-115.13314">Cultural Corridor</a></h2></section>
+            <section><h2><a href="#36.20720,-115.25878">Desert Shores</a></h2></section>
+            <section><h2><a href="#36.16330,-115.10602">Downtown East</a></h2></section>
+            <section><h2><a href="#36.17730,-115.09401">East Las Vegas</a></h2></section>
+            <section><h2><a href="#36.15157,-115.12740">Huntridge</a></h2><p><a href="#36.15163,-115.12698">Huntridge</a> · <a href="#36.15018,-115.14451">John S. Park</a></p></section>
+            <section><h2><a href="#36.31118,-115.31694">Kyle Canyon</a></h2><p><a href="#36.28423,-115.32483">La Madre Foothills</a> · <a href="#36.29377,-115.32195">Providence</a> · <a href="#36.31774,-115.31680">Skye Canyon</a></p></section>
+            <section><h2><a href="#36.32571,-115.24395">Kyle Canyon</a></h2></section>
+            <section><h2><a href="#36.16637,-115.15017">Las Vegas High School Neighborhood</a></h2><p><a href="#36.17053,-115.14345">Downtown Las Vegas</a> · <a href="#36.16354,-115.13087">Las Vegas High School Neighborhood</a> <span class="parts">(<a href="#36.16050,-115.14870">Downtown Arts District</a>, <a href="#36.16945,-115.13641">Fremont East Entertainment District</a>, <a href="#36.16485,-115.13902">Las Vegas High School Academic Building and Gymnasium</a>)</span> · <a href="#36.16707,-115.15326">Symphony Park</a></p></section>
+            <section><h2><a href="#36.22789,-115.25889">Lone Mountain</a></h2></section>
+            <section><h2><a href="#36.14837,-115.16065">Meadows Village</a></h2></section>
+            <section><h2><a href="#36.19556,-115.22999">Michael Way</a></h2></section>
+            <section><h2><a href="#36.25483,-115.22488">North Cheyenne</a></h2><p><a href="#36.25484,-115.22489">Rancho</a></p></section>
+            <section><h2><a href="#36.18482,-115.25308">Pioneer Park</a></h2><p><a href="#36.18973,-115.25235">Inner Northwest</a></p></section>
+            <section><h2><a href="#36.15086,-115.18799">Rancho Charleston</a></h2><p><a href="#36.15478,-115.16792">Rancho Oakey</a></p></section>
+            <section><h2><a href="#36.29729,-115.21781">Sheep Mountain</a></h2><p><a href="#36.32166,-115.21905">Iron Mountain Ranch</a> · <a href="#36.30528,-115.21913">Tule Springs</a> · <a href="#36.27956,-115.21230">Valley Vista</a></p></section>
+            <section><h2><a href="#36.26632,-115.33788">Skye Hills</a></h2></section>
+            <section><h2><a href="#36.18028,-115.38071">Summerlin North</a></h2><p><a href="#36.19527,-115.29777">Summerlin</a> <span class="parts">(<a href="#36.20247,-115.29628">The Hills</a>, <a href="#36.18589,-115.29443">The Hills South</a>, <a href="#36.19333,-115.28074">The Pueblo</a>, <a href="#36.19972,-115.31475">The Trails</a>)</span> · <a href="#36.18025,-115.38067">Summerlin North</a> <span class="parts">(<a href="#36.18699,-115.36422">Grand Park</a>, <a href="#36.20409,-115.35096">Kestrel</a>, <a href="#36.20118,-115.35826">Kestrel Commons</a>, <a href="#36.19567,-115.37742">La Madre Peaks</a>, <a href="#36.18415,-115.34937">Redpoint</a>, <a href="#36.18927,-115.35415">Redpoint Square</a>, <a href="#36.20299,-115.38124">Reverence</a>, <a href="#36.17602,-115.39107">Stonebridge</a>, <a href="#36.19373,-115.35886">Summerlin West</a>, <a href="#36.17473,-115.33207">The Arbors</a>, <a href="#36.17695,-115.30610">The Canyons</a>, <a href="#36.18166,-115.32186">The Crossing</a>, <a href="#36.17667,-115.36250">The Paseos</a>, <a href="#36.19519,-115.34633">The Urban Core</a>, <a href="#36.16582,-115.34444">The Vistas</a>)</span></p></section>
+            <section><h2><a href="#36.20321,-115.33081">Sun City Summerlin</a></h2></section>
+            <section><h2><a href="#36.17334,-115.07138">Sunrise</a></h2></section>
+            <section><h2><a href="#36.14502,-115.29737">The Lakes</a></h2><p><a href="#36.15012,-115.28695">Canyon Gate</a> · <a href="#36.15159,-115.30667">Peccole Ranch</a> · <a href="#36.16445,-115.30757">Queensridge</a></p></section>
+            <section><h2><a href="#36.33038,-115.29427">Tule Springs</a></h2><p><a href="#36.31160,-115.29076">Spring Mountain Ranch</a> · <a href="#36.32761,-115.30521">Sunstone</a></p></section>
+            <section><h2><a href="#36.18200,-115.19809">Twin Lakes</a></h2><p><a href="#36.19207,-115.20153">Eastland Heights</a></p></section>
+            <section><h2><a href="#36.17025,-115.16561">Umc</a></h2><p><a href="#36.16167,-115.16894">Las Vegas Medical District</a></p></section>
+            <section><h2><a href="#36.18620,-115.15860">West Las Vegas</a></h2><p><a href="#36.17968,-115.16555">Bonanza Village</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/flagstaff-az">Flagstaff</a> · <a href="/neighborhoods/los-angeles-ca">Los Angeles</a> · <a href="/neighborhoods/phoenix-az">Phoenix</a> · <a href="/neighborhoods/san-diego-ca">San Diego</a> · <a href="/neighborhoods/san-jose-ca">San Jose</a> · <a href="/neighborhoods/fremont-ca">Fremont</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

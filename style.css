@@ -637,6 +637,80 @@ body[data-ad='leaderboard'] {
   display: none;
 }
 
+/* A city's page (scripts/seo/build-cities.mjs): how many neighborhoods, then all of them, folded. */
+.card:not([data-state='city']) .city {
+  display: none;
+}
+
+.city-count {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.city-all {
+  margin-top: 8px;
+}
+
+.city-all summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* scrolls inside the card, which stays clear of the search bar and the map's credits */
+.city-list {
+  max-height: min(36vh, 420px);
+  overflow-y: auto;
+  margin-top: 6px;
+  padding-right: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.city-list section {
+  margin: 0 0 8px;
+}
+
+.city-list h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.city-list p {
+  margin: 1px 0 0;
+}
+
+.city-list a,
+.city-more a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.city-list a:hover,
+.city-more a:hover {
+  text-decoration: underline;
+}
+
+.city-list .parts {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.city-more {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (max-width: 719px) {
+  .city-list {
+    max-height: 28vh;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

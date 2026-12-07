@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Columbus Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 186 neighborhoods in Columbus, Ohio on one map, from American Addition to Worthington. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/columbus-oh" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Columbus Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 186 neighborhoods in Columbus, Ohio on one map, from American Addition to Worthington. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/columbus-oh" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Columbus</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Ohio, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-83.21018,39.80869,-82.77629,40.1573">
+        <p class="city-count">186 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 186, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#39.99008,-82.95878">Argyle Park</a></h2><p><a href="#40.00602,-82.95856">Argyle Park</a> <span class="parts">(<a href="#40.00271,-82.94409">Amvet Village</a>, <a href="#39.99655,-82.95216">North Central Columbus</a>, <a href="#40.00544,-82.95104">Woodland-Holt</a>)</span> · <a href="#39.98522,-82.96169">Shepard</a> <span class="parts">(<a href="#39.99401,-82.96056">American Addition</a>, <a href="#39.99691,-82.94550">Brentnell Park</a>, <a href="#39.98450,-82.96310">Devon Triangle</a>, <a href="#39.99057,-82.94796">St. Marys</a>)</span></p></section>
+            <section><h2><a href="#39.93672,-82.91503">Berwick</a></h2><p><a href="#39.92881,-82.91713">Berwick</a> · <a href="#39.97090,-82.91452">East Columbus</a> · <a href="#39.94636,-82.90547">Mid-East Columbus</a></p></section>
+            <section><h2><a href="#39.98139,-82.94003">Bexley</a></h2></section>
+            <section><h2><a href="#39.94852,-83.00427">Brewery District</a></h2></section>
+            <section><h2><a href="#39.92370,-82.83532">Brice-Tussing</a></h2></section>
+            <section><h2><a href="#40.03599,-83.01180">Clintonville</a></h2><p><a href="#40.03942,-83.01005">Clintonville</a> <span class="parts">(<a href="#40.05814,-83.01658">Beechwold</a>, <a href="#40.05189,-83.00215">Beechwold Arts District</a>, <a href="#40.06002,-83.00595">East Beechwold</a>, <a href="#40.05192,-83.01290">Indian Springs</a>, <a href="#40.02079,-82.99935">Indianola Highlands</a>, <a href="#40.03527,-83.02237">Northmoor</a>, <a href="#40.03122,-83.01184">Old Clintonville</a>, <a href="#40.02852,-83.00468">Walhalla Park Place</a>, <a href="#40.03922,-83.02656">Webster Park</a>, <a href="#40.04452,-83.02369">Whetstone</a>)</span> · <a href="#40.06815,-83.01022">Old Beechwold</a> <span class="parts">(<a href="#40.07385,-83.03151">Broadmeadows</a>, <a href="#40.06400,-83.02186">Delawanda</a>, <a href="#40.06814,-83.01002">North-of-Morse</a>, <a href="#40.06736,-83.02894">Northwold</a>, <a href="#40.05377,-83.02297">South Beechwold</a>)</span> · <a href="#40.02116,-83.00781">Old North Columbus</a> <span class="parts">(<a href="#40.02221,-83.00479">Crestview</a>, <a href="#40.02778,-83.01946">South Clintonville</a>)</span></p></section>
+            <section><h2><a href="#39.96613,-82.99417">Downtown</a></h2><p><a href="#39.96909,-83.01369">Arena District</a> <span class="parts">(<a href="#39.97208,-83.00152">Park Street District</a>)</span> · <a href="#39.95985,-82.98878">Discovery District-Columbus</a> <span class="parts">(<a href="#39.95665,-82.98748">Market Mohawk District</a>)</span> · <a href="#39.96713,-82.99415">Downtown</a> <span class="parts">(<a href="#39.96804,-82.99627">Warehouse District</a>)</span> · <a href="#39.95692,-82.99978">Downtown Columbus</a> <span class="parts">(<a href="#39.96330,-83.00332">Columbus Civic Center</a>, <a href="#39.95543,-82.99709">Red Brick District</a>, <a href="#39.95511,-83.00234">River South</a>, <a href="#39.96510,-82.99983">Uptown District</a>)</span> · <a href="#39.97407,-82.98757">Fort Hayes</a></p></section>
+            <section><h2><a href="#39.92819,-82.88195">Eastland</a></h2></section>
+            <section><h2><a href="#39.89510,-82.89332">Edgewater Park</a></h2></section>
+            <section><h2><a href="#39.97551,-82.85197">Far East Columbus</a></h2></section>
+            <section><h2><a href="#40.13360,-82.98796">Far North</a></h2><p><a href="#40.13360,-82.98796">Far North Columbus</a></p></section>
+            <section><h2><a href="#39.89997,-82.98395">Far South</a></h2><p><a href="#39.88285,-82.98173">Far South Columbus</a></p></section>
+            <section><h2><a href="#39.99632,-82.89781">Fort Columbus Airport</a></h2></section>
+            <section><h2><a href="#39.95506,-83.03252">Franklinton</a></h2><p><a href="#39.95903,-83.01244">Scioto Peninsula</a></p></section>
+            <section><h2><a href="#39.94708,-82.99052">German Village</a></h2><p><a href="#39.94237,-82.99216">German Village</a> · <a href="#39.94848,-82.98613">Schumacher Place</a></p></section>
+            <section><h2><a href="#39.95260,-83.06765">Greater Hilltop</a></h2><p><a href="#39.93111,-83.06552">Briggsdale</a> <span class="parts">(<a href="#39.93578,-83.07164">Brookshire</a>)</span> · <a href="#39.92995,-83.11629">Georgian Heights</a> · <a href="#39.95451,-83.05520">Greater Hilltop</a> · <a href="#39.94288,-83.06630">Hilltop</a> · <a href="#39.94381,-83.10087">Holly Hill</a> · <a href="#39.91153,-83.09390">Riverbend</a> · <a href="#39.97109,-83.09904">Valleyview</a> · <a href="#39.94890,-83.08701">Westgate</a></p></section>
+            <section><h2><a href="#39.98292,-83.01664">Harrison West</a></h2></section>
+            <section><h2><a href="#39.94837,-82.85081">Idlewood Manor</a></h2></section>
+            <section><h2><a href="#39.98287,-82.99946">Italian Village</a></h2><p><a href="#39.97834,-82.99551">Jeffrey Park</a></p></section>
+            <section><h2><a href="#39.97813,-83.07206">McKinley Avenue Corridor</a></h2><p><a href="#39.99018,-83.07467">West Scioto</a></p></section>
+            <section><h2><a href="#39.98619,-82.98749">Milo Grogan</a></h2></section>
+            <section><h2><a href="#39.96212,-82.95797">Near East</a></h2><p><a href="#39.95766,-82.95135">Franklin Park</a> <span class="parts">(<a href="#39.96773,-82.96231">Eastwood Heights</a>, <a href="#39.96560,-82.94640">Holtzman-Main</a>, <a href="#39.95536,-82.95093">South-of-Main</a>)</span> · <a href="#39.97024,-82.97259">King-Lincoln Bronzeville</a> · <a href="#39.97567,-82.97551">Mount Vernon</a> · <a href="#39.96489,-82.95375">Near East</a> · <a href="#39.96710,-82.96971">Near East Side</a> · <a href="#39.95998,-82.97629">Olde Towne East</a> · <a href="#39.97452,-82.95392">Woodland Park</a> <span class="parts">(<a href="#39.97527,-82.95011">Eastgate</a>)</span></p></section>
+            <section><h2><a href="#39.94644,-82.96091">Near Southside</a></h2><p><a href="#39.93992,-82.95925">Driving Park</a> · <a href="#39.94018,-82.94554">Near Southside</a> <span class="parts">(<a href="#39.93888,-82.95045">Deshler Park</a>)</span> · <a href="#39.95012,-82.96551">Old Oaks</a> · <a href="#39.94746,-82.97674">Southern Orchards</a> <span class="parts">(<a href="#39.93696,-82.96700">Edgewood Acres</a>, <a href="#39.95176,-82.97438">Livingston Park</a>, <a href="#39.93685,-82.97341">South Side</a>, <a href="#39.94070,-82.97901">Thurman Square</a>)</span></p></section>
+            <section><h2><a href="#40.02550,-82.98279">North Linden</a></h2><p><a href="#40.01896,-82.97167">Linden</a> · <a href="#40.03454,-82.98455">North Linden</a></p></section>
+            <section><h2><a href="#40.04311,-82.92234">Northeast</a></h2><p><a href="#40.01630,-82.94220">Arlington Park</a> · <a href="#40.01922,-82.96055">East Linden</a> · <a href="#40.04972,-82.91451">Easton</a> · <a href="#40.03415,-82.94782">Framingham</a> · <a href="#40.05509,-82.94435">Hyde Park</a> · <a href="#40.01448,-82.91998">Northeast Columbus</a> · <a href="#40.04379,-82.95090">Walnut Creek</a></p></section>
+            <section><h2><a href="#40.07878,-82.97614">Northland</a></h2><p><a href="#40.05881,-82.99618">Baby Farms</a> · <a href="#40.07431,-82.98248">Chaseland</a> · <a href="#40.06077,-82.97808">Clinton Estates</a> · <a href="#40.09551,-82.98630">French Quarter</a> · <a href="#40.06907,-82.85175">Hamilton Quarter</a> · <a href="#40.05239,-82.99189">Maize-Morse</a> · <a href="#40.09661,-82.96294">Northgate</a> · <a href="#40.07561,-82.87665">Rocky Fork-Blacklick</a> · <a href="#40.07945,-82.99580">Salem</a></p></section>
+            <section><h2><a href="#40.07491,-83.07037">Northwest</a></h2><p><a href="#40.07971,-83.08455">Northwest</a> <span class="parts">(<a href="#40.11708,-83.07423">Far Northwest Columbus</a>, <a href="#40.10777,-83.04359">Potter&#39;s Creek</a>)</span> · <a href="#40.05782,-83.05942">Northwestern Columbus</a> <span class="parts">(<a href="#40.06024,-83.07184">Northcrest</a>)</span></p></section>
+            <section><h2><a href="#40.01666,-83.02496">Olentangy River Road</a></h2><p><a href="#40.02400,-83.02997">Riverview</a></p></section>
+            <section><h2><a href="#40.03527,-83.03718">Olentangy West</a></h2><p><a href="#40.01160,-83.04055">Carmenton</a> <span class="parts">(<a href="#40.01253,-83.04062">Monticello</a>, <a href="#39.99661,-83.02990">University View</a>)</span> · <a href="#39.98812,-83.02946">Fifth by Northwest</a> <span class="parts">(<a href="#39.99004,-83.05114">Summit Plain</a>, <a href="#39.97838,-83.01740">Thurber Village</a>)</span> · <a href="#40.03536,-83.03719">Olentangy West</a> <span class="parts">(<a href="#40.03143,-83.04439">Brentwood Park</a>, <a href="#40.02626,-83.04038">Cranbrook</a>, <a href="#40.03497,-83.04360">Greenfield Estates</a>, <a href="#40.04975,-83.04585">Knolls West</a>, <a href="#40.04705,-83.03777">Knolls-Thomas</a>)</span></p></section>
+            <section><h2><a href="#40.00376,-83.10283">Quarry Trails</a></h2></section>
+            <section><h2><a href="#40.09822,-82.84363">Rocky-Fork Blacklick Accord</a></h2></section>
+            <section><h2><a href="#39.90185,-82.93111">South Alum Creek</a></h2></section>
+            <section><h2><a href="#39.84651,-82.99480">South Central Accord</a></h2><p><a href="#39.84654,-82.99481">Hamilton Meadows</a> · <a href="#39.83112,-82.94823">Lockbourne</a></p></section>
+            <section><h2><a href="#40.00731,-82.97619">South Linden</a></h2><p><a href="#39.99555,-82.97930">Rosewind Estates</a></p></section>
+            <section><h2><a href="#39.92628,-82.98315">South Side</a></h2><p><a href="#39.93206,-82.99092">Hungarian Village</a> <span class="parts">(<a href="#39.93558,-82.99233">Merion Village</a>, <a href="#39.92318,-82.98953">Reeb-Hosack</a>)</span> · <a href="#39.92566,-82.96046">South Side</a> <span class="parts">(<a href="#39.92333,-82.94057">Bannon</a>, <a href="#39.93158,-82.96805">Edgewood</a>, <a href="#39.92676,-82.96027">Innis Gardens</a>, <a href="#39.92972,-82.95051">Millbrook</a>, <a href="#39.93250,-82.97471">Vassor Village</a>)</span></p></section>
+            <section><h2><a href="#39.87411,-82.81972">Southeast</a></h2><p><a href="#39.89389,-82.84516">South East Columbus</a></p></section>
+            <section><h2><a href="#39.89857,-83.01609">Southwest</a></h2><p><a href="#39.92540,-83.05143">Southwest Columbus</a></p></section>
+            <section><h2><a href="#39.90934,-82.96608">Tri-South</a></h2></section>
+            <section><h2><a href="#40.06880,-83.12463">Tuttle Crossing</a></h2><p><a href="#40.06324,-83.12361">Hayden Run</a> · <a href="#40.06414,-83.17481">Tuttle Crossing</a></p></section>
+            <section><h2><a href="#40.00689,-83.00802">University</a></h2><p><a href="#40.01536,-83.00277">Glen Echo</a> · <a href="#40.00483,-82.99944">Iuka Ravine</a> <span class="parts">(<a href="#40.01259,-82.99906">SoHud</a>)</span> · <a href="#40.01134,-83.00953">Northwood Park</a> <span class="parts">(<a href="#40.01146,-83.01379">Tuttle Park</a>)</span> · <a href="#40.00456,-83.00717">University</a> <span class="parts">(<a href="#40.00456,-83.00717">Indianola Forest</a>)</span> · <a href="#39.99550,-83.01534">University District</a> <span class="parts">(<a href="#39.98877,-83.01126">Dennison Place</a>, <a href="#39.98666,-83.02011">Founders Park</a>, <a href="#40.00020,-83.00241">Indianola Terrace</a>, <a href="#39.99382,-83.01869">NECKO</a>, <a href="#40.00207,-83.01455">North Campus</a>, <a href="#39.99302,-83.00967">Peach District</a>, <a href="#39.98832,-83.01612">The Circles</a>)</span></p></section>
+            <section><h2><a href="#39.97009,-83.02947">Upper Arlington</a></h2><p><a href="#39.98521,-83.05304">Gladdington Heights</a> · <a href="#39.98407,-83.02625">Grandview Yard</a> · <a href="#40.01494,-83.09172">Marble Cliff</a></p></section>
+            <section><h2><a href="#39.98122,-83.00933">Victorian Village</a></h2><p><a href="#39.97625,-83.00623">The Short North</a> · <a href="#39.98316,-83.00865">Victorian Village</a></p></section>
+            <section><h2><a href="#39.99583,-83.00348">Weinland Park</a></h2><p><a href="#39.99416,-83.00495">South Campus</a></p></section>
+            <section><h2><a href="#39.99131,-83.14046">West Columbus Interim</a></h2><p><a href="#39.96220,-83.16014">Far West Columbus</a></p></section>
+            <section><h2><a href="#39.90973,-83.12917">Westland</a></h2><p><a href="#39.93651,-83.13002">Cherry Creek</a> · <a href="#39.90966,-83.12921">Westland</a></p></section>
+            <section><h2><a href="#39.97965,-82.91279">Whitehall</a></h2></section>
+            <section><h2><a href="#40.07546,-83.01126">Worthington</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/detroit-mi">Detroit</a> · <a href="/neighborhoods/indianapolis-in">Indianapolis</a> · <a href="/neighborhoods/chicago-il">Chicago</a> · <a href="/neighborhoods/toronto-ca">Toronto</a> · <a href="/neighborhoods/washington-dc">Washington, D.C.</a> · <a href="/neighborhoods/nashville-tn">Nashville</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

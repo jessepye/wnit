@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Barcelona Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 156 neighborhoods in Barcelona, Spain on one map, from Baró de Viver to Zona Universitària. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/barcelona-es" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Barcelona Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 156 neighborhoods in Barcelona, Spain on one map, from Baró de Viver to Zona Universitària. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/barcelona-es" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Barcelona</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Catalonia, Spain</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="2.0525,41.32,2.22836,41.46791">
+        <p class="city-count">156 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 156, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#41.38039,2.17218">Ciutat Vella</a></h2><p><a href="#41.38077,2.17969">Ciutat Vella</a> <span class="parts">(<a href="#41.37803,2.17780">Barri de la Mercè</a>)</span> · <a href="#41.38005,2.16832">El Raval</a> · <a href="#41.39428,2.18290">Fort Pienc</a> · <a href="#41.38557,2.17304">Gothic Quarter</a> <span class="parts">(<a href="#41.38448,2.17643">la Catedral</a>, <a href="#41.38587,2.17222">Santa Anna</a>)</span> · <a href="#41.38156,2.17549">Jewish quarter of Barcelona</a> <span class="parts">(<a href="#41.38197,2.17724">el Palau</a>, <a href="#41.38317,2.17825">Sant Just i Pastor</a>, <a href="#41.38218,2.17377">Santa Maria del Pi</a>)</span> · <a href="#41.38076,2.18998">La Barceloneta</a> · <a href="#41.38469,2.18333">La Ribera</a> · <a href="#41.38783,2.17909">Sant Pere, Santa Caterina i la Ribera</a> <span class="parts">(<a href="#41.38551,2.17870">Santa Caterina</a>)</span></p></section>
+            <section><h2><a href="#41.39431,2.16859">Eixample</a></h2><p><a href="#41.39572,2.17341">Dreta de l&#39;Eixample</a> · <a href="#41.38935,2.16650">Eixample</a> · <a href="#41.38437,2.14776">La Nova Esquerra de l&#39;Eixample</a></p></section>
+            <section><h2><a href="#41.40762,2.17153">Gràcia</a></h2><p><a href="#41.40466,2.16614">Camp d&#39;en Grassot i Gràcia Nova</a> <span class="parts">(<a href="#41.40369,2.16775">el Camp d&#39;en Grassot</a>, <a href="#41.41032,2.16087">Gràcia Nova</a>)</span> · <a href="#41.41563,2.16252">Can Baró</a> · <a href="#41.41137,2.16855">El Baix Guinardó</a> · <a href="#41.40753,2.15768">Gràcia</a> · <a href="#41.41170,2.15083">La Salut</a> · <a href="#41.40615,2.17634">Sagrada Família</a> · <a href="#41.41656,2.14024">Vallcarca i els Penitents</a> <span class="parts">(<a href="#41.41884,2.13328">el Maduixer</a>, <a href="#41.41927,2.13731">els Penitents</a>, <a href="#41.41932,2.14251">Mas Falcó</a>, <a href="#41.41464,2.14143">Vallcarca</a>)</span> · <a href="#41.40069,2.15752">Vila de Gràcia</a></p></section>
+            <section><h2><a href="#41.42948,2.15460">Horta-Guinardó</a></h2><p><a href="#41.42070,2.15788">El Carmel</a> <span class="parts">(<a href="#41.41852,2.16322">Barri dels Periodistes</a>)</span> · <a href="#41.41888,2.14720">El Coll</a> · <a href="#41.41909,2.17238">El Guinardó</a> · <a href="#41.43391,2.15832">Hort</a> · <a href="#41.42814,2.15993">Horta</a> · <a href="#41.42536,2.15465">Horta-Guinardó</a> · <a href="#41.42937,2.15369">La Clota</a> · <a href="#41.42504,2.16534">La Font d&#39;en Fargues</a> · <a href="#41.42261,2.14435">La Teixonera</a> · <a href="#41.43232,2.14955">Vall d&#39;Hebron</a> · <a href="#41.42845,2.17194">Vilapicina i la Torre Llobeta</a> <span class="parts">(<a href="#41.42494,2.17356">la Torre Llobeta</a>)</span></p></section>
+            <section><h2><a href="#41.38424,2.11512">Les Corts</a></h2><p><a href="#41.38223,2.12232">La Maternitat i Sant Ramon</a> <span class="parts">(<a href="#41.38091,2.10562">Ca n&#39;Oliveres</a>, <a href="#41.37712,2.11789">Collblanc</a>, <a href="#41.38435,2.12483">la Maternitat</a>, <a href="#41.37889,2.11281">Sant Ramon</a>)</span> · <a href="#41.38891,2.13143">Les Corts</a> <span class="parts">(<a href="#41.38602,2.11550">Zona Universitària</a>)</span> · <a href="#41.39328,2.10532">Pedralbes</a> <span class="parts">(<a href="#41.39344,2.10524">La Mercè</a>)</span></p></section>
+            <section><h2><a href="#41.45311,2.17827">Nou Barris</a></h2><p><a href="#41.43555,2.16711">Can Peguera</a> · <a href="#41.44237,2.15022">Canyelles</a> <span class="parts">(<a href="#41.44253,2.14888">Font del Gos</a>)</span> · <a href="#41.46179,2.17645">Ciutat Meridiana</a> <span class="parts">(<a href="#41.46035,2.17094">Can Cuiàs</a>)</span> · <a href="#41.43212,2.17129">El Turó de la Peira</a> · <a href="#41.44003,2.16978">La Guineueta</a> · <a href="#41.44193,2.18251">La Prosperitat</a> · <a href="#41.44917,2.18437">La Trinitat Nova</a> · <a href="#41.44750,2.17314">Les Roquetes</a> · <a href="#41.44531,2.18074">Nou Barris</a> · <a href="#41.43522,2.17614">Porta</a> · <a href="#41.45700,2.18241">Torre Baró</a> · <a href="#41.44988,2.19215">Trinitat Vella</a> · <a href="#41.46343,2.18239">Vallbona</a> · <a href="#41.44245,2.17522">Verdun</a></p></section>
+            <section><h2><a href="#41.43260,2.19446">Sant Andreu</a></h2><p><a href="#41.44571,2.19951">Baró de Viver</a> · <a href="#41.43645,2.20511">Bon Pastor</a> <span class="parts">(<a href="#41.43558,2.20951">Safaretjos</a>)</span> · <a href="#41.42644,2.18067">El Congrés i els Indians</a> <span class="parts">(<a href="#41.42758,2.18080">el Congrés</a>, <a href="#41.42214,2.18251">els Indians</a>, <a href="#41.42490,2.17744">Els quinze</a>, <a href="#41.42903,2.17608">Vilapicina</a>)</span> · <a href="#41.42551,2.18947">La Sagrera</a> · <a href="#41.42500,2.20115">La Verneda i la Pau</a> <span class="parts">(<a href="#41.42122,2.20709">la Pau</a>, <a href="#41.42788,2.19937">la Verneda</a>, <a href="#41.42893,2.20538">Via Trajana-Montsolís</a>)</span> · <a href="#41.43897,2.19542">Sant Andreu</a> · <a href="#41.43308,2.18654">Sant Andreu de Palomar</a></p></section>
+            <section><h2><a href="#41.40062,2.19200">Sant Martí</a></h2><p><a href="#41.40677,2.21508">Diagonal Mar i el Front Marítim del Poblenou</a> · <a href="#41.41637,2.21239">El Besòs i el Maresme</a> <span class="parts">(<a href="#41.42182,2.21126">El Besòs</a>, <a href="#41.41173,2.21433">el Maresme</a>)</span> · <a href="#41.41204,2.18210">El Camp de l&#39;Arpa del Clot</a> · <a href="#41.41075,2.19124">El Clot</a> · <a href="#41.39951,2.18917">El Parc i la Llacuna del Poblenou</a> · <a href="#41.39842,2.20227">El Poblenou</a> <span class="parts">(<a href="#41.39642,2.19919">Barri de la Plata</a>)</span> · <a href="#41.39145,2.19594">La Vila Olímpica del Poblenou</a> · <a href="#41.41792,2.18814">Navas</a> · <a href="#41.41281,2.20515">Provençals del Poblenou</a> · <a href="#41.40707,2.20601">Sant Martí</a> · <a href="#41.41700,2.19783">Sant Martí de Provençals</a></p></section>
+            <section><h2><a href="#41.35890,2.15300">Sants-Montjuïc</a></h2><p><a href="#41.37197,2.16164">El Poble-sec</a> <span class="parts">(<a href="#41.37376,2.15647">França Xica</a>, <a href="#41.37385,2.16528">Santa Madrona</a>, <a href="#41.37004,2.16070">Satalia</a>)</span> · <a href="#41.37552,2.14463">Hostafrancs</a> · <a href="#41.36808,2.13615">La Bordeta</a> <span class="parts">(<a href="#41.36559,2.13767">Estrelles Altes</a>)</span> · <a href="#41.37123,2.14735">La Font de la Guatlla</a> <span class="parts">(<a href="#41.36816,2.14162">Magòria</a>)</span> · <a href="#41.36044,2.13798">La Marina de Port</a> <span class="parts">(<a href="#41.36309,2.13789">Ciutat Groga</a>, <a href="#41.35957,2.14053">Foment</a>, <a href="#41.35821,2.14216">la Vinya</a>, <a href="#41.36136,2.14044">Plus Ultra</a>, <a href="#41.35884,2.13795">Sant Cristòfol</a>)</span> · <a href="#41.35646,2.13961">La Marina de Sants</a> · <a href="#41.35276,2.16449">La Marina del Prat Vermell</a> <span class="parts">(<a href="#41.35194,2.14807">Barriada Nova de Port</a>, <a href="#41.35108,2.14025">Cases Barates</a>, <a href="#41.35744,2.14421">el Port</a>)</span> · <a href="#41.36156,2.15698">Montjuïc</a> <span class="parts">(<a href="#41.36444,2.16360">les Hortes de Sant Bertran</a>)</span> · <a href="#41.37812,2.15907">Sant Antoni</a> · <a href="#41.37804,2.13345">Sants</a> · <a href="#41.37507,2.12697">Sants-Badal</a> <span class="parts">(<a href="#41.37303,2.12516">La Torrassa</a>)</span> · <a href="#41.36365,2.14298">Sants-Montjuïc</a> <span class="parts">(<a href="#41.36051,2.14839">Can Clos</a>, <a href="#41.36197,2.14369">el Polvorí</a>)</span> · <a href="#41.33120,2.12457">Zona Franca-Port</a></p></section>
+            <section><h2><a href="#41.41924,2.09584">Sarrià-Sant Gervasi</a></h2><p><a href="#41.40803,2.14260">El Putxet i el Farró</a> <span class="parts">(<a href="#41.40182,2.14903">El Farró</a>, <a href="#41.40840,2.14237">El Putxet</a>)</span> · <a href="#41.38992,2.15503">L&#39;Antiga Esquerra de l&#39;Eixample</a> · <a href="#41.42868,2.09239">Les Planes</a> · <a href="#41.39497,2.12758">Les Tres Torres</a> · <a href="#41.43504,2.14061">Montbau</a> <span class="parts">(<a href="#41.43815,2.13445">Sant Medir</a>)</span> · <a href="#41.42697,2.12950">Sant Genís dels Agudells</a> <span class="parts">(<a href="#41.42251,2.12504">Vallparc</a>)</span> · <a href="#41.40254,2.14039">Sant Gervasi de Cassoles</a> · <a href="#41.39694,2.14286">Sant Gervasi-Galvany</a> <span class="parts">(<a href="#41.39662,2.14497">Galvany</a>)</span> · <a href="#41.41371,2.13162">Sant Gervasi-la Bonanova</a> <span class="parts">(<a href="#41.41075,2.12616">la Bonanova</a>)</span> · <a href="#41.40320,2.11511">Sarrià</a> <span class="parts">(<a href="#41.40219,2.10973">Can Caralleu</a>)</span> · <a href="#41.40057,2.12877">Sarrià-Sant Gervasi</a> · <a href="#41.42178,2.10662">Vallvidrera, el Tibidabo i les Planes</a> <span class="parts">(<a href="#41.42859,2.10158">Can Cortés</a>, <a href="#41.41720,2.12418">Font del Mont</a>, <a href="#41.41848,2.11045">la Budellera</a>, <a href="#41.42267,2.09949">la Vall de la Font del Caçador</a>, <a href="#41.42288,2.06252">Mas Fortuny</a>, <a href="#41.41531,2.09060">Mas Sauró</a>, <a href="#41.43006,2.09675">Rectoret</a>, <a href="#41.42134,2.12004">Tibidabo</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/valencia-es">Valencia</a> · <a href="/neighborhoods/marseille-fr">Marseille</a> · <a href="/neighborhoods/madrid-es">Madrid</a> · <a href="/neighborhoods/algiers-dz">Algiers</a> · <a href="/neighborhoods/turin-it">Turin</a> · <a href="/neighborhoods/milan-it">Milan</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

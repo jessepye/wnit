@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Addis Ababa Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 163 neighborhoods in Addis Ababa, Ethiopia on one map, from Abacoran Sefer to Zenebework. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/addis-ababa-et" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Addis Ababa Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 163 neighborhoods in Addis Ababa, Ethiopia on one map, from Abacoran Sefer to Zenebework. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/addis-ababa-et" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Addis Ababa</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Ethiopia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="38.64067,8.83644,38.90805,9.09367">
+        <p class="city-count">163 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 163, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#9.02060,38.73227">Abnet Square</a></h2></section>
+            <section><h2><a href="#9.02469,38.73240">Addis Ketema</a></h2></section>
+            <section><h2><a href="#8.95853,38.77802">Addis Sefer</a></h2></section>
+            <section><h2><a href="#8.95058,38.76689">Adiss</a></h2></section>
+            <section><h2><a href="#9.00738,38.71581">Agusta</a></h2></section>
+            <section><h2><a href="#8.86055,38.80071">Akaki Beseka</a></h2></section>
+            <section><h2><a href="#8.91435,38.80268">Akaki-Kaliti</a></h2></section>
+            <section><h2><a href="#9.02386,38.72408">Amanuel Area</a></h2></section>
+            <section><h2><a href="#9.04419,38.73864">American Gibi</a></h2><p><a href="#9.04425,38.73984">Abacoran Sefer</a> · <a href="#9.05727,38.73424">Abadina Area</a> · <a href="#9.03543,38.74615">Biss Meberat</a> · <a href="#9.03842,38.73762">Chew Berenda</a> · <a href="#9.03110,38.73838">Dubai Tera</a> · <a href="#9.04737,38.73387">Enqulal Faberika</a> · <a href="#9.03091,38.74044">Ferash Tera</a> · <a href="#9.03613,38.74287">Gojjam Berenda</a> · <a href="#9.03418,38.74347">Habete Giorgis</a> · <a href="#9.06267,38.73086">Kolobo</a> · <a href="#9.03269,38.74038">Mentaf Tera</a> · <a href="#9.03193,38.73882">Military Tera</a> · <a href="#9.05483,38.73901">Semien Mezegaja</a> · <a href="#9.03134,38.73931">Shanta Tera</a> · <a href="#9.03737,38.74530">Taliyan Sefer</a></p></section>
+            <section><h2><a href="#9.06309,38.78024">Arat Kilo</a></h2><p><a href="#9.03838,38.76026">Amist Kilo</a> · <a href="#9.02832,38.76187">Eri Bekentu</a></p></section>
+            <section><h2><a href="#9.03419,38.84522">Ayat</a></h2></section>
+            <section><h2><a href="#8.97308,38.70018">Ayertena</a></h2></section>
+            <section><h2><a href="#8.98062,38.76679">Bantyiketu</a></h2></section>
+            <section><h2><a href="#9.00032,38.74956">Beg Tera</a></h2></section>
+            <section><h2><a href="#9.01707,38.75214">Beherawi</a></h2><p><a href="#9.01997,38.75948">Ambassador</a> · <a href="#9.02241,38.75390">Posta Bet</a></p></section>
+            <section><h2><a href="#8.99769,38.76168">Bekelo Bet</a></h2></section>
+            <section><h2><a href="#9.02325,38.74231">Berberee Berenda</a></h2><p><a href="#9.02700,38.73987">Hadere Sefer</a></p></section>
+            <section><h2><a href="#8.99349,38.72446">Besrat Gebriel</a></h2></section>
+            <section><h2><a href="#8.97615,38.79639">Bole</a></h2></section>
+            <section><h2><a href="#9.03444,38.88225">Bole Ayat</a></h2><p><a href="#9.01602,38.89633">Gewasa</a></p></section>
+            <section><h2><a href="#8.96910,38.86912">Bole Lemi Industrial Park</a></h2></section>
+            <section><h2><a href="#8.97806,38.77562">Bole Mikael</a></h2></section>
+            <section><h2><a href="#8.99259,38.74940">Bulgariya Mazoriya</a></h2></section>
+            <section><h2><a href="#8.90385,38.76421">Cabana</a></h2></section>
+            <section><h2><a href="#9.02474,38.73677">Ched Tera</a></h2></section>
+            <section><h2><a href="#9.01695,38.72836">Coca</a></h2></section>
+            <section><h2><a href="#9.01342,38.73189">Darmar</a></h2></section>
+            <section><h2><a href="#9.05225,38.70981">District 3</a></h2><p><a href="#9.03509,38.71265">Aserasement</a> · <a href="#9.07316,38.69864">Asko Area</a> · <a href="#9.05428,38.69799">Asko Bercheko Faberika Area</a> · <a href="#9.04266,38.71480">Atena Tera</a> · <a href="#9.03725,38.72071">Chid Tera</a> · <a href="#9.04749,38.71657">Kolfe Tiwan</a> · <a href="#9.04139,38.70550">Lekwuanda</a> · <a href="#9.05129,38.72459">Medhanialem</a> · <a href="#9.03500,38.72523">Mesalemiya</a> · <a href="#9.06375,38.69050">Nefro neighborhood</a> · <a href="#9.04436,38.72825">Quasmeda</a> · <a href="#9.05918,38.72388">Rufael</a> · <a href="#9.07198,38.72472">Shegole</a> · <a href="#9.06469,38.71068">Winget</a></p></section>
+            <section><h2><a href="#9.02667,38.73475">Doro Tera</a></h2></section>
+            <section><h2><a href="#8.92952,38.83814">Endorro</a></h2></section>
+            <section><h2><a href="#8.98057,38.71229">Gebre Kristos Bete Kristiyan</a></h2></section>
+            <section><h2><a href="#9.01713,38.74007">Geja Seffer</a></h2></section>
+            <section><h2><a href="#8.99515,38.81515">Gerji</a></h2></section>
+            <section><h2><a href="#9.00292,38.78923">Ghiliffalegn Stream</a></h2></section>
+            <section><h2><a href="#9.07450,38.75445">Giorgis</a></h2><p><a href="#9.04229,38.74733">Datsun Sefer</a> · <a href="#9.03402,38.75183">Doro Manekiya</a> · <a href="#9.03928,38.75084">Gedam Seffer</a> · <a href="#9.05150,38.75787">Mennen</a> · <a href="#9.03860,38.74779">Sebara Babur</a> · <a href="#9.07476,38.75885">Shiromeda</a> · <a href="#9.04996,38.74701">Shola</a> · <a href="#9.04290,38.75439">Webe Berha</a> · <a href="#9.04358,38.74703">Yohannes</a></p></section>
+            <section><h2><a href="#9.01888,38.74465">Goma Kuteba</a></h2></section>
+            <section><h2><a href="#8.98360,38.75933">Gotera</a></h2></section>
+            <section><h2><a href="#8.96813,38.73246">Great Acachi</a></h2></section>
+            <section><h2><a href="#8.96784,38.75004">Gulele Bota</a></h2></section>
+            <section><h2><a href="#8.92292,38.73727">Hana</a></h2></section>
+            <section><h2><a href="#8.95069,38.73461">Harbu Shet&#39;</a></h2></section>
+            <section><h2><a href="#8.94473,38.70113">Irtu Bota</a></h2></section>
+            <section><h2><a href="#8.96130,38.71017">Jemo</a></h2></section>
+            <section><h2><a href="#9.01742,38.73613">Jos Hanssen</a></h2></section>
+            <section><h2><a href="#9.06125,38.86499">Kara</a></h2></section>
+            <section><h2><a href="#9.04443,38.84895">Kara Alo</a></h2></section>
+            <section><h2><a href="#9.01456,38.76782">Kazanchis</a></h2></section>
+            <section><h2><a href="#8.98192,38.74637">Kera</a></h2></section>
+            <section><h2><a href="#9.01105,38.71999">Ketena Hulet</a></h2></section>
+            <section><h2><a href="#9.00209,38.75656">Kirkos</a></h2></section>
+            <section><h2><a href="#9.01758,38.71323">Kolfe Keranio</a></h2></section>
+            <section><h2><a href="#9.00207,38.67050">Kolfe Keranyo</a></h2></section>
+            <section><h2><a href="#9.02603,38.73718">Korech Tera</a></h2></section>
+            <section><h2><a href="#8.97078,38.66280">Koshim</a></h2></section>
+            <section><h2><a href="#9.05716,38.82761">Kotebe</a></h2></section>
+            <section><h2><a href="#8.99815,38.70040">Kurtume Stream</a></h2></section>
+            <section><h2><a href="#8.94972,38.74919">Lafto</a></h2></section>
+            <section><h2><a href="#8.99270,38.75829">Lancha</a></h2></section>
+            <section><h2><a href="#8.96508,38.72208">Lebu</a></h2></section>
+            <section><h2><a href="#8.94355,38.72985">Lebu Mebrathayil</a></h2></section>
+            <section><h2><a href="#9.01494,38.75962">Legahar</a></h2></section>
+            <section><h2><a href="#9.02145,38.72928">Lideta</a></h2></section>
+            <section><h2><a href="#9.02387,38.69147">Lideta Gebri&#39;El Bete Kristiyan</a></h2></section>
+            <section><h2><a href="#8.99994,38.73469">Mechare Meda</a></h2></section>
+            <section><h2><a href="#9.01293,38.81286">Megenagna</a></h2></section>
+            <section><h2><a href="#8.97209,38.72898">Mekanisa</a></h2><p><a href="#8.97053,38.73260">EECMY Residential Area</a></p></section>
+            <section><h2><a href="#8.97968,38.73128">Mekanisa Abo</a></h2></section>
+            <section><h2><a href="#9.02405,38.76903">Menahereya Kazanchis</a></h2><p><a href="#9.03026,38.77773">Aware</a></p></section>
+            <section><h2><a href="#8.93675,38.71609">Menisa</a></h2></section>
+            <section><h2><a href="#9.00919,38.75698">Meshuwalekiya</a></h2></section>
+            <section><h2><a href="#8.98993,38.76585">Meskel Flower</a></h2></section>
+            <section><h2><a href="#9.02767,38.73796">Mesob Tera</a></h2></section>
+            <section><h2><a href="#9.00991,38.74148">Mexico</a></h2></section>
+            <section><h2><a href="#9.01482,38.74921">Microlink Project</a></h2></section>
+            <section><h2><a href="#9.02544,38.73558">Minalesh Tera</a></h2></section>
+            <section><h2><a href="#9.00046,38.71208">Mobil</a></h2></section>
+            <section><h2><a href="#9.02166,38.73820">Molla Maru</a></h2></section>
+            <section><h2><a href="#8.95703,38.72257">Nefas Silk-Lafto</a></h2></section>
+            <section><h2><a href="#9.00424,38.76935">Olympia</a></h2></section>
+            <section><h2><a href="#9.02931,38.75485">Piassa (piazza)</a></h2><p><a href="#9.02682,38.75525">Aroge Kera</a> · <a href="#9.03807,38.75601">Ras Mekonnen Deldey</a> · <a href="#9.03143,38.75712">Serategna Sefer</a></p></section>
+            <section><h2><a href="#8.98310,38.67997">Repi</a></h2></section>
+            <section><h2><a href="#9.00207,38.76240">Riche</a></h2></section>
+            <section><h2><a href="#8.98963,38.78240">Rwanda</a></h2></section>
+            <section><h2><a href="#8.99574,38.74157">Sarbet</a></h2></section>
+            <section><h2><a href="#8.95478,38.76565">Saris</a></h2></section>
+            <section><h2><a href="#8.93400,38.77362">Saris Abo Area</a></h2></section>
+            <section><h2><a href="#9.03685,38.73098">Sebategna</a></h2><p><a href="#9.03686,38.73097">Autobus Tera</a> · <a href="#9.04873,38.73063">Paster</a> · <a href="#9.03244,38.73413">Satin Tera</a> · <a href="#9.03139,38.73502">Sehan Tera</a> · <a href="#9.03025,38.73639">Shera Tera</a></p></section>
+            <section><h2><a href="#9.01334,38.74626">Sengatera</a></h2></section>
+            <section><h2><a href="#9.02595,38.73814">Shekela Tera</a></h2></section>
+            <section><h2><a href="#9.02956,38.73872">Shema Tera</a></h2><p><a href="#9.02931,38.73923">Bomb Tera</a> · <a href="#9.03138,38.73707">Worik Tera</a></p></section>
+            <section><h2><a href="#9.02805,38.74800">Somale Tera</a></h2><p><a href="#9.03355,38.74755">Atekelet Tera</a> · <a href="#9.02506,38.74890">Golla Mikael</a></p></section>
+            <section><h2><a href="#8.99545,38.71624">Soste Kuter Mazoria (Total)</a></h2></section>
+            <section><h2><a href="#9.03123,38.85001">Sunshine Real state</a></h2></section>
+            <section><h2><a href="#9.02894,38.74144">Tekelehaymanot</a></h2><p><a href="#9.02852,38.74116">Goma Tera</a></p></section>
+            <section><h2><a href="#9.00510,38.72503">Tor Hiylloch</a></h2></section>
+            <section><h2><a href="#9.01883,38.78161">Urael</a></h2><p><a href="#9.01894,38.78161">Enderase</a></p></section>
+            <section><h2><a href="#8.98707,38.74044">Vatican</a></h2></section>
+            <section><h2><a href="#8.99295,38.77147">Wello Sefer</a></h2></section>
+            <section><h2><a href="#9.02076,38.85699">Yedejazmach Alula Irsha</a></h2></section>
+            <section><h2><a href="#9.04004,38.79480">Yeka</a></h2><p><a href="#9.04130,38.79454">Kebena</a></p></section>
+            <section><h2><a href="#8.99731,38.84548">Yeka Bole Bota</a></h2></section>
+            <section><h2><a href="#8.98712,38.70483">Zenebework</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/sanaa-ye">Sanaa</a> · <a href="/neighborhoods/khartoum-sd">Khartoum</a> · <a href="/neighborhoods/mogadishu-so">Mogadishu</a> · <a href="/neighborhoods/nairobi-ke">Nairobi</a> · <a href="/neighborhoods/kampala-ug">Kampala</a> · <a href="/neighborhoods/mecca-sa">Mecca</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

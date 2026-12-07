@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Amsterdam Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 187 neighborhoods in Amsterdam, Netherlands on one map, from ADM to Zunderdorp. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/amsterdam-nl" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Amsterdam Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 187 neighborhoods in Amsterdam, Netherlands on one map, from ADM to Zunderdorp. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/amsterdam-nl" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Amsterdam</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">North Holland, Netherlands</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="4.72878,52.2783,5.06886,52.43067">
+        <p class="city-count">187 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 187, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#52.36985,4.79940">Amsterdam Nieuw-West</a></h2><p><a href="#52.35413,4.81420">Amsterdam Nieuw-West</a> · <a href="#52.35161,4.78462">De Aker</a> · <a href="#52.35627,4.78608">De Punt</a> · <a href="#52.38041,4.79479">Eendracht</a> · <a href="#52.37862,4.80663">Geuzenveld</a> · <a href="#52.36598,4.83063">Oostoever</a> · <a href="#52.35631,4.79597">Osdorp</a> · <a href="#52.37102,4.79065">Oud Osdorp</a> · <a href="#52.34924,4.83696">Overtoomse Veld</a> <span class="parts">(<a href="#52.34926,4.83708">Westlandgracht</a>)</span> · <a href="#52.37949,4.82281">Slotermeer</a> · <a href="#52.35550,4.82789">Slotervaart</a> · <a href="#52.36983,4.80883">Westelijke Tuinsteden</a></p></section>
+            <section><h2><a href="#52.36885,4.88601">Amsterdam-Centrum</a></h2><p><a href="#52.36922,4.89985">Amsterdam-Centrum</a> · <a href="#52.37043,4.89517">Binnenstad</a> · <a href="#52.37401,4.88871">Burgwallen Nieuwe Zijde</a> · <a href="#52.37569,4.90038">Burgwallen Oude Zijde</a> · <a href="#52.36907,4.93069">Czaar Peterbuurt</a> <span class="parts">(<a href="#52.36859,4.93125">Funenpark</a>)</span> · <a href="#52.37337,4.89772">De Wallen</a> · <a href="#52.36511,4.88476">Grachtengordel</a> · <a href="#52.38028,4.88820">Haarlemmerbuurt</a> · <a href="#52.36722,4.90621">Jodenbuurt</a> <span class="parts">(<a href="#52.36811,4.90679">Marken</a>)</span> · <a href="#52.36980,4.91352">Kadijken</a> · <a href="#52.37380,4.90366">Lastage</a> · <a href="#52.37182,4.91890">Oostelijke Eilanden</a> <span class="parts">(<a href="#52.37103,4.91830">Kattenburg</a>, <a href="#52.37408,4.91785">Marineterrein</a>, <a href="#52.36936,4.92495">Oostenburg</a>, <a href="#52.37211,4.92273">Wittenburg</a>)</span> · <a href="#52.37854,4.90023">Oosterdokseiland</a> · <a href="#52.35834,4.89682">Oude Pijp</a> · <a href="#52.36411,4.91439">Plantage</a> <span class="parts">(<a href="#52.36431,4.90858">Weesperbuurt</a>)</span> · <a href="#52.37120,4.91089">Rapenburg</a> · <a href="#52.37042,4.90602">Uilenburg</a> · <a href="#52.36747,4.90111">Vlooienburg</a> · <a href="#52.37164,4.90201">Zeedijk</a> <span class="parts">(<a href="#52.37164,4.90200">Nieuwmarktbuurt</a>)</span></p></section>
+            <section><h2><a href="#52.40502,4.94485">Amsterdam-Noord</a></h2><p><a href="#52.40065,4.93388">Amsterdam-Noord</a> · <a href="#52.40047,4.92623">Buiksloot</a> · <a href="#52.40580,4.94624">Buikslotermeer</a> · <a href="#52.39655,4.91429">Floradorp</a> · <a href="#52.41335,4.91221">Kadoelen</a> · <a href="#52.41728,4.88348">Molenwijk</a> <span class="parts">(<a href="#52.41727,4.88870">Molenwijkpark</a>)</span> · <a href="#52.41884,4.86977">NDSM</a> · <a href="#52.39542,4.92552">Nieuwendammerdijk en Buiksloterdijk</a> · <a href="#52.42209,4.89046">Oostzanerwerf</a> · <a href="#52.38784,4.90504">Overhoeks</a> · <a href="#52.39395,4.94463">Tuindorp Nieuwendam</a> · <a href="#52.41216,4.89503">Tuindorp Oostzaan</a></p></section>
+            <section><h2><a href="#52.34614,4.93485">Amsterdam-Oost</a></h2><p><a href="#52.34074,4.92812">Amsteldorp</a> <span class="parts">(<a href="#52.33704,4.92514">Bajeskwartier</a>)</span> · <a href="#52.35100,4.92897">Amsterdam-Oost</a> · <a href="#52.34067,4.94426">Betondorp</a> · <a href="#52.33816,4.91767">Omval</a> · <a href="#52.36305,4.92487">Oosterparkbuurt</a> · <a href="#52.35817,4.93150">Oostpoort</a> · <a href="#52.35881,4.92543">Oud-Oost</a> · <a href="#52.35103,4.91863">Transvaalbuurt</a> · <a href="#52.34698,4.95069">Watergraafsmeer</a> · <a href="#52.35539,4.91224">Weesperzijde</a></p></section>
+            <section><h2><a href="#52.38559,4.85436">Amsterdam-West</a></h2><p><a href="#52.36827,4.84605">Admiralenbuurt</a> <span class="parts">(<a href="#52.37215,4.85359">Van Galenbuurt</a>)</span> · <a href="#52.36474,4.86335">Amsterdam Oud-West</a> · <a href="#52.35267,4.87653">Amsterdam Oud-Zuid</a> · <a href="#52.36748,4.87002">Amsterdam-West</a> · <a href="#52.37620,4.85158">Bos en Lommer</a> · <a href="#52.36907,4.86089">Chassébuurt</a> · <a href="#52.37073,4.87171">Da Costabuurt</a> · <a href="#52.36689,4.85552">De Baarsjes</a> <span class="parts">(<a href="#52.36624,4.85373">Hoofdweg e.o.</a>)</span> · <a href="#52.35333,4.88458">Duivelseiland</a> · <a href="#52.37598,4.87399">Frederik Hendrikbuurt</a> · <a href="#52.36284,4.86917">Helmersbuurt</a> · <a href="#52.35474,4.84649">Hoofddorppleinbuurt</a> · <a href="#52.37655,4.88108">Jordaan</a> · <a href="#52.36946,4.86742">Kinkerbuurt</a> · <a href="#52.38003,4.83896">Kolenkit District</a> <span class="parts">(<a href="#52.38094,4.84843">Bosleeuw</a>)</span> · <a href="#52.38356,4.85314">Landlust</a> · <a href="#52.35792,4.88237">Museumkwartier</a> · <a href="#52.34864,4.84642">Olympisch Kwartier</a> · <a href="#52.35713,4.86185">Overtoomse Sluis</a> · <a href="#52.36111,4.85156">Postjesbuurt</a> <span class="parts">(<a href="#52.36112,4.85388">Westindische Buurt</a>)</span> · <a href="#52.34779,4.85439">Schinkelbuurt</a> · <a href="#52.39018,4.84779">Sloterdijk</a> · <a href="#52.38196,4.87796">Staatsliedenbuurt</a> · <a href="#52.37308,4.86287">Trompbuurt</a> <span class="parts">(<a href="#52.37320,4.86217">Geuzenbuurt</a>)</span> · <a href="#52.36520,4.86807">Van Lennepbuurt</a> · <a href="#52.36167,4.87866">Vondelparkbuurt</a> · <a href="#52.38202,4.86550">Waterwijk</a> · <a href="#52.38598,4.87202">Westerpark</a> · <a href="#52.34998,4.86335">Willemspark</a></p></section>
+            <section><h2><a href="#52.33458,4.88170">Amsterdam-Zuid</a></h2><p><a href="#52.32720,4.90581">Amsterdam-Zuid</a> <span class="parts">(<a href="#52.33868,4.89347">Kop Zuidas</a>)</span> · <a href="#52.34837,4.88070">Apollobuurt</a> · <a href="#52.32715,4.88754">Buitenveldert-Oost</a> · <a href="#52.32597,4.86738">Buitenveldert-West</a> · <a href="#52.35333,4.90039">De Pijp</a> · <a href="#52.35049,4.90156">Diamantbuurt</a> · <a href="#52.34806,4.90748">IJselbuurt</a> · <a href="#52.35006,4.89044">Nieuwe Pijp</a> · <a href="#52.34365,4.87084">Prinses Irenebuurt</a> <span class="parts">(<a href="#52.34206,4.88166">Beethoven</a>, <a href="#52.34043,4.86628">Parnas</a>)</span> · <a href="#52.34245,4.90927">Rijnbuurt</a> · <a href="#52.34473,4.90284">Rivierenbuurt</a> · <a href="#52.34505,4.89248">Scheldebuurt</a> · <a href="#52.33630,4.85335">Stadionbuurt</a> <span class="parts">(<a href="#52.34096,4.86072">Fred Roeske</a>, <a href="#52.32797,4.82545">Nieuwe Meer</a>, <a href="#52.33736,4.85582">Verdi</a>)</span> · <a href="#52.33769,4.87286">Zuidas</a> <span class="parts">(<a href="#52.33583,4.87375">Gershwin</a>, <a href="#52.33726,4.87574">Mahler</a>, <a href="#52.33706,4.87977">Ravel</a>, <a href="#52.33996,4.87027">Strawinsky</a>, <a href="#52.33583,4.88588">Vivaldi</a>)</span> · <a href="#52.33177,4.86227">Zuideramstel</a> <span class="parts">(<a href="#52.33128,4.87428">Gelderlandpleinbuurt</a>, <a href="#52.33659,4.86579">Kenniskwartier</a>)</span></p></section>
+            <section><h2><a href="#52.30539,4.95420">Amsterdam-Zuidoost</a></h2><p><a href="#52.31692,4.95716">Amsterdam-Zuidoost</a> <span class="parts">(<a href="#52.31912,4.95747">F-buurt</a>)</span> · <a href="#52.32030,4.98207">Bijlmermeer</a> <span class="parts">(<a href="#52.32494,4.96551">E-buurt</a>, <a href="#52.32720,4.98180">G-buurt</a>, <a href="#52.31943,4.97693">K-buurt</a>, <a href="#52.32252,4.96086">Laag Eeftink</a>)</span> · <a href="#52.30243,4.94928">Bullewijk</a> <span class="parts">(<a href="#52.30404,4.94004">Amstel III</a>, <a href="#52.31094,4.95568">H-Buurt</a>)</span> · <a href="#52.29727,4.98019">Gaasperdam</a> · <a href="#52.29707,4.98765">Gein</a> · <a href="#52.29497,4.96890">Holendrecht</a> · <a href="#52.32069,4.94718">Venserpolder</a> <span class="parts">(<a href="#52.32554,4.94084">Biesbosch</a>, <a href="#52.31987,4.95118">D-buurt</a>)</span></p></section>
+            <section><h2><a href="#52.31460,5.01055">Driemond</a></h2><p><a href="#52.31461,5.01052">Driemond</a> · <a href="#52.29920,4.99651">Nellestein</a></p></section>
+            <section><h2><a href="#52.35687,5.02388">Durgerdam</a></h2><p><a href="#52.38360,4.99223">Durgerdam</a> · <a href="#52.35727,4.99378">IJburg</a> · <a href="#52.35686,5.02383">Q1653952</a></p></section>
+            <section><h2><a href="#52.38363,4.77816">Halfweg</a></h2></section>
+            <section><h2><a href="#52.40630,5.02344">Holysloot</a></h2></section>
+            <section><h2><a href="#52.36417,4.77015">Lijnden</a></h2></section>
+            <section><h2><a href="#52.39838,5.00672">Ransdorp</a></h2></section>
+            <section><h2><a href="#52.39194,4.96914">Schellingwoude</a></h2><p><a href="#52.39922,4.96711">Landelijk Noord</a> · <a href="#52.38958,4.93290">Nieuwendam</a> · <a href="#52.38957,4.95999">Schellingwoude</a> · <a href="#52.35535,4.98129">Sluisbuurt</a> · <a href="#52.37158,4.96719">Zeeburgereiland</a> <span class="parts">(<a href="#52.37244,4.96827">Sport heroes neighbourhood</a>)</span></p></section>
+            <section><h2><a href="#52.34093,4.80709">Sloten</a></h2><p><a href="#52.34070,4.82284">Nieuw Sloten</a> <span class="parts">(<a href="#52.33879,4.83418">Park Haagseweg</a>)</span> · <a href="#52.34025,4.80303">Sloten</a> · <a href="#52.34580,4.81464">Sloterpolder</a></p></section>
+            <section><h2><a href="#52.40424,4.75893">Westpoort</a></h2><p><a href="#52.41785,4.78596">ADM</a> · <a href="#52.36815,4.94623">Cruquiuseiland</a> · <a href="#52.37247,4.93578">Eastern Docklands</a> · <a href="#52.38509,4.88715">Gouden Reael</a> · <a href="#52.39415,4.87096">Het Schip</a> <span class="parts">(<a href="#52.39603,4.86943">Narva-eiland, Amsterdam</a>)</span> · <a href="#52.39398,4.87958">Houthaven</a> <span class="parts">(<a href="#52.39201,4.88366">Karlskrona-eiland</a>, <a href="#52.39301,4.88346">Libau-eiland</a>, <a href="#52.39190,4.88134">Memeleiland</a>, <a href="#52.39414,4.88134">Revaleiland</a>, <a href="#52.39382,4.87891">Stettineiland, Amsterdam</a>, <a href="#52.39479,4.88062">Wiborgeiland</a>)</span> · <a href="#52.36339,4.93595">Indische Buurt</a> · <a href="#52.37782,4.91359">Java-eiland</a> · <a href="#52.37397,4.94485">KNSM Island</a> <span class="parts">(<a href="#52.37121,4.94193">Borneo Isle</a>, <a href="#52.37397,4.94485">Sporenburg</a>)</span> · <a href="#52.35813,4.95086">Science Park Amsterdam</a> · <a href="#52.39324,4.88616">Silodam</a> · <a href="#52.38970,4.87938">Spaarndammerbuurt</a> · <a href="#52.39859,4.84216">Teleport</a> · <a href="#52.38604,4.88911">Westelijke Eilanden</a> · <a href="#52.40429,4.75890">Westpoort</a> · <a href="#52.38862,4.88813">Zeeheldenbuurt</a></p></section>
+            <section><h2><a href="#52.41187,4.98561">Zunderdorp</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/rotterdam-nl">Rotterdam</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a> · <a href="/neighborhoods/cologne-de">Cologne</a> · <a href="/neighborhoods/hamburg-de">Hamburg</a> · <a href="/neighborhoods/london-gb">London</a> · <a href="/neighborhoods/frankfurt-de">Frankfurt</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

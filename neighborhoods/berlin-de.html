@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Berlin Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 632 neighborhoods in Berlin, Germany on one map, from Adlershof to Zietenmannsche Viertel. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/berlin-de" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Berlin Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 632 neighborhoods in Berlin, Germany on one map, from Adlershof to Zietenmannsche Viertel. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/berlin-de" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Berlin</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Germany</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="13.09119,52.33964,13.76116,52.67551">
+        <p class="city-count">632 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 632, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#52.43736,13.54589">Adlershof</a></h2><p><a href="#52.43827,13.54271">Adlershof</a> <span class="parts">(<a href="#52.44078,13.53959">Gagfah-Siedlung</a>, <a href="#52.43831,13.53931">Siedlung am Adlergestell</a>, <a href="#52.44045,13.54245">Siedlung Gemeinschaftsstraße I</a>, <a href="#52.43880,13.54495">Siedlung Genossenschaftsstraße I</a>, <a href="#52.43347,13.54659">Werner-Berndt-Siedlung</a>)</span> · <a href="#52.44384,13.55496">Adlershof-Nord</a> <span class="parts">(<a href="#52.44417,13.55507">Siedlung Wendenheide</a>)</span> · <a href="#52.43319,13.55718">Adlershof-Süd</a> <span class="parts">(<a href="#52.42986,13.55839">Wohnanlage Zinsgutstraße</a>)</span> · <a href="#52.44873,13.54179">Oberspree</a> <span class="parts">(<a href="#52.44555,13.54521">Waldsiedlung Adlershof</a>)</span> · <a href="#52.43232,13.53226">WISTA</a></p></section>
+            <section><h2><a href="#52.54608,13.51085">Alt-Hohenschönhausen</a></h2><p><a href="#52.55495,13.51226">Bruno-Taut-Siedlung</a> · <a href="#52.53726,13.49400">Flusspferdhofsiedlung</a> · <a href="#52.54711,13.50682">Hohenschönhausen I</a> · <a href="#52.54836,13.49716">Hohenschönhausen II</a> · <a href="#52.55842,13.50477">Kleinsiedlung am Malchower Weg</a> · <a href="#52.54285,13.47731">Villenviertel am Orankesee</a> · <a href="#52.53675,13.50328">Weiße Taube</a> · <a href="#52.53434,13.47214">Wilhelmsberg</a> · <a href="#52.53735,13.52196">Wohnsiedlung Dingelstädter Straße</a></p></section>
+            <section><h2><a href="#52.49175,13.45226">Alt-Treptow</a></h2><p><a href="#52.49421,13.45876">Alt-Treptow</a> · <a href="#52.49226,13.44998">Kungerkiez</a></p></section>
+            <section><h2><a href="#52.41410,13.54204">Altglienicke</a></h2><p><a href="#52.41760,13.53712">Altglienicke</a> <span class="parts">(<a href="#52.41065,13.53308">Altglienicker Grund</a>, <a href="#52.42171,13.52259">Altglienicker Höhe</a>, <a href="#52.41397,13.55988">Preußensiedlung</a>, <a href="#52.41792,13.53329">Siedlung Boba II</a>, <a href="#52.41365,13.52631">Siedlung Grüneck</a>, <a href="#52.42094,13.52779">Siedlung Meier</a>, <a href="#52.41380,13.55033">Siedlung Sachsenberg</a>, <a href="#52.41386,13.53976">Siedlung Wegedorn</a>, <a href="#52.42410,13.53664">Siedlung Weiß</a>, <a href="#52.42179,13.55203">Spreetal</a>)</span> · <a href="#52.40390,13.54349">Kölner Viertel</a> <span class="parts">(<a href="#52.40215,13.53145">Ärztinnenviertel</a>, <a href="#52.40351,13.53568">Falkenhöhe</a>)</span> · <a href="#52.40532,13.52567">Kosmosviertel</a> <span class="parts">(<a href="#52.39922,13.52954">Siedlung Eigenheim II</a>, <a href="#52.40707,13.52467">Siedlung Rehpfuhl</a>)</span> · <a href="#52.39938,13.52488">Wehrmathen</a></p></section>
+            <section><h2><a href="#52.46246,13.46918">Baumschulenweg</a></h2><p><a href="#52.46557,13.48609">Baumschulenweg</a> · <a href="#52.46305,13.46658">High-Deck-Siedlung</a> <span class="parts">(<a href="#52.45578,13.46801">Siedlung X</a>)</span> · <a href="#52.44985,13.47614">Späthsfelde</a></p></section>
+            <section><h2><a href="#52.51408,13.38903">Berlin-Mitte</a></h2><p><a href="#52.53638,13.40200">Arkonakiez</a> · <a href="#52.52122,13.40356">Berlin-Mitte</a> · <a href="#52.53025,13.37942">Charitéviertel</a> · <a href="#52.51851,13.39095">Dorotheenstadt</a> · <a href="#52.51014,13.40408">Fischerinsel</a> <span class="parts">(<a href="#52.51294,13.41488">Neukölln am Wasser</a>)</span> · <a href="#52.52360,13.38373">Friedrich-Wilhelm-Stadt</a> · <a href="#52.51098,13.38552">Friedrichstadt</a> <span class="parts">(<a href="#52.51279,13.39918">Friedrichswerder</a>)</span> · <a href="#52.50884,13.42095">Luisenstadt</a> <span class="parts">(<a href="#52.50850,13.40925">Heine-Viertel</a>)</span> · <a href="#52.52019,13.41805">Nikolaiviertel</a> <span class="parts">(<a href="#52.51686,13.41244">Klosterviertel</a>, <a href="#52.52047,13.42059">Stralauer Vorstadt</a>)</span> · <a href="#52.53210,13.39325">Oranienburger Vorstadt</a> · <a href="#52.53154,13.40305">Rosenthaler Vorstadt</a> · <a href="#52.52575,13.39771">Spandauer Vorstadt</a> <span class="parts">(<a href="#52.52594,13.40847">Scheunenviertel</a>)</span></p></section>
+            <section><h2><a href="#52.51763,13.54852">Biesdorf</a></h2><p><a href="#52.51956,13.53164">Biesdorf</a> <span class="parts">(<a href="#52.50908,13.55494">Alt-Biesdorf</a>, <a href="#52.51972,13.53174">Friedrichsfelde Ost</a>, <a href="#52.50714,13.54422">Stadtrandsiedlung</a>, <a href="#52.50821,13.55418">Südlicher Dorfanger</a>)</span> · <a href="#52.52134,13.55415">Biesdorf-Nord</a> <span class="parts">(<a href="#52.51647,13.55760">Getreideviertel</a>)</span> · <a href="#52.50289,13.57064">Grüne Aue</a> · <a href="#52.50141,13.56325">Habichtshorst</a></p></section>
+            <section><h2><a href="#52.59422,13.46014">Blankenburg</a></h2><p><a href="#52.58918,13.44114">Anlage Blankenburg</a> <span class="parts">(<a href="#52.60292,13.43989">Anlage Gravenstein</a>)</span> · <a href="#52.59428,13.46373">Blankenburg</a> <span class="parts">(<a href="#52.59307,13.45369">Alt-Blankenburg</a>)</span></p></section>
+            <section><h2><a href="#52.61139,13.39037">Blankenfelde</a></h2><p><a href="#52.60771,13.40641">Siedlung Elisabeth-Aue</a> · <a href="#52.61484,13.40777">Siedlung Martha-Aue</a> · <a href="#52.62334,13.41157">Wilke-Siedlung</a></p></section>
+            <section><h2><a href="#52.40029,13.57190">Bohnsdorf</a></h2><p><a href="#52.40098,13.55273">Alt-Bohnsdorf</a> · <a href="#52.39403,13.55007">Die Hufen im Seefelde</a> · <a href="#52.40895,13.56817">Falkenberg garden city</a> · <a href="#52.39229,13.60348">Falkenhorst</a></p></section>
+            <section><h2><a href="#52.56045,13.29035">Borsigwalde</a></h2><p><a href="#52.56375,13.26870">Cité Guynemer</a> · <a href="#52.55473,13.29549">Cité Pasteur</a> · <a href="#52.58090,13.31200">Holzhauser Markt</a> · <a href="#52.59250,13.29585">Kleinhaussiedlung am Steinberg</a></p></section>
+            <section><h2><a href="#52.45427,13.43283">Britz</a></h2><p><a href="#52.45042,13.42632">Britz</a> <span class="parts">(<a href="#52.45433,13.44762">Greenpark</a>, <a href="#52.45478,13.44094">Ideal-Siedlung</a>, <a href="#52.45569,13.41950">Siedlung der Düfte</a>)</span> · <a href="#52.44035,13.44400">Hufeisensiedlung</a> <span class="parts">(<a href="#52.44941,13.45176">Krugpfuhlsiedlung</a>, <a href="#52.43691,13.44266">Neuland III-IV</a>)</span> · <a href="#52.46056,13.42871">Neu-Britz</a> <span class="parts">(<a href="#52.45936,13.42844">Bärensiedlung</a>)</span> · <a href="#52.42937,13.44116">Neuland</a> <span class="parts">(<a href="#52.42857,13.44444">Neuland I</a>, <a href="#52.43156,13.43734">Neuland II</a>)</span></p></section>
+            <section><h2><a href="#52.64075,13.47410">Buch</a></h2><p><a href="#52.63548,13.50627">Buch</a> <span class="parts">(<a href="#52.63577,13.49695">Alt-Buch</a>, <a href="#52.62484,13.49673">Buch I</a>, <a href="#52.62947,13.50129">Buch II</a>, <a href="#52.63070,13.51051">Buch III Nord</a>, <a href="#52.63225,13.49589">Buch III Süd</a>, <a href="#52.62774,13.49036">Buch IV</a>, <a href="#52.62351,13.50148">Eichenring</a>, <a href="#52.64137,13.51598">Kolonie Alpenberge</a>, <a href="#52.63524,13.51587">Schwanebeck West</a>)</span> · <a href="#52.64069,13.47410">Ludwig-Hoffmann-Quartier</a> <span class="parts">(<a href="#52.64905,13.48288">Waldpanorama</a>)</span></p></section>
+            <section><h2><a href="#52.42300,13.42048">Buckow</a></h2><p><a href="#52.42349,13.43119">Alt-Buckow</a> · <a href="#52.41926,13.44350">Buckower Höfe</a> · <a href="#52.41737,13.43350">Hans-Martin-Helbich-Siedlung</a> · <a href="#52.42076,13.40143">Neu-Buckow</a> · <a href="#52.41836,13.40991">Neue Heimstatt</a> · <a href="#52.41957,13.41407">Neue Scholle</a> · <a href="#52.42216,13.41009">Parksiedlung Spruch</a> · <a href="#52.41399,13.40773">Siedlung am Schlierbacher Weg</a> · <a href="#52.43219,13.42197">Siedlung Marienwerder</a></p></section>
+            <section><h2><a href="#52.51255,13.31739">Charlottenburg</a></h2><p><a href="#52.51800,13.31300">Alt-Lietzow</a> · <a href="#52.51058,13.31009">Charlottenburg</a> <span class="parts">(<a href="#52.51444,13.30190">Gierkekiez</a>)</span> · <a href="#52.52393,13.28894">Danckelmannkiez</a> · <a href="#52.52076,13.32422">Spreestadt Charlottenburg</a> · <a href="#52.50647,13.28936">Witzleben</a></p></section>
+            <section><h2><a href="#52.54040,13.29041">Charlottenburg-Nord</a></h2><p><a href="#52.54183,13.31116">Charlottenburg-Nord</a> · <a href="#52.54410,13.29001">Großsiedlung Siemensstadt</a> · <a href="#52.52721,13.30599">Huttenkiez</a> · <a href="#52.53736,13.29779">Paul-Hertz-Siedlung</a> · <a href="#52.53771,13.28522">Siedlung Charlottenburg-Nord</a></p></section>
+            <section><h2><a href="#52.45782,13.28538">Dahlem</a></h2><p><a href="#52.44943,13.26689">Oskar Helene Park</a> · <a href="#52.44489,13.28867">Thielecksiedlung</a></p></section>
+            <section><h2><a href="#52.54582,13.17281">Falkenhagener Feld</a></h2><p><a href="#52.55695,13.16491">Falkenhagener Feld</a> · <a href="#52.54396,13.17642">Siegener Viertel</a> <span class="parts">(<a href="#52.54197,13.17268">Westfalenviertel</a>)</span></p></section>
+            <section><h2><a href="#52.53638,13.45756">Fennpfuhl</a></h2><p><a href="#52.52285,13.45992">Eldenaer Viertel</a> · <a href="#52.53637,13.45747">Fennpfuhl</a> <span class="parts">(<a href="#52.53636,13.45750">Blumenviertel</a>)</span></p></section>
+            <section><h2><a href="#52.62633,13.44621">Französisch Buchholz</a></h2><p><a href="#52.60337,13.41894">Buchholz-West</a> <span class="parts">(<a href="#52.60289,13.41296">Siedlungs- und Gartenanlage Frohsinn</a>)</span> · <a href="#52.62633,13.44618">Französisch Buchholz</a></p></section>
+            <section><h2><a href="#52.47172,13.32794">Friedenau</a></h2><p><a href="#52.47170,13.32977">Friedenau</a> <span class="parts">(<a href="#52.47215,13.34050">Ceciliengärten</a>, <a href="#52.47711,13.33883">Friedenauer Höhe</a>, <a href="#52.47645,13.33055">Wagnerviertel</a>)</span> · <a href="#52.46859,13.31747">Gartenstadt</a> · <a href="#52.47339,13.31557">Rheingauviertel</a></p></section>
+            <section><h2><a href="#52.50360,13.51805">Friedrichsfelde</a></h2><p><a href="#52.50685,13.52737">Friedrichsfelde</a> <span class="parts">(<a href="#52.50772,13.51527">Alt-Friedrichsfelde</a>, <a href="#52.51183,13.52244">Gensinger Viertel</a>, <a href="#52.51108,13.52698">Reihenhäuser Kalinka</a>, <a href="#52.50528,13.50538">Rosenfelder Ring</a>)</span> · <a href="#52.49644,13.50871">Sewanviertel</a> <span class="parts">(<a href="#52.49286,13.51309">Splanemannsiedlung</a>)</span></p></section>
+            <section><h2><a href="#52.46237,13.59653">Friedrichshagen</a></h2><p><a href="#52.46265,13.56717">Dammfeld</a> <span class="parts">(<a href="#52.46225,13.56617">Piepertswinkel</a>)</span> · <a href="#52.45320,13.58129">Dammvorstadt</a> · <a href="#52.47036,13.64603">Friedrichshagen</a> <span class="parts">(<a href="#52.45471,13.60553">Hirschgarten</a>)</span> · <a href="#52.46602,13.59600">Märchenviertel</a> <span class="parts">(<a href="#52.46085,13.58515">Siedlung Elsengrund</a>, <a href="#52.46321,13.59341">Stadtrandsiedlung Mittelheide</a>, <a href="#52.47414,13.58267">Uhlenhorst</a>, <a href="#52.46447,13.60589">Wolfsgarten</a>)</span></p></section>
+            <section><h2><a href="#52.51156,13.45234">Friedrichshain</a></h2><p><a href="#52.51448,13.43401">Andreasviertel</a> · <a href="#52.50914,13.46056">Boxhagener Kiez</a> · <a href="#52.51145,13.44829">Friedrichshain</a> · <a href="#52.51822,13.45758">Hausburgviertel</a> · <a href="#52.50503,13.44490">Mediaspree</a> · <a href="#52.52085,13.44404">Richard-Sorge-Viertel</a> · <a href="#52.50138,13.46343">Rudolfkiez</a> <span class="parts">(<a href="#52.50187,13.46494">Laskerkiez</a>)</span> · <a href="#52.51739,13.46832">Samariter Quarter</a> · <a href="#52.49598,13.47023">Stralau</a> · <a href="#52.51115,13.47096">Travekiez</a></p></section>
+            <section><h2><a href="#52.63261,13.27863">Frohnau</a></h2><p><a href="#52.64826,13.29410">Am PoloTeich</a> · <a href="#52.65633,13.28380">Invalidensiedlung</a> · <a href="#52.62751,13.27710">Siedlung Barbarossahöhe</a></p></section>
+            <section><h2><a href="#52.48531,13.16123">Gatow</a></h2><p><a href="#52.48728,13.18100">Alt-Gatow</a> · <a href="#52.47908,13.14354">Fliegerhorstsiedlung</a> · <a href="#52.48544,13.14793">Siedlung Habichtswald</a> · <a href="#52.49801,13.16816">Siedlung Havelblick</a> · <a href="#52.48555,13.17644">Siedlung Windmühlenberg</a> · <a href="#52.48340,13.17765">Weiter Blick</a></p></section>
+            <section><h2><a href="#52.54953,13.38498">Gesundbrunnen</a></h2><p><a href="#52.53955,13.38782">Brunnenviertel</a> <span class="parts">(<a href="#52.53700,13.38768">Ernst-Reuter-Siedlung</a>)</span> · <a href="#52.54941,13.38055">Gesundbrunnen</a> <span class="parts">(<a href="#52.54800,13.39300">Gartenstadt Atlantic</a>)</span> · <a href="#52.54528,13.40621">Gleimviertel</a> · <a href="#52.56181,13.36824">Lettekiez</a> <span class="parts">(<a href="#52.56372,13.37254">Große Lettekolonie</a>)</span> · <a href="#52.55281,13.40095">Nordisches Viertel</a> · <a href="#52.56143,13.38536">Soldiner Kiez</a> <span class="parts">(<a href="#52.56345,13.37805">Kleine Lettekolonie</a>, <a href="#52.56155,13.39007">Nordbahnkiez</a>)</span></p></section>
+            <section><h2><a href="#52.43029,13.47801">Gropiusstadt</a></h2><p><a href="#52.43816,13.46131">Buckow-Nord</a> · <a href="#52.42980,13.48502">Campus Efeuweg</a> · <a href="#52.41175,13.47619">Postsiedlung</a> · <a href="#52.41755,13.47378">Siedlung am Zwickauer Damm</a> · <a href="#52.41381,13.48253">Siedlung an der Groß-Ziethener Chaussee</a></p></section>
+            <section><h2><a href="#52.42158,13.57057">Grünau</a></h2><p><a href="#52.42127,13.56839">Gartensiedlung Grünau</a> <span class="parts">(<a href="#52.41694,13.57665">Siedlung an der Bohnsdorfer Straße</a>)</span> · <a href="#52.40122,13.61521">Grünau</a> <span class="parts">(<a href="#52.40122,13.61521">An der Regattastrecke</a>, <a href="#52.40928,13.58818">Grünau-Ost</a>)</span></p></section>
+            <section><h2><a href="#52.48727,13.23604">Grunewald</a></h2><p><a href="#52.49700,13.26260">Siedlung Eichkamp</a></p></section>
+            <section><h2><a href="#52.57381,13.18982">Hakenfelde</a></h2><p><a href="#52.57708,13.18237">Hakenfelde</a> <span class="parts">(<a href="#52.55716,13.15236">Stadtrandsiedlung im Falkenhagener Feld</a>)</span> · <a href="#52.56525,13.21753">Maselake Nord</a> <span class="parts">(<a href="#52.56387,13.21085">Pepitahöfe</a>, <a href="#52.56813,13.21780">Wohnsiedlung Hakenfelde</a>, <a href="#52.57980,13.21316">Wohnsiedlung Havelmarina</a>)</span> · <a href="#52.55898,13.21041">Maselake-Zentrum</a> <span class="parts">(<a href="#52.55704,13.21179">Havelufer-Quartier</a>, <a href="#52.55898,13.20636">Siedlung am Wansdorfer Platz</a>)</span> · <a href="#52.56756,13.20854">Waldsiedlung Hakenfelde</a> · <a href="#52.55354,13.21220">Wasserstadt Spandau</a> <span class="parts">(<a href="#52.55742,13.21980">Quartier Havelspitze</a>, <a href="#52.55388,13.21161">Quartier Nordhafen</a>, <a href="#52.54864,13.21177">Quartier Parkstraße</a>, <a href="#52.54659,13.21064">Quartier Schultheiss</a>, <a href="#52.55082,13.21286">Speicherballett</a>)</span></p></section>
+            <section><h2><a href="#52.49811,13.29113">Halensee</a></h2></section>
+            <section><h2><a href="#52.52031,13.34334">Hansa quarter</a></h2></section>
+            <section><h2><a href="#52.54172,13.23224">Haselhorst</a></h2><p><a href="#52.53949,13.22640">Haselhorst</a> <span class="parts">(<a href="#52.54853,13.21863">Quartier Eiswerder</a>, <a href="#52.54547,13.22716">Quartier Pulvermühle</a>)</span> · <a href="#52.55559,13.23052">Quartier Haveleck</a> <span class="parts">(<a href="#52.55457,13.23406">Quartier Am Salzhof</a>, <a href="#52.55833,13.22618">Waterkant</a>)</span> · <a href="#52.54432,13.23583">Reichsforschungssiedlung Haselhorst</a> <span class="parts">(<a href="#52.54765,13.23349">Gartenviertel</a>)</span></p></section>
+            <section><h2><a href="#52.61191,13.25930">Heiligensee</a></h2><p><a href="#52.62439,13.23874">Borsigsiedlung</a> · <a href="#52.60895,13.26472">Heiligensee</a> <span class="parts">(<a href="#52.59993,13.21934">Alt-Heiligensee</a>, <a href="#52.60899,13.26462">Schulzendorf</a>)</span></p></section>
+            <section><h2><a href="#52.57737,13.43701">Heinersdorf</a></h2><p><a href="#52.56747,13.44190">Alt-Heinersdorf</a> · <a href="#52.56386,13.44023">Blumenwinkel</a></p></section>
+            <section><h2><a href="#52.53266,13.61063">Hellersdorf</a></h2><p><a href="#52.54533,13.59585">Alte Hellersdorfer Straße</a> <span class="parts">(<a href="#52.54280,13.59762">Stadtgut Hellersdorf</a>)</span> · <a href="#52.54083,13.62388">Branitzer Karree</a> · <a href="#52.52510,13.59916">Gelbes Viertel</a> · <a href="#52.54255,13.60800">Hellersdorf</a> <span class="parts">(<a href="#52.53919,13.59488">Alt-Hellersdorf</a>, <a href="#52.53514,13.59395">Grabenviertel</a>)</span> · <a href="#52.53638,13.61496">Hellersdorfer Graben</a> · <a href="#52.53244,13.60262">Kastanienallee</a> · <a href="#52.52822,13.61648">Rathaus-Viertel</a> <span class="parts">(<a href="#52.52817,13.61651">Schleipfuhl</a>)</span></p></section>
+            <section><h2><a href="#52.61667,13.30587">Hermsdorf</a></h2><p><a href="#52.61410,13.31930">Alt-Hermsdorf</a> · <a href="#52.62180,13.29565">Kurviertel</a> · <a href="#52.61750,13.32611">Seebadviertel</a> · <a href="#52.62429,13.31835">Waldseeviertel</a></p></section>
+            <section><h2><a href="#52.44119,13.50392">Johannisthal</a></h2><p><a href="#52.44356,13.50772">Johannisthal</a> <span class="parts">(<a href="#52.43874,13.50491">Alt-Johannisthal</a>, <a href="#52.45340,13.49954">Kolonialbeamtensiedlung</a>, <a href="#52.44321,13.49920">Komponisten-Viertel</a>)</span> · <a href="#52.44588,13.49036">Johannisthal-Süd</a> · <a href="#52.43373,13.50500">Schliemann-Siedlung</a></p></section>
+            <section><h2><a href="#52.48625,13.54175">Karlshorst</a></h2><p><a href="#52.49717,13.55814">Biesdorf-Süd</a> · <a href="#52.48133,13.55583">Biesenhorst I</a> <span class="parts">(<a href="#52.50555,13.55342">Gut Champignon</a>)</span> · <a href="#52.47409,13.53104">Carlsgarten</a> · <a href="#52.48731,13.52260">Heimatviertel</a> · <a href="#52.49193,13.53502">Karlshorst</a> <span class="parts">(<a href="#52.49200,13.53508">Gartenstadt Karlshorst</a>, <a href="#52.48977,13.51639">Ilse-Kiez</a>, <a href="#52.48142,13.50739">Parkstadt Karlshorst</a>)</span> · <a href="#52.47881,13.51900">Prinzenviertel</a> <span class="parts">(<a href="#52.47800,13.51798">Waldsiedlung Wuhlheide</a>)</span> · <a href="#52.48096,13.53978">Rheinisches Viertel</a></p></section>
+            <section><h2><a href="#52.61241,13.48131">Karow</a></h2><p><a href="#52.60984,13.47905">Karow</a> <span class="parts">(<a href="#52.61138,13.48084">Alt-Karow</a>, <a href="#52.60503,13.48946">Am Kappgraben</a>, <a href="#52.61976,13.49319">Stadtrandsiedlung Buch</a>)</span> · <a href="#52.61825,13.48783">Karow-Nord</a></p></section>
+            <section><h2><a href="#52.49443,13.58113">Kaulsdorf</a></h2><p><a href="#52.50940,13.58238">Kaulsdorf</a> <span class="parts">(<a href="#52.50820,13.58094">Alt-Kaulsdorf</a>, <a href="#52.50843,13.59495">Hygge Höfe</a>, <a href="#52.50962,13.56887">Paradiessiedlung</a>)</span> · <a href="#52.49423,13.58113">Kaulsdorf Süd</a> · <a href="#52.51991,13.59181">Rotes Viertel</a> · <a href="#52.51968,13.57495">Wohngebiet Kaulsdorf-Nord</a> <span class="parts">(<a href="#52.51762,13.58111">Kaulsdorf-Nord I</a>, <a href="#52.52162,13.57082">Wohngebiet Cecilienstraße</a>)</span></p></section>
+            <section><h2><a href="#52.46062,13.13147">Kladow</a></h2><p><a href="#52.45569,13.12862">Kladow</a> <span class="parts">(<a href="#52.44946,13.14073">Alt-Kladow</a>, <a href="#52.46470,13.17094">Finnenhaussiedlung</a>)</span> · <a href="#52.47042,13.12767">Landstadt Gatow</a> · <a href="#52.46647,13.15377">Parkviertel</a></p></section>
+            <section><h2><a href="#52.57788,13.53206">Klarahöh</a></h2></section>
+            <section><h2><a href="#52.41731,13.12169">Klein Glienicke</a></h2><p><a href="#52.39585,13.16736">Albrechts Teerofen</a> · <a href="#52.41768,13.12234">Nikolskoe</a> · <a href="#52.38998,13.12831">Steinstücken</a></p></section>
+            <section><h2><a href="#52.58681,13.23618">Konradshöhe</a></h2><p><a href="#52.58681,13.23618">Konradshöhe</a> · <a href="#52.56907,13.24469">Tegelort</a></p></section>
+            <section><h2><a href="#52.44631,13.56475">Köpenick</a></h2><p><a href="#52.44336,13.56301">Köllnische Vorstadt</a> · <a href="#52.43081,13.56830">Köpenick</a> <span class="parts">(<a href="#52.44710,13.57731">Altstadt Köpenick</a>, <a href="#52.44766,13.56593">Spindlersfeld</a>, <a href="#52.45156,13.56435">Wasserstadt Spindlersfeld</a>)</span> · <a href="#52.44311,13.58898">Salvador-Allende-Viertel I</a></p></section>
+            <section><h2><a href="#52.50048,13.39189">Kreuzberg</a></h2><p><a href="#52.48979,13.40093">Bergmannkiez</a> <span class="parts">(<a href="#52.48740,13.38853">Chamissokiez</a>)</span> · <a href="#52.49318,13.41796">Graefekiez</a> · <a href="#52.50283,13.40316">Kreuzberg</a> <span class="parts">(<a href="#52.50633,13.40176">Ritterkiez</a>, <a href="#52.50190,13.39837">Spring-Siedlung</a>)</span> · <a href="#52.49680,13.42631">Reichenberger kiez</a> · <a href="#52.49516,13.39056">Tempelhofer Vorstadt</a> <span class="parts">(<a href="#52.49637,13.38420">Möckernkiez</a>)</span> · <a href="#52.49883,13.44012">Wrangelkiez</a> · <a href="#52.50317,13.38598">Zeitungsviertel</a></p></section>
+            <section><h2><a href="#52.43132,13.35043">Lankwitz</a></h2><p><a href="#52.43110,13.36192">Großsiedlung Kamenzer Damm</a> <span class="parts">(<a href="#52.43661,13.35342">Alt-Lankwitz</a>)</span> · <a href="#52.44107,13.33586">Komponistenviertel</a> · <a href="#52.43240,13.34234">Lankwitz</a> <span class="parts">(<a href="#52.42852,13.33791">Zietenmannsche Viertel</a>)</span> · <a href="#52.41824,13.32526">Lichterfelde Ost</a> <span class="parts">(<a href="#52.41453,13.32533">Lilienthal Siedlung</a>)</span> · <a href="#52.41940,13.34483">Thüringer Viertel</a> · <a href="#52.44572,13.35721">Weinviertel</a></p></section>
+            <section><h2><a href="#52.52392,13.50259">Lichtenberg</a></h2><p><a href="#52.52036,13.48717">Bornitz-Viertel</a> · <a href="#52.52339,13.50968">Wohngebiet am Landschaftspark Herzberge</a></p></section>
+            <section><h2><a href="#52.39855,13.40452">Lichtenrade</a></h2><p><a href="#52.39048,13.40093">John-Locke-Siedlung</a> · <a href="#52.40255,13.40426">Lichtenrade</a> <span class="parts">(<a href="#52.41559,13.43586">Buckower Felder</a>, <a href="#52.40324,13.41518">Töpchiner Dreieck</a>)</span> · <a href="#52.38948,13.41750">Volksparksiedlung Lichtenrade</a> <span class="parts">(<a href="#52.39229,13.40975">Alt-Lichtenrade</a>, <a href="#52.38341,13.41927">Petruswerk-Siedlung</a>)</span></p></section>
+            <section><h2><a href="#52.43539,13.30084">Lichterfelde</a></h2><p><a href="#52.41416,13.30410">Giesensdorf</a> · <a href="#52.43448,13.32165">Lichterfelde</a> <span class="parts">(<a href="#52.43734,13.31500">Alt-Lichterfelde</a>)</span> · <a href="#52.43727,13.29606">Lichterfelde West</a> · <a href="#52.42769,13.28609">Schweizer Viertel</a></p></section>
+            <section><h2><a href="#52.61548,13.34754">Lübars</a></h2><p><a href="#52.61020,13.34348">AEG-Siedlung</a> · <a href="#52.62089,13.35798">Alt-Lübars</a> · <a href="#52.61623,13.36076">Andreas-Rabe-Siedlung</a> · <a href="#52.61812,13.34058">Kriegsheimstätten-Siedlung</a> · <a href="#52.61458,13.36764">Siedlung Rathenow</a> · <a href="#52.61462,13.35011">Vogtland</a></p></section>
+            <section><h2><a href="#52.50129,13.61229">Mahlsdorf</a></h2><p><a href="#52.51130,13.61707">Mahlsdorf</a> <span class="parts">(<a href="#52.51638,13.60372">Lichtenberger Gartenheim</a>, <a href="#52.50689,13.60358">Streusiedlung Mahlsdorf II</a>)</span> · <a href="#52.52435,13.62986">Mahlsdorf Nord</a> · <a href="#52.49161,13.61108">Mahlsdorf Süd</a> <span class="parts">(<a href="#52.48053,13.59591">Kiekemal</a>, <a href="#52.50042,13.60249">Siedlung Eisengrund</a>, <a href="#52.50027,13.62063">TheodorPark</a>)</span></p></section>
+            <section><h2><a href="#52.57680,13.48163">Malchow</a></h2></section>
+            <section><h2><a href="#52.44079,13.38937">Mariendorf</a></h2><p><a href="#52.43897,13.38376">Alt-Mariendorf</a> · <a href="#52.46235,13.38231">Alt-Tempelhof</a> · <a href="#52.44422,13.40686">Quartier HUGOS</a> · <a href="#52.42789,13.39848">Siedlung Daheim</a> · <a href="#52.44682,13.37250">Wohnpark Mariendorf</a></p></section>
+            <section><h2><a href="#52.41353,13.37589">Marienfelde</a></h2><p><a href="#52.41104,13.35357">Großwohnsiedlung Waldsassener Straße</a> · <a href="#52.41376,13.37733">Marienfelde</a> <span class="parts">(<a href="#52.41103,13.36877">Alt-Marienfelde</a>, <a href="#52.41319,13.38731">Gartenheimsiedlung Grenzland</a>, <a href="#52.42385,13.36955">Mariengarten</a>, <a href="#52.39843,13.37246">Stadtrandsiedlung Marienfelde II</a>, <a href="#52.40458,13.35895">Stadtrandsiedlung Marienfelde III</a>)</span> · <a href="#52.40545,13.31388">Neulichterfelde</a> · <a href="#52.40574,13.35192">Stadtrandsiedlung Marienfelde</a> <span class="parts">(<a href="#52.40862,13.34685">Stadtrandsiedlung Marienfelde I</a>)</span> · <a href="#52.41236,13.31466">Thermometersiedlung</a></p></section>
+            <section><h2><a href="#52.60049,13.35178">Märkisches Viertel</a></h2></section>
+            <section><h2><a href="#52.54839,13.55311">Marzahn</a></h2><p><a href="#52.57600,13.55596">Berlin-Ahrensfelde</a> <span class="parts">(<a href="#52.57604,13.55586">Siedlung am Gehrensee</a>)</span> · <a href="#52.53653,13.57867">Kienberg-Viertel</a> <span class="parts">(<a href="#52.52689,13.58514">Kaulsdorf-Nord II</a>, <a href="#52.52986,13.57664">Ringelnatz-Siedlung</a>, <a href="#52.54203,13.57253">Wohngebiet Landsberger Tor</a>)</span> · <a href="#52.54442,13.55583">Marzahn</a> <span class="parts">(<a href="#52.54372,13.55967">Alt-Marzahn</a>)</span> · <a href="#52.55349,13.53775">Marzahn-Mitte</a> <span class="parts">(<a href="#52.55895,13.56063">Quartier Oberweißbacher Straße</a>, <a href="#52.56303,13.54614">Stadtrandsiedlung Falkenberg</a>)</span> · <a href="#52.55331,13.58070">Marzahn-Ost</a> <span class="parts">(<a href="#52.54929,13.58905">Eiche Süd</a>, <a href="#52.57097,13.57231">Schorfheideviertel</a>)</span> · <a href="#52.53604,13.55502">Marzahn-Süd</a> <span class="parts">(<a href="#52.53566,13.55188">Kolonistensiedlung</a>)</span> · <a href="#52.53131,13.52805">Springpfuhl</a> · <a href="#52.56483,13.53202">Vincent-van-Gogh-Straße</a></p></section>
+            <section><h2><a href="#52.52963,13.34872">Moabit</a></h2><p><a href="#52.53077,13.33513">Arminiuskiez</a> · <a href="#52.53231,13.32174">Beusselkiez</a> · <a href="#52.52539,13.36623">Europacity</a> <span class="parts">(<a href="#52.52499,13.36281">Lehrter Kiez</a>)</span> · <a href="#52.52641,13.35104">Moabit</a> · <a href="#52.53538,13.35227">Stephankiez</a> · <a href="#52.52261,13.33456">Westfälisches Viertel</a> <span class="parts">(<a href="#52.52582,13.33662">Alt-Moabit</a>)</span></p></section>
+            <section><h2><a href="#52.40951,13.64470">Müggelheim</a></h2><p><a href="#52.43438,13.58985">Kietzer Feld</a> <span class="parts">(<a href="#52.44229,13.57812">Kietz</a>, <a href="#52.44036,13.58340">Kietzer Vorstadt</a>)</span> · <a href="#52.39947,13.67505">Müggelheim</a> <span class="parts">(<a href="#52.41055,13.66004">Alt-Müggelheim</a>, <a href="#52.39807,13.64872">Krampenburg</a>, <a href="#52.39948,13.67505">Wohnpark Ludwigshöhe</a>)</span> · <a href="#52.42259,13.60759">Wendenschloß</a></p></section>
+            <section><h2><a href="#52.56847,13.49981">Neu-Hohenschönhausen</a></h2><p><a href="#52.56069,13.51655">Mühlengrund</a> · <a href="#52.56621,13.51712">Neu-Hohenschönhausen</a> · <a href="#52.56813,13.49905">Ostseeviertel</a> <span class="parts">(<a href="#52.57058,13.49308">Niles-Siedlung</a>)</span></p></section>
+            <section><h2><a href="#52.47618,13.41983">Neukölln</a></h2><p><a href="#52.48658,13.43493">Donaukiez</a> · <a href="#52.48283,13.42765">Flughafenkiez</a> · <a href="#52.47226,13.43509">Körnerkiez</a> <span class="parts">(<a href="#52.47244,13.44562">Richardkiez</a>, <a href="#52.47553,13.43400">Rollbergsiedlung</a>, <a href="#52.46512,13.42449">Wohnpark St. Marien</a>)</span> · <a href="#52.47671,13.44354">Neukölln</a> <span class="parts">(<a href="#52.47715,13.44510">Böhmisch-Rixdorf</a>, <a href="#52.47515,13.44971">Rixdorf</a>)</span> · <a href="#52.49021,13.42890">Reuterkiez</a> · <a href="#52.47434,13.41223">Schillerpromenade</a> <span class="parts">(<a href="#52.47503,13.39692">Stadtquartier Friesenstraße</a>)</span> · <a href="#52.47517,13.46510">Weiße Siedlung</a> <span class="parts">(<a href="#52.47807,13.45014">Harzer Kiez</a>)</span> · <a href="#52.48361,13.44683">Weserkiez</a></p></section>
+            <section><h2><a href="#52.61449,13.21993">Nieder Neuendorf</a></h2></section>
+            <section><h2><a href="#52.45797,13.50903">Niederschöneweide</a></h2><p><a href="#52.44631,13.51931">Eisenbahnsiedlung</a></p></section>
+            <section><h2><a href="#52.57982,13.39206">Niederschönhausen</a></h2><p><a href="#52.58586,13.41245">Niederschönhausen</a> <span class="parts">(<a href="#52.58848,13.41860">Instrumentenviertel</a>, <a href="#52.57440,13.40152">Majakowskiring</a>)</span> · <a href="#52.58006,13.38251">Schönholz</a></p></section>
+            <section><h2><a href="#52.42762,13.19504">Nikolassee</a></h2><p><a href="#52.42884,13.20967">Wonnegau Quarter</a></p></section>
+            <section><h2><a href="#52.46732,13.51730">Oberschöneweide</a></h2></section>
+            <section><h2><a href="#52.55863,13.41973">Pankow</a></h2><p><a href="#52.56556,13.39956">Florakiez</a> · <a href="#52.56954,13.42320">Kissingenviertel</a> · <a href="#52.57144,13.40596">Pankow</a> <span class="parts">(<a href="#52.57199,13.40580">Alt-Pankow</a>)</span> · <a href="#52.55813,13.40611">Tiroler Viertel</a> · <a href="#52.55796,13.42142">Vinetakiez</a></p></section>
+            <section><h2><a href="#52.47980,13.48553">Plänterwald</a></h2></section>
+            <section><h2><a href="#52.54417,13.42546">Prenzlauer Berg</a></h2><p><a href="#52.52855,13.43490">Bötzowviertel</a> <span class="parts">(<a href="#52.52578,13.42484">Barnimkiez</a>)</span> · <a href="#52.53470,13.44362">Grüne Stadt</a> · <a href="#52.54323,13.42011">Helmholtzkiez</a> <span class="parts">(<a href="#52.54600,13.41502">Bremer Höhe</a>, <a href="#52.54107,13.42236">Göhrener Ei</a>)</span> · <a href="#52.54971,13.42435">Humann-Kiez</a> · <a href="#52.53597,13.41492">Kollwitzkiez</a> · <a href="#52.54598,13.43559">Prenzlauer Berg</a> <span class="parts">(<a href="#52.54638,13.43551">Wohnstadt Carl Legien</a>)</span> · <a href="#52.53408,13.42571">Winsviertel</a> <span class="parts">(<a href="#52.52566,13.42048">Königsstadt</a>)</span></p></section>
+            <section><h2><a href="#52.44189,13.70323">Rahnsdorf</a></h2><p><a href="#52.44194,13.70313">Rahnsdorf</a> <span class="parts">(<a href="#52.43956,13.68324">Siedlung Müggeleck</a>, <a href="#52.41749,13.69468">Siedlung Schönhorst</a>, <a href="#52.40562,13.72302">Spreeeck</a>)</span> · <a href="#52.44138,13.60395">Salvador-Allende-Viertel II</a> <span class="parts">(<a href="#52.43684,13.61256">Müggelhort</a>, <a href="#52.44387,13.60003">Siedlung Kämmereiheide</a>)</span></p></section>
+            <section><h2><a href="#52.57012,13.33749">Reinickendorf</a></h2><p><a href="#52.55933,13.34478">Englisches Viertel</a> <span class="parts">(<a href="#52.56040,13.35108">Siedlung am Schillerpark</a>)</span> · <a href="#52.57186,13.36783">Hausotter-Kiez</a> <span class="parts">(<a href="#52.57575,13.35238">Alt-Reinickendorf</a>, <a href="#52.57419,13.36324">Siedlung Paddenpuhl</a>)</span> · <a href="#52.57047,13.32336">Reinickendorf</a> <span class="parts">(<a href="#52.56625,13.32206">Cité Berthezène</a>, <a href="#52.56529,13.35778">Weiße Stadt</a>)</span> · <a href="#52.55764,13.35732">Schillerhöhe</a> <span class="parts">(<a href="#52.56061,13.35671">Schwyzer Kiez</a>)</span></p></section>
+            <section><h2><a href="#52.59641,13.38476">Rosenthal</a></h2><p><a href="#52.59294,13.40044">Nordend</a> · <a href="#52.59783,13.38178">Rosenthal</a> <span class="parts">(<a href="#52.59005,13.37875">Die Winkelwiesen</a>, <a href="#52.59859,13.38691">Siedlung Eigene Scholle</a>)</span></p></section>
+            <section><h2><a href="#52.41535,13.50505">Rudow</a></h2><p><a href="#52.40208,13.49990">Frauenviertel</a> <span class="parts">(<a href="#52.40208,13.49990">Siedlung an der Schönefelder Straße</a>)</span> · <a href="#52.42004,13.49951">Rudow</a> <span class="parts">(<a href="#52.41527,13.50555">Landhaussiedlung</a>, <a href="#52.40947,13.51673">Pfarrland-Siedlung</a>, <a href="#52.40711,13.49276">Siedlung an der Waßmannsdorfer Chaussee</a>, <a href="#52.40489,13.48165">Waldrandsiedlung</a>)</span></p></section>
+            <section><h2><a href="#52.50397,13.48214">Rummelsburg</a></h2><p><a href="#52.48773,13.50190">Rummelsburg</a> <span class="parts">(<a href="#52.48711,13.50156">BerlinCampus</a>, <a href="#52.49889,13.48007">Rummelsburger Ufer</a>)</span> · <a href="#52.50497,13.47598">Victoriastadt</a> · <a href="#52.50873,13.48666">Weitlingkiez</a> <span class="parts">(<a href="#52.50923,13.48642">Frankfurter Allee Süd</a>)</span></p></section>
+            <section><h2><a href="#52.63035,13.39000">Schildow</a></h2><p><a href="#52.63626,13.40743">Berlin-Arkenberge</a> · <a href="#52.63239,13.38362">Kolonie Mariental</a> · <a href="#52.62877,13.39216">Stadtrandsiedlung Blankenfelde</a></p></section>
+            <section><h2><a href="#52.45719,13.21064">Schlachtensee</a></h2><p><a href="#52.45719,13.21064">Schlachtensee</a> <span class="parts">(<a href="#52.46033,13.20846">Am Petersberg</a>, <a href="#52.45305,13.26678">Fünf Morgen</a>, <a href="#52.44904,13.21860">Marinesiedlung</a>, <a href="#52.43259,13.21417">Siedlung Schlachtensee I</a>, <a href="#52.43218,13.22435">Siedlung Schlachtensee II</a>, <a href="#52.43005,13.21678">Studentendorf Schlachtensee</a>)</span> · <a href="#52.44784,13.23971">Waldsiedlung Krumme Lanke</a></p></section>
+            <section><h2><a href="#52.47798,13.29382">Schmargendorf</a></h2></section>
+            <section><h2><a href="#52.37554,13.68691">Schmöckwitz</a></h2></section>
+            <section><h2><a href="#52.48347,13.37210">Schöneberg</a></h2><p><a href="#52.48860,13.34929">Akazienkiez</a> · <a href="#52.49182,13.34123">Bayerisches Viertel</a> · <a href="#52.48888,13.36598">Crellekiez</a> <span class="parts">(<a href="#52.49399,13.36282">Monumentenkiez</a>)</span> · <a href="#52.47616,13.37637">Gartenstadt Neu-Tempelhof</a> <span class="parts">(<a href="#52.48826,13.37971">Manfred-von-Richthofen-Kiez</a>)</span> · <a href="#52.46537,13.35695">Malerviertel</a> <span class="parts">(<a href="#52.45952,13.36462">Lindenhof</a>)</span> · <a href="#52.49933,13.35125">Nollendorfkiez</a> <span class="parts">(<a href="#52.49566,13.35360">Winterfeldtkiez</a>)</span> · <a href="#52.48192,13.36398">Rote Insel</a> · <a href="#52.47806,13.35191">Schöneberg</a> <span class="parts">(<a href="#52.48166,13.34199">Schöneberger Dreieck</a>)</span></p></section>
+            <section><h2><a href="#52.53610,13.25967">Siemensstadt</a></h2><p><a href="#52.53296,13.27258">Alt-Siemensstadt</a> <span class="parts">(<a href="#52.53815,13.26983">Siedlung Heimat</a>)</span> · <a href="#52.55042,13.24240">Neues Gartenfeld</a> · <a href="#52.54507,13.26634">Siedlung Siemensstadt</a> <span class="parts">(<a href="#52.54723,13.26034">Siedlung Saatwinkler Damm</a>)</span> · <a href="#52.53397,13.25570">Siemensstadt</a> <span class="parts">(<a href="#52.54699,13.25160">Halske Sonnengärten</a>, <a href="#52.54397,13.25754">Siedlung Rohrdamm-West</a>)</span></p></section>
+            <section><h2><a href="#52.53984,13.19840">Spandau</a></h2><p><a href="#52.53788,13.20451">Altstadt Spandau</a> <span class="parts">(<a href="#52.54049,13.20609">Kolk</a>)</span> · <a href="#52.53210,13.18688">Klosterfelde</a> · <a href="#52.54957,13.20054">Neustadt</a> · <a href="#52.53816,13.19517">Spandau</a> <span class="parts">(<a href="#52.53835,13.19319">Georg-Ramin-Siedlung</a>)</span> · <a href="#52.53940,13.18638">Spandau-West</a></p></section>
+            <section><h2><a href="#52.53950,13.14126">Staaken</a></h2><p><a href="#52.54950,13.15017">Albrechtshof</a> <span class="parts">(<a href="#52.54531,13.13246">Eigenheimsiedlung</a>, <a href="#52.54951,13.15038">Siemens-Siedlung Spekte</a>, <a href="#52.55107,13.13083">Wohnpark Hohenlohe</a>)</span> · <a href="#52.54112,13.14881">Gartenstadt Staaken</a> <span class="parts">(<a href="#52.54200,13.13881">Siemens-Siedlung</a>)</span> · <a href="#52.51535,13.16527">Heerstraße Nord</a> <span class="parts">(<a href="#52.51539,13.16511">Siedlung Obstallee</a>)</span> · <a href="#52.53323,13.16023">Louise-Schröder-Siedlung</a> · <a href="#52.53459,13.12907">Metropolitan Park</a> <span class="parts">(<a href="#52.53356,13.13695">Grüne Freiheit</a>, <a href="#52.53361,13.13977">Mühlenviertel</a>)</span> · <a href="#52.52252,13.12672">Siedlung Hahneberg</a> <span class="parts">(<a href="#52.52664,13.12216">Siedlung Neu-Jerusalem</a>)</span> · <a href="#52.52690,13.14984">Staaken</a> <span class="parts">(<a href="#52.53049,13.13721">Alt-Staaken</a>, <a href="#52.52486,13.15236">Rudolf-Wissell-Siedlung</a>)</span></p></section>
+            <section><h2><a href="#52.57128,13.46822">Stadtrandsiedlung Malchow</a></h2></section>
+            <section><h2><a href="#52.45518,13.33306">Steglitz</a></h2><p><a href="#52.45312,13.35257">Berlin-Südende</a> · <a href="#52.46207,13.33664">Bismarckviertel</a> · <a href="#52.46034,13.31446">Steglitz</a></p></section>
+            <section><h2><a href="#52.58046,13.28251">Tegel</a></h2><p><a href="#52.60201,13.29773">Freie Scholle</a> · <a href="#52.58261,13.28248">Tegel</a> <span class="parts">(<a href="#52.58792,13.27671">Alt-Tegel</a>)</span> · <a href="#52.55849,13.24590">Tegel-Süd</a> <span class="parts">(<a href="#52.56067,13.24972">Saatwinkel</a>, <a href="#52.55108,13.25315">Siemenssiedlung am Hohenzollernkanal III</a>, <a href="#52.55602,13.24716">Siemenssiedlung am Hohenzollernkanal IV</a>)</span></p></section>
+            <section><h2><a href="#52.50908,13.36229">Tiergarten</a></h2><p><a href="#52.50757,13.35447">Botschaftsviertel</a> · <a href="#52.50366,13.35384">Kielgan-Viertel</a> · <a href="#52.50301,13.36082">Lützowviertel</a></p></section>
+            <section><h2><a href="#52.60767,13.33206">Waidmannslust</a></h2><p><a href="#52.60823,13.33313">Schwarzwaldsiedlung</a> · <a href="#52.60767,13.31714">Waidmannslust</a></p></section>
+            <section><h2><a href="#52.41114,13.15695">Wannsee</a></h2><p><a href="#52.41112,13.15707">Stolpe</a> · <a href="#52.43518,13.13117">Wannsee</a></p></section>
+            <section><h2><a href="#52.58580,13.49858">Wartenberg</a></h2><p><a href="#52.57320,13.50957">Krummer Pfuhl</a> · <a href="#52.58573,13.49865">Wartenberg</a> <span class="parts">(<a href="#52.58574,13.49858">Margaretenhöhe</a>)</span></p></section>
+            <section><h2><a href="#52.54947,13.33377">Wedding</a></h2><p><a href="#52.55406,13.32072">Afrikanisches Viertel</a> <span class="parts">(<a href="#52.55404,13.32089">Cité Joffre</a>)</span> · <a href="#52.54652,13.36504">Antonkiez</a> <span class="parts">(<a href="#52.54936,13.36663">Maxgärten</a>)</span> · <a href="#52.54639,13.35193">Brüsseler Kiez</a> · <a href="#52.55750,13.33206">Friedrich-Ebert-Siedlung</a> · <a href="#52.55050,13.35899">Leopoldkiez</a> · <a href="#52.54186,13.35933">Sprengelkiez</a> · <a href="#52.54325,13.34079">Wedding</a></p></section>
+            <section><h2><a href="#52.55230,13.45651">Weißensee</a></h2><p><a href="#52.55832,13.44485">Gründerviertel</a> · <a href="#52.55371,13.45193">Munizipalviertel</a> · <a href="#52.55396,13.47005">Weißensee</a> <span class="parts">(<a href="#52.55151,13.47381">Bruno-Siedlung</a>, <a href="#52.55559,13.48875">Quartier WIR</a>)</span></p></section>
+            <section><h2><a href="#52.51753,13.25994">Westend</a></h2><p><a href="#52.51923,13.25725">Neu-Westend</a> · <a href="#52.50981,13.24241">Ostpreußenviertel</a> · <a href="#52.51809,13.23271">Ruhleben</a> <span class="parts">(<a href="#52.51046,13.21874">Pichelsberg</a>)</span> · <a href="#52.51815,13.27248">Villenkolonie Westend</a> · <a href="#52.50525,13.27143">Westend</a> <span class="parts">(<a href="#52.50488,13.27123">Siedlung Heerstraße</a>)</span></p></section>
+            <section><h2><a href="#52.58473,13.35563">Wilhelmsruh</a></h2></section>
+            <section><h2><a href="#52.52163,13.18999">Wilhelmstadt</a></h2><p><a href="#52.51348,13.18629">Bocksfelde</a> · <a href="#52.47227,13.17843">Hohengatow</a> · <a href="#52.50580,13.21742">Pichelsdorf</a> <span class="parts">(<a href="#52.50578,13.21743">Pichelswerder</a>)</span> · <a href="#52.53086,13.21552">Stresow</a> · <a href="#52.51688,13.21289">Tiefwerder</a> · <a href="#52.50602,13.18287">Weinmeisterhöhe</a> · <a href="#52.52173,13.19007">Wilhelmstadt</a></p></section>
+            <section><h2><a href="#52.49198,13.31915">Wilmersdorf</a></h2><p><a href="#52.50347,13.33509">City West</a> · <a href="#52.49759,13.31696">Fasanenkiez</a> · <a href="#52.49108,13.32943">Güntzelkiez</a> · <a href="#52.48467,13.31485">Wilmersdorf</a> <span class="parts">(<a href="#52.49027,13.32029">Jesselkiez</a>, <a href="#52.48289,13.33029">Wilhelmsaue</a>)</span></p></section>
+            <section><h2><a href="#52.58430,13.33200">Wittenau</a></h2><p><a href="#52.59946,13.32282">Cité Foch</a> · <a href="#52.58427,13.33206">Wittenau</a> <span class="parts">(<a href="#52.59206,13.32584">Alt-Wittenau</a>)</span></p></section>
+            <section><h2><a href="#52.43562,13.25884">Zehlendorf</a></h2><p><a href="#52.42563,13.23053">Düppel</a> <span class="parts">(<a href="#52.42271,13.21394">Gartenstadt Düppel</a>, <a href="#52.42401,13.24736">Gartenstadt Zehlendorf</a>)</span> · <a href="#52.44387,13.25501">Onkel Toms Hütte</a> <span class="parts">(<a href="#52.44557,13.26355">Siedlung am Fischtalgrund</a>)</span> · <a href="#52.41190,13.26907">Schönow</a> <span class="parts">(<a href="#52.41235,13.25790">Telefunkensiedlung</a>)</span> · <a href="#52.43684,13.27240">Zehlendorf</a> <span class="parts">(<a href="#52.43474,13.28371">Öko-Siedlung</a>, <a href="#52.43552,13.27759">Siedlung Am Mühlenberg</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/leipzig-de">Leipzig</a> · <a href="/neighborhoods/prague-cz">Prague</a> · <a href="/neighborhoods/hamburg-de">Hamburg</a> · <a href="/neighborhoods/copenhagen-dk">Copenhagen</a> · <a href="/neighborhoods/frankfurt-de">Frankfurt</a> · <a href="/neighborhoods/dusseldorf-de">Düsseldorf</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

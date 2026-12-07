@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Alexandria Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 78 neighborhoods in Alexandria, Egypt on one map, from Abu Qir to Zizinia. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/alexandria-eg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Alexandria Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 78 neighborhoods in Alexandria, Egypt on one map, from Abu Qir to Zizinia. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/alexandria-eg" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Alexandria</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Egypt</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="29.5927,30.92801,30.08772,31.34735">
+        <p class="city-count">78 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 78, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#31.28464,30.06286">Abu Qir</a></h2><p><a href="#31.28469,30.06269">Second Al Montazah</a></p></section>
+            <section><h2><a href="#30.97488,29.84344">Abu Simbel</a></h2></section>
+            <section><h2><a href="#31.01848,29.65481">Abu Zeira</a></h2></section>
+            <section><h2><a href="#31.12691,29.79230">Agami</a></h2></section>
+            <section><h2><a href="#30.96916,29.80040">Ahmad Urabi</a></h2></section>
+            <section><h2><a href="#31.12975,29.85660">Al Dikheila</a></h2></section>
+            <section><h2><a href="#31.10583,29.78178">Al Hanuvil</a></h2><p><a href="#31.06231,29.70928">Al Hanuvil</a> <span class="parts">(<a href="#31.06236,29.70941">Awal Al Amereya</a>)</span> · <a href="#31.10408,29.79292">El Agami district</a></p></section>
+            <section><h2><a href="#30.94175,29.86554">Al Izzah</a></h2></section>
+            <section><h2><a href="#30.93635,29.83851">Al Jazair</a></h2></section>
+            <section><h2><a href="#31.14891,29.85866">Al Maks</a></h2></section>
+            <section><h2><a href="#31.26882,30.03371">Al Mandarah</a></h2><p><a href="#31.27545,30.00693">Al Mandarah</a> · <a href="#31.24710,30.02975">Asafra</a> <span class="parts">(<a href="#31.26903,30.02020">Al Malaha</a>)</span> · <a href="#31.23548,29.95851">Bakos</a> · <a href="#31.23322,29.95658">Bolkly</a> · <a href="#31.27912,30.03308">El Mandara</a> · <a href="#31.25099,29.97620">El Saraya</a> · <a href="#31.24106,29.96838">Gianaclis</a> · <a href="#31.23891,29.95753">Glim</a> <span class="parts">(<a href="#31.23868,29.95690">Gleem</a>)</span> · <a href="#31.24709,29.97274">Laurent</a> · <a href="#31.26611,29.99534">Miami</a> · <a href="#31.23581,29.95700">Saba Pasha</a> · <a href="#31.24540,29.96984">San Stefano</a> · <a href="#31.24223,29.97353">Shods</a> · <a href="#31.25798,29.98826">Sidi Bishr</a> · <a href="#31.22341,29.97659">Soyof</a> <span class="parts">(<a href="#31.25256,29.99730">Ezbet Faraon</a>)</span> · <a href="#31.25034,29.97076">Tharwat</a> · <a href="#31.24823,29.96994">Victoria</a> · <a href="#31.23730,29.96547">Zizinia</a></p></section>
+            <section><h2><a href="#31.18690,29.89466">Al Qabbari</a></h2><p><a href="#31.17624,29.89024">Al Qabbari</a> · <a href="#31.20219,29.86890">Anfoushi</a> · <a href="#31.19890,29.90028">Ataren</a> · <a href="#31.18942,29.89297">Bahary</a> · <a href="#31.18672,29.90503">Kom El-Dikka</a> · <a href="#31.19533,29.88915">Mansheya</a> · <a href="#31.20088,29.88353">Safar</a></p></section>
+            <section><h2><a href="#30.96940,29.63553">Al Qasimiyah</a></h2></section>
+            <section><h2><a href="#30.99290,29.75203">Al Wadi</a></h2></section>
+            <section><h2><a href="#31.00987,29.82443">Bringi Maryut</a></h2><p><a href="#31.00930,29.82715">Amreya</a> · <a href="#31.01521,29.80143">Bringi Maryut</a></p></section>
+            <section><h2><a href="#31.09078,29.98296">Ezbet Tell</a></h2></section>
+            <section><h2><a href="#31.14059,29.84189">Ezbet Wadi al Qamar</a></h2></section>
+            <section><h2><a href="#31.18132,29.94332">Izbat Nadi al Sayd</a></h2><p><a href="#31.20617,29.90769">Azarita</a> · <a href="#31.20781,29.94204">Camp Chezar</a> · <a href="#31.22197,29.94395">Camp Shezar</a> · <a href="#31.20204,29.90760">Central district</a> · <a href="#31.21984,29.93499">Cleopatra</a> · <a href="#31.21098,29.88183">El Gomrok</a> · <a href="#31.23349,29.95257">Fleming</a> · <a href="#31.19720,29.93650">Hadara</a> · <a href="#31.21086,29.92488">Ibrahemeya</a> · <a href="#31.17798,29.94788">Izbat Nadi al Sayd</a> · <a href="#31.23014,29.96114">Kafr Abdu</a> <span class="parts">(<a href="#31.22555,29.95480">Kafr Abdo</a>)</span> · <a href="#31.20083,29.90275">Mahatet El Raml</a> · <a href="#31.19093,29.91679">Moharam Bek</a> · <a href="#31.22581,29.93975">Roshdy</a> · <a href="#31.20804,29.96159">Semoha</a> · <a href="#31.20672,29.91781">Shatby</a> · <a href="#31.22224,29.93895">Sidi Gaber</a> · <a href="#31.21426,29.93181">Sporting</a> · <a href="#31.23002,29.94671">Stanley</a></p></section>
+            <section><h2><a href="#31.20265,30.02671">Izbat Nobar Pasha</a></h2><p><a href="#31.23821,30.01093">Al Manshiya al Bahariya</a></p></section>
+            <section><h2><a href="#31.06735,29.84190">Madinat Mubarak</a></h2></section>
+            <section><h2><a href="#30.94194,29.74895">Naj Habbun</a></h2></section>
+            <section><h2><a href="#30.94071,29.62008">Qaryat Bahij</a></h2></section>
+            <section><h2><a href="#31.00865,29.62167">Sidi Krier</a></h2></section>
+            <section><h2><a href="#31.15930,29.87571">Wardian</a></h2><p><a href="#31.16205,29.88344">Alexandria</a> · <a href="#31.16172,29.86560">El Max</a> · <a href="#31.16705,29.87401">Wardian</a></p></section>
+            <section><h2><a href="#31.03914,29.81165">Zawiyat Abd al Qadir</a></h2></section>
+            <section><h2><a href="#30.93574,29.80770">فلسطين</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/cairo-eg">Cairo</a> · <a href="/neighborhoods/jerusalem-il">Jerusalem</a> · <a href="/neighborhoods/amman-jo">Amman</a> · <a href="/neighborhoods/beirut-lb">Beirut</a> · <a href="/neighborhoods/damascus-sy">Damascus</a> · <a href="/neighborhoods/athens-gr">Athens</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

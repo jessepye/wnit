@@ -8,7 +8,7 @@ import { adNetwork, createAds } from './ads.js';
 import { answerFor, explain, levelsOf, wantsWater } from './answer.js';
 import { apiBase, hoodsBase, searchBase } from './config.js';
 import { bboxOf, parseLatLon } from './hood.js';
-import { atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
+import { CITY_ZOOM, INDEX_URL, atLevel, createHoodData, createHoodLayers, createHoodMapSource, initialMode, mountSwitcher, rememberMode } from './hoodmap.js';
 import { STYLE_URL, dayStyle, nightStyle } from './mapstyle.js';
 import { saveChoice, savedChoice, themeOf, toggledChoice } from './theme.js';
 import { createLabelSource } from './labels.js';
@@ -53,6 +53,16 @@ const ids = [
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
 
+// A city's own page (/neighborhoods/austin-tx, made by scripts/seo/build-cities.mjs): the card
+// lists its neighborhoods, and with no pin in the link the map shows the city instead of
+// asking where you are. The page as written already says what the card will.
+const cityEl = document.getElementById('city');
+const CITY = cityEl && {
+  name: els.hood.textContent,
+  where: els.where.textContent,
+  bbox: (([w, s, e, n]) => [[w, s], [e, n]])(cityEl.dataset.bbox.split(',').map(Number)),
+};
+
 // localStorage, when the browser allows it (source choice, light/dark, switcher state).
 const storage = (() => {
   try {
@@ -77,13 +87,17 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // With our lookup cache deployed, OSM lookups go through it (it enforces the
 // 1 request/second limit for everyone, so the browser needn't wait as long).
 const API = apiBase();
+// The site's own files, named from its top folder rather than the page: a city's page
+// (/neighborhoods/austin-tx) is one folder down.
+const SITE_ROOT = new URL('../', import.meta.url);
+const siteFile = (path) => new URL(path, SITE_ROOT).href;
 const nominatim = createNominatim(API ? { baseUrl: `${API}/nominatim`, minIntervalMs: 250 } : {});
-const zillow = createZillowSource();
+const zillow = createZillowSource({ baseUrl: siteFile('data/zillow/') });
 const osm = createOsmSource(nominatim);
 const labels = createLabelSource(); // names printed on the map (same tiles the map draws)
 // WNIT's own neighborhood map (Austin so far): drawn on the map, Best guess's
 // first choice where it has the spot, and its own row in "?".
-const hoodData = createHoodData({ remoteBase: hoodsBase() });
+const hoodData = createHoodData({ indexUrl: siteFile(INDEX_URL), remoteBase: hoodsBase() });
 const hoodmap = createHoodMapSource(hoodData);
 // WNIT's world map (src/worldmap.js) names the county, state and country, or the sea,
 // from our own file, so out of town and at sea OpenStreetMap isn't asked at all.
@@ -100,7 +114,7 @@ const SOURCES = {
 };
 const sourceIds = [...SOURCE_IDS, 'hoodmap'];
 const findOutline = createOutlineFinder({ nominatim, zillow, world: worldLookup });
-const waterAt = createWaterLookup();
+const waterAt = createWaterLookup({ url: siteFile('data/seas.json') });
 
 let sourceId = initialSource();
 
@@ -542,7 +556,8 @@ function clearSpot() {
   marker = null;
   setBoundary(null);
   history.replaceState(null, '', location.pathname + location.search);
-  els.card.hidden = true;
+  if (CITY) showCity();
+  else els.card.hidden = true;
 }
 
 els.close.addEventListener('click', clearSpot);
@@ -564,7 +579,17 @@ function el(tag, className, text) {
 }
 
 function welcome(note) {
+  if (CITY) {
+    showCity();
+    if (note) toast(note);
+    return;
+  }
   render({ state: 'welcome', eyebrow: 'What neighborhood is this?', title: 'Pick a spot', note });
+}
+
+/** A city's page with no spot: the city, and (folded, in the page) every neighborhood in it. */
+function showCity() {
+  render({ state: 'city', eyebrow: 'Neighborhoods in', title: CITY.name, where: CITY.where });
 }
 
 let toastTimer;
@@ -1028,7 +1053,13 @@ const start = parseLatLon(location.hash);
 }
 ads.start();
 if (start) go(start, { zoom: LOOKUP_ZOOM, instant: true });
-else locate({ initial: true });
+else if (CITY) {
+  showCity();
+  // the whole city, but no further out than where its neighborhood map shows (a big city's
+  // edges are farmland; its middle is what the page is about)
+  fitTo(CITY.bbox, { animate: false });
+  if (map.getZoom() < CITY_ZOOM[1]) map.jumpTo({ zoom: CITY_ZOOM[1] });
+} else locate({ initial: true });
 
 // Handy in the console and used by the end-to-end test.
 window.wnit = {

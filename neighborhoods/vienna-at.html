@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Vienna Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 221 neighborhoods in Vienna, Austria on one map, from Abtbergen to Zwischenbrücken. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/vienna-at" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Vienna Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 221 neighborhoods in Vienna, Austria on one map, from Abtbergen to Zwischenbrücken. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/vienna-at" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Vienna</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Austria</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="16.18183,48.11791,16.57751,48.32266">
+        <p class="city-count">221 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 221, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#48.16201,16.48507">Albern</a></h2></section>
+            <section><h2><a href="#48.22157,16.36136">Alsergrund</a></h2><p><a href="#48.22252,16.35762">Alsergrund</a> · <a href="#48.21722,16.35499">Alservorstadt</a> · <a href="#48.23116,16.35864">Althangrund</a> · <a href="#48.22661,16.35778">Lichtental</a> <span class="parts">(<a href="#48.22556,16.35608">Thurygrund</a>)</span> · <a href="#48.21938,16.36605">Rossau</a> <span class="parts">(<a href="#48.22121,16.36720">Servitenviertel</a>)</span></p></section>
+            <section><h2><a href="#48.14833,16.31041">Alterlaa</a></h2><p><a href="#48.14583,16.30466">Alterlaa</a> · <a href="#48.15401,16.31495">Wohnpark Alterlaa</a></p></section>
+            <section><h2><a href="#48.16058,16.33075">Altmannsdorf</a></h2><p><a href="#48.15479,16.32372">Am Schöpfwerk</a> · <a href="#48.16542,16.32862">Kabelwerk</a> · <a href="#48.16408,16.33952">Wienerberg City</a></p></section>
+            <section><h2><a href="#48.20701,16.47220">Aspern</a></h2><p><a href="#48.22186,16.46660">Erzherzog-Karl-Stadt</a> · <a href="#48.21023,16.49655">Jägermais</a> · <a href="#48.21110,16.46701">Wulzendorf</a></p></section>
+            <section><h2><a href="#48.15109,16.29194">Atzgersdorf</a></h2></section>
+            <section><h2><a href="#48.17356,16.22320">Auhof</a></h2><p><a href="#48.16820,16.26480">Friedensstadt</a></p></section>
+            <section><h2><a href="#48.19997,16.28474">Baumgarten</a></h2><p><a href="#48.20013,16.27575">Abtbergen</a> · <a href="#48.19698,16.27097">Oberbaumgarten</a> · <a href="#48.19493,16.28898">Unterbaumgarten</a></p></section>
+            <section><h2><a href="#48.25139,16.50619">Breitenlee</a></h2></section>
+            <section><h2><a href="#48.20172,16.30976">Breitensee</a></h2><p><a href="#48.20331,16.30274">Breitensee</a> <span class="parts">(<a href="#48.19698,16.30556">Matznerviertel</a>, <a href="#48.19686,16.31294">Neu-Penzing</a>)</span> · <a href="#48.20254,16.32109">Schmelz</a></p></section>
+            <section><h2><a href="#48.23527,16.37240">Brigittenau</a></h2></section>
+            <section><h2><a href="#48.25350,16.41565">Donaufeld</a></h2><p><a href="#48.25259,16.41123">Mühlschüttel</a></p></section>
+            <section><h2><a href="#48.22415,16.28844">Dornbach</a></h2><p><a href="#48.22691,16.31563">Frauenfeld</a></p></section>
+            <section><h2><a href="#48.20665,16.41291">Erdberg</a></h2><p><a href="#48.20655,16.41300">Erdberg</a> <span class="parts">(<a href="#48.19246,16.42651">Erdberger Mais</a>, <a href="#48.19038,16.38867">Fasanviertel</a>, <a href="#48.20897,16.40136">Pratercottage</a>, <a href="#48.21996,16.40620">Stuwerviertel</a>)</span> · <a href="#48.18696,16.40105">Sankt Marx</a> <span class="parts">(<a href="#48.18846,16.40589">Karrée St. Marx</a>)</span></p></section>
+            <section><h2><a href="#48.18229,16.51761">Essling</a></h2><p><a href="#48.18224,16.51760">Auvorstadt</a></p></section>
+            <section><h2><a href="#48.17389,16.37472">Favoriten</a></h2><p><a href="#48.18416,16.39107">Am Kempelenpark</a> · <a href="#48.17515,16.39140">Kreta</a> · <a href="#48.17308,16.36675">Neilreichviertel</a> · <a href="#48.18091,16.37023">Neues Landgut</a> · <a href="#48.18498,16.37933">Quartier Belvedere</a> · <a href="#48.18024,16.38286">Sonnwendviertel</a> · <a href="#48.17074,16.35618">Triesterviertel</a></p></section>
+            <section><h2><a href="#48.25740,16.39307">Floridsdorf</a></h2><p><a href="#48.24488,16.40151">Bruckhaufen</a> · <a href="#48.25757,16.39283">Floridsdorf</a></p></section>
+            <section><h2><a href="#48.20061,16.33234">Fünfhaus</a></h2><p><a href="#48.19816,16.33393">Neu-Fünfhaus</a> · <a href="#48.20241,16.33019">Nibelungenviertel</a></p></section>
+            <section><h2><a href="#48.23292,16.32280">Gersthof</a></h2><p><a href="#48.23271,16.32288">Gersthof</a> <span class="parts">(<a href="#48.23690,16.31975">Alt-Gersthof</a>, <a href="#48.22954,16.32563">Neu-Gersthof</a>)</span> · <a href="#48.22951,16.33305">Weinhaus</a></p></section>
+            <section><h2><a href="#48.25691,16.34521">Grinzing</a></h2></section>
+            <section><h2><a href="#48.27839,16.40973">Großjedlersdorf</a></h2></section>
+            <section><h2><a href="#48.18435,16.25690">Hacking</a></h2></section>
+            <section><h2><a href="#48.22543,16.21975">Hadersdorf</a></h2><p><a href="#48.22536,16.21975">Hadersdorf</a> <span class="parts">(<a href="#48.21455,16.22830">Cottageviertel</a>, <a href="#48.22234,16.24450">Jägerwaldsiedlung</a>, <a href="#48.23137,16.22270">Knödelhütte</a>)</span> · <a href="#48.20808,16.22539">Mariabrunn</a></p></section>
+            <section><h2><a href="#48.25067,16.36048">Heiligenstadt</a></h2><p><a href="#48.25623,16.35562">Heiligenstadt</a> · <a href="#48.25039,16.36042">Karl Marx-Hof</a></p></section>
+            <section><h2><a href="#48.21598,16.33002">Hernals</a></h2><p><a href="#48.21773,16.32875">Hernals</a> · <a href="#48.20758,16.33268">Neulerchenfeld</a></p></section>
+            <section><h2><a href="#48.16580,16.30320">Hetzendorf</a></h2></section>
+            <section><h2><a href="#48.18012,16.30557">Hietzing</a></h2></section>
+            <section><h2><a href="#48.23836,16.46713">Hirschstetten</a></h2></section>
+            <section><h2><a href="#48.20824,16.26140">Hütteldorf</a></h2><p><a href="#48.20766,16.25342">Hütteldorf</a> <span class="parts">(<a href="#48.21911,16.25583">Kordon</a>, <a href="#48.20634,16.24735">Planetenviertel</a>, <a href="#48.21105,16.24676">Wolfersberg</a>)</span> · <a href="#48.20935,16.27755">Steinhof</a></p></section>
+            <section><h2><a href="#48.20815,16.36824">Innere Stadt</a></h2><p><a href="#48.20310,16.37285">Kärntner Viertel</a> · <a href="#48.20685,16.36196">Regierungsviertel</a> · <a href="#48.21284,16.36466">Schottenviertel</a> · <a href="#48.20945,16.37933">Stubenviertel</a> · <a href="#48.21580,16.36999">Textilviertel</a> · <a href="#48.20915,16.36761">Widmerviertel</a></p></section>
+            <section><h2><a href="#48.14639,16.34889">Inzersdorf</a></h2><p><a href="#48.14403,16.34817">Inzersdorf</a> <span class="parts">(<a href="#48.16412,16.35202">Biotope-City</a>, <a href="#48.15634,16.34793">Otto-Probst-Siedlung</a>, <a href="#48.15810,16.36322">Wienerfeld-West</a>)</span> · <a href="#48.15222,16.34866">Wienerfeld</a></p></section>
+            <section><h2><a href="#48.27203,16.38250">Jedlesee</a></h2><p><a href="#48.27235,16.39025">Jedlesee</a> · <a href="#48.27524,16.37680">Schwarze Lackenau</a></p></section>
+            <section><h2><a href="#48.27800,16.34302">Josefsdorf</a></h2></section>
+            <section><h2><a href="#48.21136,16.34731">Josefstadt</a></h2><p><a href="#48.20788,16.35110">Altlerchenfeld</a> <span class="parts">(<a href="#48.20787,16.35138">Strozzigrund</a>)</span> · <a href="#48.21313,16.34730">Josefstadt</a> <span class="parts">(<a href="#48.21250,16.34261">Breitenfeld</a>, <a href="#48.21388,16.35517">Buchfeld</a>)</span></p></section>
+            <section><h2><a href="#48.24711,16.44763">Kagran</a></h2></section>
+            <section><h2><a href="#48.27273,16.35616">Kahlenbergerdorf</a></h2><p><a href="#48.28854,16.34360">Kuchelau</a></p></section>
+            <section><h2><a href="#48.14956,16.44273">Kaiserebersdorf</a></h2></section>
+            <section><h2><a href="#48.23679,16.41540">Kaisermühlen</a></h2><p><a href="#48.23771,16.41416">Donau City</a> · <a href="#48.22913,16.41954">Kaisermühlen</a></p></section>
+            <section><h2><a href="#48.14504,16.24168">Kalksburg</a></h2><p><a href="#48.13703,16.22909">Breitenfurt-Ostende</a></p></section>
+            <section><h2><a href="#48.13159,16.43304">Kledering</a></h2></section>
+            <section><h2><a href="#48.15134,16.46804">Klein-Schwechat</a></h2></section>
+            <section><h2><a href="#48.17653,16.27715">Lainz</a></h2></section>
+            <section><h2><a href="#48.20366,16.38892">Landstraße</a></h2><p><a href="#48.20165,16.38718">Landstraße</a> <span class="parts">(<a href="#48.19952,16.38296">Botschaftsviertel</a>)</span> · <a href="#48.21146,16.39178">Weißgerber quarter</a></p></section>
+            <section><h2><a href="#48.27407,16.44458">Leopoldau</a></h2><p><a href="#48.27527,16.46437">Großfeldsiedlung</a> · <a href="#48.26527,16.42788">Leopoldau</a> <span class="parts">(<a href="#48.28194,16.45204">Karl-Lauterbach-Siedlung</a>)</span></p></section>
+            <section><h2><a href="#48.21921,16.38240">Leopoldstadt</a></h2><p><a href="#48.21794,16.38368">Afrikanerviertel</a> · <a href="#48.22590,16.38820">Alliiertenviertel</a> · <a href="#48.21356,16.38321">Czerninviertel</a> · <a href="#48.21640,16.38975">Jägerzeile</a> · <a href="#48.21794,16.37700">Karmeliterviertel</a> · <a href="#48.22752,16.39568">Nordbahnviertel</a> · <a href="#48.22573,16.37709">Rembrandtviertel</a> · <a href="#48.22265,16.38575">Volkertviertel</a> · <a href="#48.23596,16.38715">Zwischenbrücken</a></p></section>
+            <section><h2><a href="#48.13466,16.28860">Liesing</a></h2></section>
+            <section><h2><a href="#48.18609,16.35506">Margareten</a></h2><p><a href="#48.19152,16.35003">Gumpendorf</a> · <a href="#48.18277,16.35160">Hundsturm</a> · <a href="#48.18542,16.36082">Margareten</a> <span class="parts">(<a href="#48.18509,16.36492">Laurenzergrund</a>, <a href="#48.18322,16.36031">Matzleinsdorf</a>, <a href="#48.18720,16.36180">Nikolsdorf</a>, <a href="#48.18844,16.35406">Reinprechtsdorf</a>)</span></p></section>
+            <section><h2><a href="#48.19715,16.35363">Mariahilf</a></h2><p><a href="#48.19808,16.35869">Laimgrube</a> · <a href="#48.19597,16.35360">Magdalenengrund</a> · <a href="#48.19534,16.34624">Windmühle</a></p></section>
+            <section><h2><a href="#48.14974,16.27121">Mauer</a></h2><p><a href="#48.14529,16.27450">Maurer Dörfl</a> · <a href="#48.16142,16.25960">Polizeisiedlung</a> · <a href="#48.15910,16.27352">Siedlung Auhofer Trennstück</a> · <a href="#48.16234,16.26611">Siedlung Heimscholle</a> · <a href="#48.16167,16.26886">Zollwachesiedlung</a></p></section>
+            <section><h2><a href="#48.17761,16.32631">Meidling</a></h2><p><a href="#48.17755,16.34356">Fuchsenfeld</a> · <a href="#48.17464,16.31664">Gatterhölzl</a> · <a href="#48.18253,16.34230">Neumargareten</a> · <a href="#48.18156,16.32250">Obermeidling</a> · <a href="#48.18215,16.32863">Untermeidling</a> · <a href="#48.17733,16.33568">Wilhelmsdorf</a></p></section>
+            <section><h2><a href="#48.14791,16.32786">Neu-Erlaa</a></h2><p><a href="#48.13967,16.32954">Hungereck</a> · <a href="#48.14796,16.32784">Neustift</a></p></section>
+            <section><h2><a href="#48.20206,16.34472">Neubau</a></h2><p><a href="#48.20139,16.35002">Neubau</a> <span class="parts">(<a href="#48.20627,16.33997">Lerchenfeld</a>, <a href="#48.20475,16.35416">Sankt Ulrich</a>)</span> · <a href="#48.20155,16.34144">Schottenfeld</a> · <a href="#48.20269,16.35763">Spittelberg</a></p></section>
+            <section><h2><a href="#48.25338,16.30284">Neustift am Walde</a></h2></section>
+            <section><h2><a href="#48.24240,16.26464">Neuwaldegg</a></h2></section>
+            <section><h2><a href="#48.26518,16.35544">Nussdorf</a></h2></section>
+            <section><h2><a href="#48.18477,16.26920">Ober Sankt Veit</a></h2></section>
+            <section><h2><a href="#48.23858,16.34468">Oberdöbling</a></h2></section>
+            <section><h2><a href="#48.14775,16.41023">Oberlaa</a></h2><p><a href="#48.14836,16.38720">Per-Albin-Hansson-Siedlung Ost</a> · <a href="#48.12573,16.39247">Rustenfeld</a> · <a href="#48.15355,16.39226">Siedlung Südost</a></p></section>
+            <section><h2><a href="#48.21180,16.31262">Ottakring</a></h2></section>
+            <section><h2><a href="#48.19142,16.30684">Penzing</a></h2></section>
+            <section><h2><a href="#48.24040,16.30923">Pötzleinsdorf</a></h2></section>
+            <section><h2><a href="#48.13745,16.26553">Rodaun</a></h2></section>
+            <section><h2><a href="#48.13615,16.37834">Rothneusiedl</a></h2><p><a href="#48.14255,16.38719">Neulaa</a> · <a href="#48.15643,16.37891">Per-Albin-Hansson-Siedlung Nord</a> · <a href="#48.14960,16.37882">Per-Albin-Hansson-Siedlung West</a></p></section>
+            <section><h2><a href="#48.19489,16.32125">Rudolfsheim</a></h2><p><a href="#48.18756,16.32694">Braunhirschen</a> · <a href="#48.19083,16.32511">Dreihaus</a> · <a href="#48.18567,16.32263">In der Rein</a> · <a href="#48.19628,16.32078">Neu-Rudolfsheim</a> · <a href="#48.18884,16.33016">Reindorf</a> · <a href="#48.19233,16.32847">Rustendorf</a></p></section>
+            <section><h2><a href="#48.25176,16.27791">Salmannsdorf</a></h2></section>
+            <section><h2><a href="#48.18563,16.33451">Sechshaus</a></h2><p><a href="#48.18675,16.33997">Gaudenzdorf</a> · <a href="#48.18572,16.33167">Neu-Gaudenzdorf</a></p></section>
+            <section><h2><a href="#48.22766,16.50505">Seestadt Aspern</a></h2></section>
+            <section><h2><a href="#48.13025,16.30740">Siebenhirten</a></h2><p><a href="#48.12424,16.30467">Am Wolfsholz</a></p></section>
+            <section><h2><a href="#48.25072,16.33132">Sievering</a></h2><p><a href="#48.25443,16.31484">Obersievering</a> · <a href="#48.24737,16.33368">Untersievering</a></p></section>
+            <section><h2><a href="#48.17526,16.42205">Simmering</a></h2><p><a href="#48.15929,16.41732">Böhmisch Trübau</a> · <a href="#48.15919,16.42783">Hasenleiten</a></p></section>
+            <section><h2><a href="#48.16703,16.28523">Speising</a></h2><p><a href="#48.16574,16.27207">Kongresssiedlung</a></p></section>
+            <section><h2><a href="#48.22205,16.44753">Stadlau</a></h2><p><a href="#48.23385,16.44364">Neukagran</a></p></section>
+            <section><h2><a href="#48.30993,16.42070">Stammersdorf</a></h2></section>
+            <section><h2><a href="#48.25262,16.21456">Steinbach</a></h2></section>
+            <section><h2><a href="#48.30508,16.39438">Strebersdorf</a></h2></section>
+            <section><h2><a href="#48.27726,16.49593">Süßenbrunn</a></h2><p><a href="#48.28746,16.49169">Neu-Süßenbrunn</a></p></section>
+            <section><h2><a href="#48.18731,16.28438">Unter Sankt Veit</a></h2></section>
+            <section><h2><a href="#48.24965,16.34865">Unterdöbling</a></h2></section>
+            <section><h2><a href="#48.12681,16.41370">Unterlaa</a></h2></section>
+            <section><h2><a href="#48.24075,16.19387">Untermauerbach</a></h2></section>
+            <section><h2><a href="#48.22808,16.34342">Währing</a></h2><p><a href="#48.22016,16.34778">Michelbeuern</a> <span class="parts">(<a href="#48.22634,16.35266">Himmelpfortgrund</a>, <a href="#48.22932,16.35266">Thurygrund II</a>)</span> · <a href="#48.22751,16.34252">Währing</a></p></section>
+            <section><h2><a href="#48.20554,16.21153">Weidlingau</a></h2><p><a href="#48.20659,16.21347">Stadt des Kindes</a></p></section>
+            <section><h2><a href="#48.19243,16.37344">Wieden</a></h2><p><a href="#48.19848,16.36613">Freihausviertel</a> · <a href="#48.18570,16.36880">Hungelbrunn</a> · <a href="#48.18818,16.37074">Schaumburgergrund</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/budapest-hu">Budapest</a> · <a href="/neighborhoods/prague-cz">Prague</a> · <a href="/neighborhoods/zagreb-hr">Zagreb</a> · <a href="/neighborhoods/krakow-pl">Kraków</a> · <a href="/neighborhoods/munich-de">Munich</a> · <a href="/neighborhoods/leipzig-de">Leipzig</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

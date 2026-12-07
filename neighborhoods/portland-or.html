@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Portland Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 146 neighborhoods in Portland, Oregon on one map, from Alameda to Woodstock. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/portland-or" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Portland Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 146 neighborhoods in Portland, Oregon on one map, from Alameda to Woodstock. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/portland-or" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Portland</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Oregon, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-122.83675,45.43254,-122.47203,45.65178">
+        <p class="city-count">146 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 146, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#45.54014,-122.63371">Alameda</a></h2><p><a href="#45.54681,-122.63746">Alameda</a> · <a href="#45.53857,-122.63415">Grant Park</a></p></section>
+            <section><h2><a href="#45.57175,-122.68990">Arbor Lodge</a></h2></section>
+            <section><h2><a href="#45.55198,-122.52374">Argay</a></h2><p><a href="#45.55441,-122.52373">Argay</a> · <a href="#45.53934,-122.52919">Russell</a></p></section>
+            <section><h2><a href="#45.55536,-122.67268">Boise</a></h2><p><a href="#45.55075,-122.67315">Boise</a> <span class="parts">(<a href="#45.55147,-122.67705">Mississippi</a>)</span> · <a href="#45.55879,-122.67273">Humboldt</a></p></section>
+            <section><h2><a href="#45.46859,-122.59426">Brentwood-Darlington</a></h2><p><a href="#45.46945,-122.61039">Errol Heights</a></p></section>
+            <section><h2><a href="#45.59277,-122.65395">Bridgeton</a></h2><p><a href="#45.60067,-122.66002">Bridgeton</a> · <a href="#45.59236,-122.65383">East Columbia</a> <span class="parts">(<a href="#45.59790,-122.66542">Faloma</a>)</span></p></section>
+            <section><h2><a href="#45.49074,-122.71825">Bridlemile</a></h2><p><a href="#45.49071,-122.71837">Bridlemile</a> <span class="parts">(<a href="#45.49256,-122.73116">Wilcox Estates</a>)</span> · <a href="#45.48896,-122.74106">Raleigh Hills</a></p></section>
+            <section><h2><a href="#45.49543,-122.65260">Brooklyn</a></h2></section>
+            <section><h2><a href="#45.51755,-122.64966">Buckman</a></h2><p><a href="#45.51749,-122.64477">Buckman</a> · <a href="#45.51571,-122.66300">Central Eastside, Portland, Oregon</a></p></section>
+            <section><h2><a href="#45.58860,-122.74828">Cathedral Park</a></h2></section>
+            <section><h2><a href="#45.51042,-122.50286">Centennial</a></h2><p><a href="#45.50888,-122.50473">Centennial</a> · <a href="#45.51610,-122.49215">Rockwood</a></p></section>
+            <section><h2><a href="#45.56596,-122.63240">Concordia</a></h2></section>
+            <section><h2><a href="#45.47458,-122.67393">Corbett-Terwilliger-Lair Hill</a></h2><p><a href="#45.50301,-122.67235">Corbett-Terwilliger-Lair Hill</a> <span class="parts">(<a href="#45.50336,-122.67990">Lair Hill</a>)</span> · <a href="#45.47458,-122.67394">South Portland</a> <span class="parts">(<a href="#45.46693,-122.67987">Burlingame</a>, <a href="#45.47556,-122.67560">John&#39;s Landing</a>, <a href="#45.48543,-122.67728">Terwilliger</a>)</span> · <a href="#45.49635,-122.67162">South Waterfront</a> <span class="parts">(<a href="#45.49718,-122.67477">Corbett</a>)</span></p></section>
+            <section><h2><a href="#45.49390,-122.61870">Creston-Kenilworth</a></h2></section>
+            <section><h2><a href="#45.56503,-122.60265">Cully</a></h2><p><a href="#45.55203,-122.62429">Beaumont-Wilshire</a> · <a href="#45.56523,-122.60271">Cully</a> · <a href="#45.56326,-122.57022">Sumner</a></p></section>
+            <section><h2><a href="#45.51335,-122.68111">Downtown Portland</a></h2><p><a href="#45.50978,-122.68121">University District</a></p></section>
+            <section><h2><a href="#45.47204,-122.63122">Eastmoreland</a></h2></section>
+            <section><h2><a href="#45.54102,-122.66686">Eliot</a></h2><p><a href="#45.54589,-122.66507">Albina</a> · <a href="#45.53864,-122.67137">Eliot</a></p></section>
+            <section><h2><a href="#45.45696,-122.69426">Far Southwest</a></h2><p><a href="#45.44114,-122.70004">Arnold Creek</a> <span class="parts">(<a href="#45.43775,-122.68904">Englewood</a>)</span> · <a href="#45.46121,-122.67345">Collins View</a> <span class="parts">(<a href="#45.45597,-122.66883">Riverdale</a>)</span> · <a href="#45.43955,-122.73470">Far Southwest</a> · <a href="#45.45290,-122.70764">Markham</a> · <a href="#45.45345,-122.69115">Marshall Park</a> · <a href="#45.46613,-122.68841">South Burlingame</a> · <a href="#45.44818,-122.72026">West Portland Park</a></p></section>
+            <section><h2><a href="#45.56476,-122.77221">Forest Park</a></h2><p><a href="#45.51645,-122.71118">Arlington Heights</a> · <a href="#45.56476,-122.77219">Bonny Slope</a> · <a href="#45.53371,-122.73602">Forest Park</a> · <a href="#45.52627,-122.71695">Hillside</a> · <a href="#45.52760,-122.70911">Kings Heights</a> · <a href="#45.53972,-122.77071">Northwest Heights</a> <span class="parts">(<a href="#45.53288,-122.75192">Barnes Heights</a>)</span> · <a href="#45.51129,-122.73367">Sylvan-Highlands</a> <span class="parts">(<a href="#45.50784,-122.73139">Green Hills</a>)</span></p></section>
+            <section><h2><a href="#45.49192,-122.58665">Foster Powell</a></h2></section>
+            <section><h2><a href="#45.58432,-122.54396">Government Island</a></h2></section>
+            <section><h2><a href="#45.61565,-122.68849">Hayden Island</a></h2></section>
+            <section><h2><a href="#45.48231,-122.73317">Hayhurst</a></h2><p><a href="#45.47770,-122.72626">Vermont Hills</a></p></section>
+            <section><h2><a href="#45.52559,-122.52362">Hazelwood</a></h2><p><a href="#45.53034,-122.56164">Gateway</a></p></section>
+            <section><h2><a href="#45.47979,-122.69470">Hillsdale</a></h2></section>
+            <section><h2><a href="#45.49576,-122.68691">Homestead</a></h2><p><a href="#45.49411,-122.68423">Homestead</a> · <a href="#45.50037,-122.69015">Marquam Hill, Portland, Oregon</a></p></section>
+            <section><h2><a href="#45.50494,-122.64323">Hosford-Abernethy</a></h2><p><a href="#45.50332,-122.64187">Hosford-Abernethy</a> · <a href="#45.50986,-122.66057">Ladd&#39;s Addition</a></p></section>
+            <section><h2><a href="#45.54011,-122.65124">Irvington</a></h2><p><a href="#45.54014,-122.65139">Irvington</a> · <a href="#45.53248,-122.64583">Sullivan&#39;s Gulch</a></p></section>
+            <section><h2><a href="#45.60192,-122.69552">Kenton</a></h2></section>
+            <section><h2><a href="#45.52659,-122.63699">Kerns</a></h2></section>
+            <section><h2><a href="#45.56091,-122.65802">King</a></h2><p><a href="#45.55775,-122.64608">Alberta Street</a> · <a href="#45.55985,-122.66066">King</a> · <a href="#45.55128,-122.65020">Sabin</a> · <a href="#45.56341,-122.64911">Vernon</a></p></section>
+            <section><h2><a href="#45.47907,-122.56400">Lents</a></h2></section>
+            <section><h2><a href="#45.59925,-122.80112">Linnton</a></h2><p><a href="#45.58499,-122.77447">Whitwood Court</a></p></section>
+            <section><h2><a href="#45.53050,-122.66174">Lloyd District</a></h2></section>
+            <section><h2><a href="#45.53813,-122.57220">Madison South</a></h2><p><a href="#45.55227,-122.56479">Maywood Park</a></p></section>
+            <section><h2><a href="#45.51237,-122.53909">Mill Park</a></h2><p><a href="#45.51766,-122.55582">Russellville</a></p></section>
+            <section><h2><a href="#45.52460,-122.57566">Montavilla</a></h2><p><a href="#45.50737,-122.57477">Jade District</a></p></section>
+            <section><h2><a href="#45.51411,-122.59896">Mount Tabor</a></h2></section>
+            <section><h2><a href="#45.48167,-122.59381">Mt. Scott-Arleta</a></h2><p><a href="#45.48608,-122.59142">Arleta</a></p></section>
+            <section><h2><a href="#45.46732,-122.71216">Multnomah</a></h2><p><a href="#45.46052,-122.73541">Ashcreek</a> <span class="parts">(<a href="#45.46577,-122.75322">Garden Home</a>)</span> · <a href="#45.45047,-122.73445">Crestwood</a> <span class="parts">(<a href="#45.44637,-122.74355">North Tigard</a>, <a href="#45.44241,-122.74248">Villa Ridge</a>)</span> · <a href="#45.47113,-122.73484">Maplewood</a> · <a href="#45.46741,-122.71216">Multnomah</a> <span class="parts">(<a href="#45.46473,-122.69819">Capitol Hill</a>)</span></p></section>
+            <section><h2><a href="#45.52581,-122.62180">North Tabor</a></h2><p><a href="#45.52448,-122.62449">Laurelhurst</a> · <a href="#45.52618,-122.59920">North Tabor</a></p></section>
+            <section><h2><a href="#45.54640,-122.71356">Northwest</a></h2><p><a href="#45.51948,-122.69139">Goose Hollow</a> · <a href="#45.54257,-122.70721">Northwest</a> · <a href="#45.53549,-122.70360">Northwest District</a> <span class="parts">(<a href="#45.52770,-122.69862">Nob Hill</a>, <a href="#45.52929,-122.69048">Slabtown, Portland, Oregon</a>, <a href="#45.53652,-122.71601">Willamette Heights</a>)</span> · <a href="#45.54895,-122.71793">Northwest Industrial District</a></p></section>
+            <section><h2><a href="#45.52561,-122.67386">Old Town-Chinatown</a></h2><p><a href="#45.52820,-122.67508">Chinatown</a> · <a href="#45.52407,-122.67165">Old Town Chinatown</a></p></section>
+            <section><h2><a href="#45.55858,-122.68961">Overlook</a></h2><p><a href="#45.56971,-122.70790">Mocks Bottom</a> · <a href="#45.55770,-122.70493">Swan Island</a></p></section>
+            <section><h2><a href="#45.56028,-122.54897">Parkrose</a></h2><p><a href="#45.56027,-122.54896">Parkrose</a> · <a href="#45.54101,-122.54861">Parkrose Heights</a> · <a href="#45.53560,-122.56090">Woodland Park</a></p></section>
+            <section><h2><a href="#45.53094,-122.68192">Pearl District</a></h2></section>
+            <section><h2><a href="#45.47120,-122.52494">Pleasant Valley</a></h2><p><a href="#45.46884,-122.53679">Gilbert</a></p></section>
+            <section><h2><a href="#45.58700,-122.71656">Portsmouth</a></h2></section>
+            <section><h2><a href="#45.49222,-122.53578">Powellhurst</a></h2><p><a href="#45.50004,-122.55818">Powellhurst</a> · <a href="#45.48903,-122.53654">Powellhurst-Gilbert</a></p></section>
+            <section><h2><a href="#45.48497,-122.63031">Reed</a></h2></section>
+            <section><h2><a href="#45.50467,-122.62331">Richmond</a></h2><p><a href="#45.50464,-122.62371">Richmond</a> · <a href="#45.51569,-122.62979">Sunnyside</a> <span class="parts">(<a href="#45.51624,-122.63282">Belmont, Portland, Oregon</a>, <a href="#45.51317,-122.61769">Hawthorne, Portland</a>)</span></p></section>
+            <section><h2><a href="#45.53894,-122.61248">Roseway</a></h2><p><a href="#45.53889,-122.62001">Hollywood District</a> · <a href="#45.53331,-122.60711">Rose City Park</a> · <a href="#45.54921,-122.58932">Roseway</a></p></section>
+            <section><h2><a href="#45.48651,-122.65694">Ross Island</a></h2></section>
+            <section><h2><a href="#45.62196,-122.77283">Saintjohns</a></h2><p><a href="#45.62175,-122.77277">Saintjohns</a> · <a href="#45.60013,-122.74313">St. Johns</a></p></section>
+            <section><h2><a href="#45.46827,-122.65191">Sellwood</a></h2><p><a href="#45.47767,-122.64479">Westmoreland, Portland, Oregon</a></p></section>
+            <section><h2><a href="#45.50143,-122.59502">South Tabor</a></h2></section>
+            <section><h2><a href="#45.50823,-122.69574">Southwest Hills</a></h2><p><a href="#45.49259,-122.69860">Healy Heights</a> · <a href="#45.50823,-122.69574">Southwest Hills</a> <span class="parts">(<a href="#45.50946,-122.69315">Portland Heights</a>)</span></p></section>
+            <section><h2><a href="#45.58901,-122.61534">Sunderland</a></h2></section>
+            <section><h2><a href="#45.57704,-122.72796">University Park</a></h2></section>
+            <section><h2><a href="#45.55421,-122.49979">Wilkes</a></h2><p><a href="#45.52281,-122.50382">Glenfair</a> · <a href="#45.55421,-122.49979">Wilkes</a></p></section>
+            <section><h2><a href="#45.57285,-122.66947">Woodlawn</a></h2><p><a href="#45.57440,-122.66993">Piedmont</a> · <a href="#45.57158,-122.65388">Woodlawn</a></p></section>
+            <section><h2><a href="#45.48329,-122.61264">Woodstock</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/seattle-wa">Seattle</a> · <a href="/neighborhoods/vancouver-ca">Vancouver</a> · <a href="/neighborhoods/richmond-ca">Richmond</a> · <a href="/neighborhoods/berkeley-ca">Berkeley</a> · <a href="/neighborhoods/oakland-ca">Oakland</a> · <a href="/neighborhoods/san-francisco-ca">San Francisco</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

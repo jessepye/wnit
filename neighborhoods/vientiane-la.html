@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Vientiane Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 151 neighborhoods in Vientiane, Laos on one map, from Amone to Xokkham. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/vientiane-la" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Vientiane Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 151 neighborhoods in Vientiane, Laos on one map, from Amone to Xokkham. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/vientiane-la" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Vientiane</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Vientiane Prefecture, Laos</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="102.36054,17.80617,102.91692,18.03908">
+        <p class="city-count">151 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 151, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#18.00034,102.66865">Amone</a></h2></section>
+            <section><h2><a href="#17.96858,102.60578">Anu Village</a></h2></section>
+            <section><h2><a href="#18.01641,102.60090">B. Bona-ngoua</a></h2></section>
+            <section><h2><a href="#17.98822,102.61441">B. Phonthongchommani</a></h2></section>
+            <section><h2><a href="#17.97755,102.50422">Ban Akat</a></h2></section>
+            <section><h2><a href="#17.96925,102.60385">Ban Anou</a></h2></section>
+            <section><h2><a href="#17.98462,102.58717">Ban Dognaxoyneua</a></h2></section>
+            <section><h2><a href="#17.98642,102.58326">Ban Dognaxoytai</a></h2></section>
+            <section><h2><a href="#17.99575,102.61058">Ban Dondeng</a></h2></section>
+            <section><h2><a href="#18.02505,102.56961">Ban Dongkalao</a></h2></section>
+            <section><h2><a href="#17.97620,102.61027">Ban Dongmiang</a></h2></section>
+            <section><h2><a href="#17.98440,102.60499">Ban Dongpalep</a></h2></section>
+            <section><h2><a href="#17.96614,102.61996">Ban Fay</a></h2></section>
+            <section><h2><a href="#17.96831,102.61365">Ban Hatsadi</a></h2></section>
+            <section><h2><a href="#17.96666,102.60592">Ban Haysok</a></h2></section>
+            <section><h2><a href="#17.83609,102.64117">Ban Hom</a></h2></section>
+            <section><h2><a href="#17.98588,102.63013">Ban Hongkaikeo</a></h2></section>
+            <section><h2><a href="#17.98042,102.60183">Ban Hongkha</a></h2></section>
+            <section><h2><a href="#17.98686,102.61893">Ban Hongxeng</a></h2></section>
+            <section><h2><a href="#18.02297,102.61718">Ban Houayhong</a></h2></section>
+            <section><h2><a href="#17.98243,102.53828">Ban Kaolieo</a></h2></section>
+            <section><h2><a href="#17.97322,102.60298">Ban Khoualouang</a></h2></section>
+            <section><h2><a href="#17.97076,102.59353">Ban Khountathong</a></h2></section>
+            <section><h2><a href="#18.01164,102.56293">Ban Lakhin</a></h2></section>
+            <section><h2><a href="#17.98693,102.48542">Ban Mai</a></h2></section>
+            <section><h2><a href="#17.96392,102.60548">Ban Mixai</a></h2></section>
+            <section><h2><a href="#17.96804,102.52986">Ban Mo</a></h2></section>
+            <section><h2><a href="#17.97875,102.56123">Ban Muangvatha</a></h2></section>
+            <section><h2><a href="#17.86413,102.66838">Ban Nahai</a></h2></section>
+            <section><h2><a href="#17.94109,102.70666">Ban Nakhoay</a></h2></section>
+            <section><h2><a href="#17.96077,102.69594">Ban Nasangphai</a></h2></section>
+            <section><h2><a href="#17.98711,102.59147">Ban Nong Boua Thong</a></h2></section>
+            <section><h2><a href="#18.02273,102.58848">Ban Nongbuk-Nua</a></h2></section>
+            <section><h2><a href="#17.98006,102.59634">Ban Nongdouang Neua</a></h2></section>
+            <section><h2><a href="#17.97787,102.58645">Ban Nongdouang Tai</a></h2></section>
+            <section><h2><a href="#17.96873,102.58268">Ban Nongpanay</a></h2></section>
+            <section><h2><a href="#17.96173,102.78525">Ban Nongphong</a></h2></section>
+            <section><h2><a href="#18.00131,102.59373">Ban Nongping</a></h2></section>
+            <section><h2><a href="#17.97946,102.58088">Ban Nongsanokham</a></h2></section>
+            <section><h2><a href="#18.02269,102.54215">Ban Nongtaeng</a></h2></section>
+            <section><h2><a href="#18.00586,102.60761">Ban Nongthanua</a></h2></section>
+            <section><h2><a href="#18.00240,102.61589">Ban Nongthatai</a></h2></section>
+            <section><h2><a href="#17.97110,102.58570">Ban Oupmoung</a></h2></section>
+            <section><h2><a href="#17.99442,102.57119">Ban Pakthang</a></h2></section>
+            <section><h2><a href="#17.99736,102.53928">Ban Phonsavad</a></h2></section>
+            <section><h2><a href="#18.00263,102.62352">Ban Phonsavang</a></h2></section>
+            <section><h2><a href="#18.00869,102.50871">Ban Phonsomboun</a></h2></section>
+            <section><h2><a href="#17.99309,102.61897">Ban Phonthongsavat</a></h2></section>
+            <section><h2><a href="#17.98221,102.61256">Ban Savang</a></h2></section>
+            <section><h2><a href="#17.97164,102.61318">Ban Saylom</a></h2></section>
+            <section><h2><a href="#17.97566,102.62298">Ban Sibounhuang</a></h2></section>
+            <section><h2><a href="#17.97480,102.61890">Ban Sidamdouan</a></h2></section>
+            <section><h2><a href="#17.96979,102.59871">Ban Sihom</a></h2></section>
+            <section><h2><a href="#17.97131,102.61713">Ban Sisavat</a></h2></section>
+            <section><h2><a href="#17.96655,102.59798">Ban Sithannua</a></h2></section>
+            <section><h2><a href="#17.94444,102.62734">Ban Sokpaluang</a></h2></section>
+            <section><h2><a href="#17.97060,102.60861">Ban Thongkhankham</a></h2></section>
+            <section><h2><a href="#17.98094,102.61940">Ban Thongsangnang</a></h2></section>
+            <section><h2><a href="#17.97811,102.60607">Ban Thongtoum</a></h2></section>
+            <section><h2><a href="#17.96562,102.60137">Ban Vatchan</a></h2></section>
+            <section><h2><a href="#17.97151,102.57738">Ban Wattaygnaithong</a></h2></section>
+            <section><h2><a href="#17.96860,102.57968">Ban Wattaynoytha</a></h2></section>
+            <section><h2><a href="#18.02322,102.57877">Ban Xamket</a></h2></section>
+            <section><h2><a href="#17.90224,102.62236">Ban Xay Sathan</a></h2></section>
+            <section><h2><a href="#17.96491,102.60955">Ban Xiangnyun</a></h2></section>
+            <section><h2><a href="#17.94886,102.62253">Beungkhayong</a></h2></section>
+            <section><h2><a href="#17.96567,102.74734">Chomly</a></h2></section>
+            <section><h2><a href="#18.00038,102.63406">Chommanykang</a></h2></section>
+            <section><h2><a href="#18.00551,102.62924">Chommanyneua</a></h2></section>
+            <section><h2><a href="#18.00210,102.63938">Chommanytai</a></h2></section>
+            <section><h2><a href="#17.91480,102.62336">Chomphet</a></h2></section>
+            <section><h2><a href="#17.91116,102.61837">Chomphet Tay</a></h2></section>
+            <section><h2><a href="#17.93727,102.64900">Don Koy</a></h2></section>
+            <section><h2><a href="#17.92291,102.62972">Donepamay</a></h2></section>
+            <section><h2><a href="#17.90754,102.66578">Dongkhamxang</a></h2></section>
+            <section><h2><a href="#17.96402,102.62318">Dongpalane Thong</a></h2></section>
+            <section><h2><a href="#17.96060,102.62086">Dongpalantha</a></h2></section>
+            <section><h2><a href="#17.92206,102.71156">Dongphosy</a></h2></section>
+            <section><h2><a href="#17.94816,102.63334">Donnokkhoum</a></h2></section>
+            <section><h2><a href="#17.98392,102.70756">Doung-Gnai</a></h2></section>
+            <section><h2><a href="#17.97457,102.71430">Doung-Kang</a></h2></section>
+            <section><h2><a href="#17.98792,102.45233">Hom</a></h2></section>
+            <section><h2><a href="#17.97046,102.63887">Hongkae</a></h2></section>
+            <section><h2><a href="#18.01421,102.66510">Hongsouphap</a></h2></section>
+            <section><h2><a href="#17.96391,102.64880">Houakhoua</a></h2></section>
+            <section><h2><a href="#17.94917,102.76962">Khamchaleun</a></h2></section>
+            <section><h2><a href="#17.98549,102.68257">Khamngoy</a></h2></section>
+            <section><h2><a href="#17.96122,102.67434">Khamsavat</a></h2></section>
+            <section><h2><a href="#17.98729,102.81133">Khoaydeng</a></h2></section>
+            <section><h2><a href="#17.94821,102.65854">Muangnoy</a></h2></section>
+            <section><h2><a href="#17.99526,102.70377">Nabian</a></h2></section>
+            <section><h2><a href="#17.99207,102.73248">Nahai</a></h2></section>
+            <section><h2><a href="#17.97314,102.58927">Nakham</a></h2></section>
+            <section><h2><a href="#17.99324,102.88063">Nalong</a></h2></section>
+            <section><h2><a href="#17.98489,102.76510">Nano</a></h2></section>
+            <section><h2><a href="#17.87366,102.61366">Nathan</a></h2></section>
+            <section><h2><a href="#17.97082,102.63258">Naxay</a></h2></section>
+            <section><h2><a href="#17.96457,102.61554">Nongchan</a></h2></section>
+            <section><h2><a href="#17.90028,102.65147">Nonghai</a></h2></section>
+            <section><h2><a href="#17.89274,102.69473">Nongheo</a></h2></section>
+            <section><h2><a href="#17.99270,102.64678">Nongniang</a></h2></section>
+            <section><h2><a href="#18.00805,102.64667">Nongnieng</a></h2></section>
+            <section><h2><a href="#17.93237,102.74533">Nongpen Neua</a></h2></section>
+            <section><h2><a href="#17.93315,102.75645">Nongpen Tai</a></h2></section>
+            <section><h2><a href="#17.88350,102.63177">Nongvaeng</a></h2></section>
+            <section><h2><a href="#17.97171,102.65963">Nonkho-Nua</a></h2></section>
+            <section><h2><a href="#17.97140,102.66852">Nonkho-Tai</a></h2></section>
+            <section><h2><a href="#17.99336,102.65914">Nonsanga</a></h2></section>
+            <section><h2><a href="#18.00676,102.66446">Nonsavan</a></h2></section>
+            <section><h2><a href="#17.98133,102.64945">Nonsavang</a></h2></section>
+            <section><h2><a href="#17.94104,102.79173">Pakpeng</a></h2></section>
+            <section><h2><a href="#17.92974,102.61757">Phanmanh</a></h2></section>
+            <section><h2><a href="#17.95543,102.61951">Phapho</a></h2></section>
+            <section><h2><a href="#17.95456,102.62465">Phaxay</a></h2></section>
+            <section><h2><a href="#17.95694,102.61264">Phiavat</a></h2></section>
+            <section><h2><a href="#17.99304,102.63413">Phonephanao</a></h2></section>
+            <section><h2><a href="#17.97158,102.62452">Phonexay</a></h2></section>
+            <section><h2><a href="#17.94418,102.64273">Phonpapao</a></h2></section>
+            <section><h2><a href="#17.97751,102.62795">Phonsa-At</a></h2></section>
+            <section><h2><a href="#17.96169,102.62808">Phonsinouan</a></h2></section>
+            <section><h2><a href="#17.95490,102.63950">Phônthannua</a></h2></section>
+            <section><h2><a href="#18.00438,102.69612">Phonthong</a></h2></section>
+            <section><h2><a href="#17.99898,102.61906">Phontong</a></h2></section>
+            <section><h2><a href="#17.88104,102.65644">Salakhamneua</a></h2></section>
+            <section><h2><a href="#17.82411,102.67029">Salakhamtai</a></h2></section>
+            <section><h2><a href="#17.96169,102.63404">Saphangmo</a></h2></section>
+            <section><h2><a href="#17.95442,102.63124">Saphanthongneua</a></h2></section>
+            <section><h2><a href="#17.99329,102.66936">Sengsavang</a></h2></section>
+            <section><h2><a href="#17.97099,102.83933">Simmano</a></h2></section>
+            <section><h2><a href="#17.96410,102.68759">Somsahnga</a></h2></section>
+            <section><h2><a href="#17.90348,102.63525">Somvang Neua</a></h2></section>
+            <section><h2><a href="#17.89640,102.74113">Thadeua</a></h2></section>
+            <section><h2><a href="#17.89396,102.61469">Thana</a></h2></section>
+            <section><h2><a href="#17.89232,102.73195">Thanaleng</a></h2></section>
+            <section><h2><a href="#17.92142,102.77225">Thapha</a></h2></section>
+            <section><h2><a href="#17.93715,102.62645">Thaphalanxay</a></h2></section>
+            <section><h2><a href="#17.94991,102.61641">Thatkhao</a></h2></section>
+            <section><h2><a href="#17.97934,102.63587">Thatlouangkang</a></h2></section>
+            <section><h2><a href="#17.96916,102.79416">Thinthen</a></h2></section>
+            <section><h2><a href="#17.93250,102.63668">Thôngkang</a></h2></section>
+            <section><h2><a href="#17.98804,102.65683">Vangxay</a></h2></section>
+            <section><h2><a href="#17.93682,102.61980">Vatnak</a></h2></section>
+            <section><h2><a href="#17.92128,102.61834">Watsop</a></h2></section>
+            <section><h2><a href="#17.97046,102.58066">Wattaynoythong</a></h2></section>
+            <section><h2><a href="#18.00083,102.67541">Xamkhe</a></h2></section>
+            <section><h2><a href="#17.92638,102.69282">Xiangda</a></h2></section>
+            <section><h2><a href="#17.92656,102.77140">Xiengkhuan</a></h2></section>
+            <section><h2><a href="#18.01993,102.69046">Xok-Gnai</a></h2></section>
+            <section><h2><a href="#18.01321,102.71180">Xok-Noy</a></h2></section>
+            <section><h2><a href="#17.98495,102.66523">Xokkham</a></h2></section>
+            <section><h2><a href="#18.01070,102.43170">ບ້ານຫ້ວຍຫ້ອມ</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/hanoi-vn">Hanoi</a> · <a href="/neighborhoods/bangkok-th">Bangkok</a> · <a href="/neighborhoods/phnom-penh-kh">Phnom Penh</a> · <a href="/neighborhoods/ho-chi-minh-city-vn">Ho Chi Minh City</a> · <a href="/neighborhoods/macau-cn">Macau</a> · <a href="/neighborhoods/guangzhou-cn">Guangzhou</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

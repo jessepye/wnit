@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lagos Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 211 neighborhoods in Lagos, Nigeria on one map, from Abule Egba to Yaba. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/lagos-ng" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Lagos Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 211 neighborhoods in Lagos, Nigeria on one map, from Abule Egba to Yaba. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/lagos-ng" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Lagos</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Lagos State, Nigeria</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="3.14951,6.39179,3.63769,6.69864">
+        <p class="city-count">211 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 211, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#6.64651,3.30611">Abule Egba</a></h2></section>
+            <section><h2><a href="#6.58799,3.59830">Abule-Eko</a></h2></section>
+            <section><h2><a href="#6.48444,3.59011">Ado</a></h2></section>
+            <section><h2><a href="#6.41977,3.16395">Agaja</a></h2></section>
+            <section><h2><a href="#6.63929,3.57208">Agbaku</a></h2></section>
+            <section><h2><a href="#6.67307,3.50513">Agbede</a></h2></section>
+            <section><h2><a href="#6.57882,3.42187">Agboyi</a></h2><p><a href="#6.57900,3.42184">Odogun</a> · <a href="#6.60764,3.41684">Owode Onirin</a></p></section>
+            <section><h2><a href="#6.62967,3.31698">Agege</a></h2></section>
+            <section><h2><a href="#6.61957,3.35664">Agidingbi</a></h2></section>
+            <section><h2><a href="#6.50424,3.30352">Ago Palace</a></h2></section>
+            <section><h2><a href="#6.63314,3.35954">Aguda</a></h2></section>
+            <section><h2><a href="#6.64166,3.60319">Agunfoye</a></h2></section>
+            <section><h2><a href="#6.44742,3.52174">Agungi</a></h2></section>
+            <section><h2><a href="#6.58169,3.63549">Agura</a></h2></section>
+            <section><h2><a href="#6.44994,3.22319">Aiyetoto-Asogun</a></h2></section>
+            <section><h2><a href="#6.45218,3.56031">Ajah</a></h2></section>
+            <section><h2><a href="#6.54936,3.32613">Ajao Estate</a></h2></section>
+            <section><h2><a href="#6.53901,3.53032">Ajebo</a></h2></section>
+            <section><h2><a href="#6.44228,3.32400">Ajegunle</a></h2></section>
+            <section><h2><a href="#6.53434,3.22495">Akesan</a></h2></section>
+            <section><h2><a href="#6.67454,3.37051">Aketu-Oja</a></h2></section>
+            <section><h2><a href="#6.52912,3.38946">Akoka</a></h2></section>
+            <section><h2><a href="#6.60920,3.31464">Akowonjo</a></h2></section>
+            <section><h2><a href="#6.46125,3.32311">Alaba</a></h2></section>
+            <section><h2><a href="#6.62623,3.30440">Alagba</a></h2></section>
+            <section><h2><a href="#6.65878,3.25849">Alagbado</a></h2></section>
+            <section><h2><a href="#6.40433,3.40697">Alaguntan</a></h2></section>
+            <section><h2><a href="#6.45202,3.32581">Alaiyabiagba</a></h2></section>
+            <section><h2><a href="#6.61309,3.36217">Alausa</a></h2></section>
+            <section><h2><a href="#6.62963,3.27544">Alimosho</a></h2></section>
+            <section><h2><a href="#6.46632,3.34055">Amukoko</a></h2></section>
+            <section><h2><a href="#6.48427,3.31213">Amuwo Odofin</a></h2></section>
+            <section><h2><a href="#6.48326,3.35266">Animshaun</a></h2></section>
+            <section><h2><a href="#6.56463,3.37070">Anthony</a></h2></section>
+            <section><h2><a href="#6.44808,3.36029">Apapa</a></h2></section>
+            <section><h2><a href="#6.57824,3.24941">Ashipa</a></h2></section>
+            <section><h2><a href="#6.57230,3.51003">Ason</a></h2></section>
+            <section><h2><a href="#6.60747,3.23606">Ayobo</a></h2></section>
+            <section><h2><a href="#6.50671,3.61813">Badore</a></h2></section>
+            <section><h2><a href="#6.54723,3.56160">Baiyeku</a></h2></section>
+            <section><h2><a href="#6.45850,3.44126">Banana Island</a></h2><p><a href="#6.46280,3.39939">Ílubirin</a></p></section>
+            <section><h2><a href="#6.54252,3.38888">Bariga</a></h2></section>
+            <section><h2><a href="#6.50782,3.31759">Cele</a></h2></section>
+            <section><h2><a href="#6.44417,3.52830">Chevron</a></h2></section>
+            <section><h2><a href="#6.43227,3.49513">Chisco</a></h2></section>
+            <section><h2><a href="#6.47837,3.33730">Coker</a></h2></section>
+            <section><h2><a href="#6.45743,3.41651">Dolphin Estate</a></h2></section>
+            <section><h2><a href="#6.61764,3.31466">Dopemu</a></h2></section>
+            <section><h2><a href="#6.61428,3.49277">Ebute Ikorodu</a></h2></section>
+            <section><h2><a href="#6.48659,3.38703">Ebute Metta</a></h2></section>
+            <section><h2><a href="#6.53497,3.27609">Egbe</a></h2></section>
+            <section><h2><a href="#6.59283,3.28646">Egbeda</a></h2></section>
+            <section><h2><a href="#6.55038,3.29205">Ejigbo</a></h2></section>
+            <section><h2><a href="#6.41355,3.42087">Eko Atlantic</a></h2></section>
+            <section><h2><a href="#6.42102,3.28942">Elachi</a></h2></section>
+            <section><h2><a href="#6.44604,3.49821">Eleganza</a></h2><p><a href="#6.46318,3.54133">Victoria Garden City</a></p></section>
+            <section><h2><a href="#6.61336,3.55473">Elesin</a></h2></section>
+            <section><h2><a href="#6.55244,3.51237">Ewu Ebi</a></h2></section>
+            <section><h2><a href="#6.52758,3.36106">Fadeyi</a></h2></section>
+            <section><h2><a href="#6.44938,3.43360">Falomo</a></h2></section>
+            <section><h2><a href="#6.46737,3.28785">Festac</a></h2></section>
+            <section><h2><a href="#6.55662,3.37986">Gbagada</a></h2></section>
+            <section><h2><a href="#6.60298,3.63135">Gberigbe</a></h2></section>
+            <section><h2><a href="#6.60969,3.57427">Ginti</a></h2></section>
+            <section><h2><a href="#6.42249,3.26527">Ibasa</a></h2></section>
+            <section><h2><a href="#6.41478,3.25491">Ibese</a></h2></section>
+            <section><h2><a href="#6.55980,3.48815">Ibeshe</a></h2></section>
+            <section><h2><a href="#6.47728,3.37838">Iddo Island</a></h2></section>
+            <section><h2><a href="#6.51228,3.34747">Idi Araba</a></h2></section>
+            <section><h2><a href="#6.52047,3.35764">Idi Oro</a></h2></section>
+            <section><h2><a href="#6.57365,3.29402">Idimu</a></h2></section>
+            <section><h2><a href="#6.56184,3.38921">Ifako</a></h2></section>
+            <section><h2><a href="#6.66738,3.28423">Ifako Ijaiye</a></h2></section>
+            <section><h2><a href="#6.55754,3.23470">Igando</a></h2></section>
+            <section><h2><a href="#6.48371,3.36361">Iganmu</a></h2></section>
+            <section><h2><a href="#6.67702,3.57375">Igbaga</a></h2></section>
+            <section><h2><a href="#6.58347,3.56879">Igbe</a></h2></section>
+            <section><h2><a href="#6.46595,3.16021">Igbede</a></h2><p><a href="#6.44527,3.15678">Igbede</a> <span class="parts">(<a href="#6.45301,3.17390">Sabo Oniba</a>)</span> · <a href="#6.46777,3.15967">Ilogbo Elegba</a> <span class="parts">(<a href="#6.46188,3.15030">Shibiri</a>)</span></p></section>
+            <section><h2><a href="#6.57011,3.62051">Igbin</a></h2></section>
+            <section><h2><a href="#6.43427,3.53031">Igbo-Efon</a></h2></section>
+            <section><h2><a href="#6.52496,3.37559">Igbobi</a></h2></section>
+            <section><h2><a href="#6.59337,3.52658">Igbogbo</a></h2></section>
+            <section><h2><a href="#6.57562,3.55935">Igbokin</a></h2></section>
+            <section><h2><a href="#6.42245,3.32282">Igbologun</a></h2></section>
+            <section><h2><a href="#6.54315,3.51921">Igbopa</a></h2></section>
+            <section><h2><a href="#6.55632,3.54635">Igbowore</a></h2></section>
+            <section><h2><a href="#6.50900,3.22393">Ijagemo</a></h2></section>
+            <section><h2><a href="#6.49974,3.24317">Ije Ododo</a></h2></section>
+            <section><h2><a href="#6.56929,3.59178">Ijede</a></h2></section>
+            <section><h2><a href="#6.52481,3.25199">Ijegun</a></h2></section>
+            <section><h2><a href="#6.49698,3.32515">Ijesha</a></h2></section>
+            <section><h2><a href="#6.48697,3.33029">Ijesha Tedo</a></h2></section>
+            <section><h2><a href="#6.46223,3.36552">Ijora</a></h2></section>
+            <section><h2><a href="#6.68009,3.32875">Iju</a></h2></section>
+            <section><h2><a href="#6.42955,3.48629">Ikate</a></h2></section>
+            <section><h2><a href="#6.58295,3.35050">Ikeja G.R.A</a></h2></section>
+            <section><h2><a href="#6.50628,3.18854">Ikogbo</a></h2></section>
+            <section><h2><a href="#6.54745,3.25737">Ikotun</a></h2></section>
+            <section><h2><a href="#6.44733,3.41919">Ikoyi</a></h2></section>
+            <section><h2><a href="#6.42691,3.37556">Ilado</a></h2></section>
+            <section><h2><a href="#6.57409,3.53833">Ilado Ogunu</a></h2></section>
+            <section><h2><a href="#6.52266,3.33541">Ilasamaja</a></h2></section>
+            <section><h2><a href="#6.40755,3.30848">Ilashe</a></h2></section>
+            <section><h2><a href="#6.54170,3.48514">Ilemere</a></h2></section>
+            <section><h2><a href="#6.55230,3.36007">Ilupeju</a></h2></section>
+            <section><h2><a href="#6.60484,3.26523">Ipaja</a></h2></section>
+            <section><h2><a href="#6.57223,3.15803">Ipatira</a></h2></section>
+            <section><h2><a href="#6.49653,3.60992">Iranla</a></h2></section>
+            <section><h2><a href="#6.42385,3.22069">Irede</a></h2></section>
+            <section><h2><a href="#6.48942,3.16209">Isasi</a></h2></section>
+            <section><h2><a href="#6.67256,3.45495">Ishawo</a></h2><p><a href="#6.68185,3.39956">Arepo</a> · <a href="#6.64582,3.45977">Ishawo</a></p></section>
+            <section><h2><a href="#6.64185,3.37980">Isheri</a></h2></section>
+            <section><h2><a href="#6.51385,3.29078">Isheri Osun</a></h2></section>
+            <section><h2><a href="#6.64841,3.62458">Isiwu</a></h2></section>
+            <section><h2><a href="#6.52830,3.31660">Isolo</a></h2></section>
+            <section><h2><a href="#6.44969,3.30213">Isunba</a></h2></section>
+            <section><h2><a href="#6.64005,3.52461">Itamaga</a></h2></section>
+            <section><h2><a href="#6.50701,3.33536">Itire</a></h2></section>
+            <section><h2><a href="#6.42945,3.43672">Itirin</a></h2></section>
+            <section><h2><a href="#6.50605,3.63273">Ito-Omu</a></h2></section>
+            <section><h2><a href="#6.62260,3.29443">Iyana Ipaja</a></h2></section>
+            <section><h2><a href="#6.43185,3.51041">Jakande</a></h2></section>
+            <section><h2><a href="#6.51240,3.36715">Jibowu</a></h2></section>
+            <section><h2><a href="#6.59267,3.39636">Ketu</a></h2></section>
+            <section><h2><a href="#6.44174,3.31172">Kirikiri</a></h2></section>
+            <section><h2><a href="#6.56864,3.38234">Kosofe</a></h2></section>
+            <section><h2><a href="#6.45792,3.38575">Lagos Island</a></h2></section>
+            <section><h2><a href="#6.50670,3.58915">Langbasa</a></h2></section>
+            <section><h2><a href="#6.43826,3.51745">Lekki Peninsula II</a></h2></section>
+            <section><h2><a href="#6.44141,3.46885">Lekki Phase I</a></h2></section>
+            <section><h2><a href="#6.44657,3.58057">Lekki Phase II</a></h2></section>
+            <section><h2><a href="#6.60788,3.60310">Madigan</a></h2></section>
+            <section><h2><a href="#6.57027,3.32318">Mafoluku</a></h2></section>
+            <section><h2><a href="#6.62354,3.39137">Magodo</a></h2><p><a href="#6.62369,3.39219">Agiliti</a></p></section>
+            <section><h2><a href="#6.61143,3.45467">Majidun</a></h2></section>
+            <section><h2><a href="#6.50329,3.38970">Makoko</a></h2></section>
+            <section><h2><a href="#6.43137,3.45180">Maroko</a></h2></section>
+            <section><h2><a href="#6.57774,3.36611">Maryland</a></h2></section>
+            <section><h2><a href="#6.65127,3.57831">Maya</a></h2></section>
+            <section><h2><a href="#6.57078,3.37172">Mende</a></h2></section>
+            <section><h2><a href="#6.46648,3.30461">Mile 2</a></h2></section>
+            <section><h2><a href="#6.61184,3.40341">Mile 12</a></h2></section>
+            <section><h2><a href="#6.45390,3.47592">Moba</a></h2></section>
+            <section><h2><a href="#6.42650,3.63564">Mopo Onijebu</a></h2></section>
+            <section><h2><a href="#6.43694,3.62490">Mopo-Akinlade</a></h2></section>
+            <section><h2><a href="#6.55703,3.52820">Morekete</a></h2></section>
+            <section><h2><a href="#6.62241,3.62127">Mowo</a></h2></section>
+            <section><h2><a href="#6.52504,3.34736">Mushin</a></h2></section>
+            <section><h2><a href="#6.61307,3.33979">Oba Akran</a></h2></section>
+            <section><h2><a href="#6.45066,3.40305">Obalende</a></h2></section>
+            <section><h2><a href="#6.55204,3.37077">Obanikoro</a></h2></section>
+            <section><h2><a href="#6.63556,3.33749">Ogba</a></h2></section>
+            <section><h2><a href="#6.45029,3.61280">Ogombo</a></h2></section>
+            <section><h2><a href="#6.57730,3.38792">Ogudu</a></h2></section>
+            <section><h2><a href="#6.47891,3.19233">Ojo Town</a></h2><p><a href="#6.46137,3.18986">Ojo Town</a> <span class="parts">(<a href="#6.47182,3.18004">Kemberi</a>)</span> · <a href="#6.47892,3.19233">Okokomaiko</a></p></section>
+            <section><h2><a href="#6.65929,3.37101">Ojodu Berger</a></h2></section>
+            <section><h2><a href="#6.68470,3.30151">Ojokoro</a></h2></section>
+            <section><h2><a href="#6.45729,3.52152">Ojomu</a></h2></section>
+            <section><h2><a href="#6.58702,3.38285">Ojota</a></h2></section>
+            <section><h2><a href="#6.51188,3.36103">Ojuelegba</a></h2></section>
+            <section><h2><a href="#6.62744,3.57787">Oke</a></h2></section>
+            <section><h2><a href="#6.59904,3.58592">Oke Eletu</a></h2></section>
+            <section><h2><a href="#6.58893,3.63085">Oke Oloku</a></h2></section>
+            <section><h2><a href="#6.40285,3.38127">Oko Agbo</a></h2></section>
+            <section><h2><a href="#6.48984,3.63307">Okori Egun</a></h2></section>
+            <section><h2><a href="#6.43224,3.59915">Okun-Ajah</a></h2></section>
+            <section><h2><a href="#6.61744,3.46812">Ologode</a></h2></section>
+            <section><h2><a href="#6.46516,3.60839">Olokonla</a></h2></section>
+            <section><h2><a href="#6.62958,3.37204">Olowoira</a></h2></section>
+            <section><h2><a href="#6.60290,3.16770">Oluke</a></h2></section>
+            <section><h2><a href="#6.64665,3.35788">Omole</a></h2></section>
+            <section><h2><a href="#6.69137,3.34973">Onibudo</a></h2></section>
+            <section><h2><a href="#6.56640,3.35845">Onigbongbo</a></h2></section>
+            <section><h2><a href="#6.51340,3.38362">Onike</a></h2></section>
+            <section><h2><a href="#6.53791,3.36101">Onipanu</a></h2></section>
+            <section><h2><a href="#6.58818,3.36059">Opebi</a></h2></section>
+            <section><h2><a href="#6.60057,3.35896">Oregun</a></h2></section>
+            <section><h2><a href="#6.53101,3.52465">Oreta</a></h2></section>
+            <section><h2><a href="#6.47312,3.35620">Orile Iganmu</a></h2></section>
+            <section><h2><a href="#6.59993,3.39167">Orisigun</a></h2></section>
+            <section><h2><a href="#6.58320,3.39767">Oruba</a></h2></section>
+            <section><h2><a href="#6.44546,3.51202">Osapa London</a></h2></section>
+            <section><h2><a href="#6.56408,3.34511">Oshodi</a></h2></section>
+            <section><h2><a href="#6.58785,3.37215">Oshosun</a></h2></section>
+            <section><h2><a href="#6.68089,3.22475">Ota</a></h2></section>
+            <section><h2><a href="#6.55155,3.40074">Oworonṣoki</a></h2></section>
+            <section><h2><a href="#6.54339,3.34664">Papa Ajao</a></h2></section>
+            <section><h2><a href="#6.66340,3.53959">Parafa</a></h2></section>
+            <section><h2><a href="#6.54481,3.37365">Pedro</a></h2></section>
+            <section><h2><a href="#6.67103,3.63127">Salabo</a></h2></section>
+            <section><h2><a href="#6.46015,3.62988">Sangotedo</a></h2></section>
+            <section><h2><a href="#6.44904,3.26089">Satellite Town</a></h2></section>
+            <section><h2><a href="#6.60743,3.38118">Shangisha</a></h2></section>
+            <section><h2><a href="#6.53691,3.37427">Somolu</a></h2></section>
+            <section><h2><a href="#6.49774,3.35417">Surulere</a></h2></section>
+            <section><h2><a href="#6.40360,3.39299">Tarkwa</a></h2></section>
+            <section><h2><a href="#6.56593,3.17506">Toto-Owu</a></h2></section>
+            <section><h2><a href="#6.48114,3.22260">Trade Fair Complex</a></h2></section>
+            <section><h2><a href="#6.42974,3.41632">Victoria Island</a></h2></section>
+            <section><h2><a href="#6.51222,3.37369">Yaba</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/lome-tg">Lomé</a> · <a href="/neighborhoods/accra-gh">Accra</a> · <a href="/neighborhoods/abuja-ng">Abuja</a> · <a href="/neighborhoods/ouagadougou-bf">Ouagadougou</a> · <a href="/neighborhoods/yaounde-cm">Yaoundé</a> · <a href="/neighborhoods/bamako-ml">Bamako</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

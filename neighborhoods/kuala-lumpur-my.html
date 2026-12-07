@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kuala Lumpur Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 173 neighborhoods in Kuala Lumpur, Malaysia on one map, from Alam Damai to Wangsa Maju. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/kuala-lumpur-my" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Kuala Lumpur Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 173 neighborhoods in Kuala Lumpur, Malaysia on one map, from Alam Damai to Wangsa Maju. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/kuala-lumpur-my" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Kuala Lumpur</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Malaysia</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="101.61514,3.0334,101.75849,3.24455">
+        <p class="city-count">173 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 173, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#3.06650,101.72726">Alam Damai</a></h2><p><a href="#3.06451,101.72528">Alam Damai</a> · <a href="#3.07599,101.72964">Taman Orkid Desa Fasa</a></p></section>
+            <section><h2><a href="#3.10893,101.70989">Bandar Sri Permaisuri</a></h2><p><a href="#3.10692,101.70388">Bandar Sri Permaisuri</a> <span class="parts">(<a href="#3.10703,101.70374">Razak Mansion</a>)</span> · <a href="#3.10861,101.71696">Taman OUG</a> <span class="parts">(<a href="#3.11239,101.72661">Taman Tenaga</a>)</span></p></section>
+            <section><h2><a href="#3.09524,101.72273">Bandar Tun Razak</a></h2><p><a href="#3.09204,101.71437">Taman Mulia</a></p></section>
+            <section><h2><a href="#3.12902,101.66497">Bangsar</a></h2><p><a href="#3.12757,101.66426">Bangsar</a> <span class="parts">(<a href="#3.14003,101.66420">Bukit Bandaraya</a>, <a href="#3.12608,101.66772">Lucky Garden</a>, <a href="#3.12375,101.67403">Taman Bangsar Pertama</a>)</span> · <a href="#3.13101,101.67382">Bangsar Park</a> · <a href="#3.14658,101.67177">Federal Hill</a> <span class="parts">(<a href="#3.14658,101.67177">Bukit Bangsar</a>)</span> · <a href="#3.11551,101.65453">Section 12</a> · <a href="#3.12347,101.64899">Section 16</a></p></section>
+            <section><h2><a href="#3.20192,101.67986">Batu</a></h2><p><a href="#3.19444,101.67625">Bamboo Garden</a> · <a href="#3.19690,101.66702">City Garden</a> · <a href="#3.19919,101.68314">Eastern Garden</a> · <a href="#3.20478,101.66977">Kampong Delima</a> · <a href="#3.19983,101.67403">Kok Lian Garden</a> · <a href="#3.19444,101.68136">Rainbow Garden</a> · <a href="#3.19400,101.68749">Sentul Bahagia</a> · <a href="#3.22211,101.68316">Taman Batu Muda</a> · <a href="#3.20219,101.67887">Taman Impian</a> · <a href="#3.19897,101.68777">Taman Kosmo Jaya</a> · <a href="#3.19897,101.66468">Taman Lawa</a> · <a href="#3.20227,101.66571">Taman Sri Delima</a> · <a href="#3.19529,101.67190">Taman Sri Kuching</a> · <a href="#3.21522,101.67404">Taman Wahyu</a></p></section>
+            <section><h2><a href="#3.14314,101.68729">Brickfields</a></h2></section>
+            <section><h2><a href="#3.14588,101.70135">Bukit Bintang</a></h2><p><a href="#3.14634,101.71056">Bukit Bintang</a> <span class="parts">(<a href="#3.14246,101.71024">Dollah Village</a>, <a href="#3.14566,101.71886">Pinggiran TRX</a>)</span> · <a href="#3.15297,101.70378">Dang Wangi</a> · <a href="#3.15460,101.71671">Kuala Lumpur City Centre</a> · <a href="#3.14172,101.70177">Petaling Street</a></p></section>
+            <section><h2><a href="#3.05181,101.67660">Bukit Jalil</a></h2></section>
+            <section><h2><a href="#3.10065,101.74402">Cheras</a></h2><p><a href="#3.09417,101.74341">Cheras</a> · <a href="#3.10354,101.74609">Taman Cheras</a> <span class="parts">(<a href="#3.10447,101.75148">Taman Bukit Pandan</a>)</span> · <a href="#3.10470,101.73670">Taman Midah</a></p></section>
+            <section><h2><a href="#3.14802,101.65620">Damansara Heights</a></h2><p><a href="#3.15114,101.65382">Bukit Damansara</a> · <a href="#3.15227,101.65822">Damansara Heights</a> · <a href="#3.14161,101.65384">Damansara Town Centre</a> · <a href="#3.14534,101.66363">Pavilion Damansara Heights</a></p></section>
+            <section><h2><a href="#3.15525,101.68056">Jalan Duta</a></h2><p><a href="#3.16010,101.66718">Jalan Duta</a> · <a href="#3.15534,101.68183">Medan Tuanku</a></p></section>
+            <section><h2><a href="#3.21154,101.65697">Jinjang</a></h2><p><a href="#3.21549,101.65870">Jinjang</a> <span class="parts">(<a href="#3.23961,101.66534">Kampung Lembah Indah</a>, <a href="#3.22396,101.67019">Sri Utara Kipark</a>, <a href="#3.22571,101.65795">Taman Aman Putra</a>, <a href="#3.23378,101.66717">Taman Batu View</a>, <a href="#3.21961,101.66163">Taman Beringin</a>, <a href="#3.21420,101.65175">Taman Fadason</a>, <a href="#3.20488,101.65978">Taman Jinjang Baru</a>, <a href="#3.23459,101.65945">Taman Selayang Indah</a>, <a href="#3.23818,101.66849">Taman Seri Selayang</a>, <a href="#3.19914,101.65570">Taman Sri Segambut</a>)</span> · <a href="#3.20294,101.64968">Kepong Baru</a> <span class="parts">(<a href="#3.20779,101.64280">Kepong Bahru</a>, <a href="#3.20561,101.65411">Taman Petaling</a>)</span></p></section>
+            <section><h2><a href="#3.16727,101.70566">Kampung Baru</a></h2><p><a href="#3.16183,101.69747">Chow Kit</a> <span class="parts">(<a href="#3.16088,101.69991">Kampung Periuk</a>)</span> · <a href="#3.16672,101.70754">Kampung Baru</a> <span class="parts">(<a href="#3.16992,101.70705">Kampung Atas A</a>, <a href="#3.16674,101.70501">Kampung Atas B</a>, <a href="#3.15613,101.70750">Kampung Hujung Pasir</a>, <a href="#3.16562,101.71424">Kampung Padang</a>, <a href="#3.16630,101.71133">Kampung Pindah</a>, <a href="#3.16130,101.71338">Kampung Sungai Baru</a>)</span></p></section>
+            <section><h2><a href="#3.15961,101.72527">Kampung Datuk Keramat</a></h2><p><a href="#3.15959,101.72528">Ampang</a> · <a href="#3.17031,101.72213">Kampung Datuk Keramat</a> <span class="parts">(<a href="#3.17575,101.72977">Kementah</a>)</span></p></section>
+            <section><h2><a href="#3.21222,101.69661">Kampung Padang Balang</a></h2><p><a href="#3.21711,101.69981">Kampung Lembah Melewar</a> · <a href="#3.22102,101.69708">Taman Changkat Desa</a> · <a href="#3.19557,101.69511">Taman Dato&#39; Senu</a> · <a href="#3.21417,101.71063">Taman Gombak Jaya</a> · <a href="#3.22657,101.69489">Taman Koperasi Polis</a> · <a href="#3.20592,101.69697">Taman Pelangi Jaya</a></p></section>
+            <section><h2><a href="#3.15090,101.73423">Kampung Pandan</a></h2><p><a href="#3.13976,101.73169">Kampung Pandan</a> <span class="parts">(<a href="#3.14775,101.73832">Desa Pandan</a>, <a href="#3.15446,101.74277">Kampung Perwira Jaya</a>, <a href="#3.15591,101.74837">Taman Ampang Hilir</a>)</span> · <a href="#3.14963,101.73071">Taman U-Thant</a></p></section>
+            <section><h2><a href="#3.16927,101.67988">Kenny Hill</a></h2><p><a href="#3.16584,101.68025">Bukit Tunku</a> · <a href="#3.17483,101.67998">Kenny Hill</a></p></section>
+            <section><h2><a href="#3.21019,101.63603">Kepong</a></h2><p><a href="#3.21094,101.63206">Kepong Garden</a> · <a href="#3.22770,101.63701">Kepong Ulu</a> · <a href="#3.22309,101.63912">Taman Daya</a> · <a href="#3.23195,101.64898">Taman Intan Baiduri</a> · <a href="#3.20712,101.63755">Taman Kepong</a> · <a href="#3.22712,101.64024">Taman Kepong Indah</a> · <a href="#3.22097,101.64996">Taman Metropolitan Kepong</a></p></section>
+            <section><h2><a href="#3.08865,101.67897">Kuchai Lama</a></h2><p><a href="#3.08422,101.68003">Happy Garden</a> · <a href="#3.08891,101.68048">Taman Continental</a> · <a href="#3.08978,101.67602">Taman Goodwood</a> · <a href="#3.08705,101.68648">Taman Pagar Ruyong</a> · <a href="#3.08769,101.67393">Taman Skyline</a> · <a href="#3.08419,101.67645">Taman United</a></p></section>
+            <section><h2><a href="#3.12928,101.72964">Maluri</a></h2><p><a href="#3.12946,101.72936">Maluri</a> · <a href="#3.11864,101.72641">Pudu Ulu</a> · <a href="#3.12164,101.73518">Shamelin</a></p></section>
+            <section><h2><a href="#3.19201,101.63271">Menjalara City</a></h2><p><a href="#3.18783,101.63566">Bandar Menjalara</a> <span class="parts">(<a href="#3.18473,101.64016">ParkCity Heights</a>)</span> · <a href="#3.19516,101.62131">Menjalara City</a> · <a href="#3.20130,101.63176">Taman Bukit Maluri</a> <span class="parts">(<a href="#3.19435,101.64643">Taman Segambut Aman</a>)</span></p></section>
+            <section><h2><a href="#3.16949,101.65619">Mont Kiara</a></h2><p><a href="#3.16987,101.65666">Mont Kiara</a> <span class="parts">(<a href="#3.17948,101.64721">Bukit Prima Pelangi</a>, <a href="#3.16823,101.66402">Duta</a>)</span> · <a href="#3.16286,101.65041">Sri Hartamas</a></p></section>
+            <section><h2><a href="#3.07354,101.67028">Overseas Union Garden</a></h2><p><a href="#3.07307,101.67074">Overseas Union Garden</a> · <a href="#3.07264,101.65384">Section 18</a> <span class="parts">(<a href="#3.07494,101.65639">Seri Sentosa</a>)</span></p></section>
+            <section><h2><a href="#3.11104,101.73728">Pandan Perdana</a></h2></section>
+            <section><h2><a href="#3.10681,101.66742">Pantai Dalam</a></h2><p><a href="#3.11154,101.67050">Bangsar South</a> <span class="parts">(<a href="#3.11311,101.66901">Kampung Kerinchi</a>)</span> · <a href="#3.10152,101.66701">Pantai Dalam</a> <span class="parts">(<a href="#3.09029,101.66708">Bukit Gasing</a>, <a href="#3.10532,101.66374">Pantai Hillpark</a>)</span></p></section>
+            <section><h2><a href="#3.12851,101.71271">Pudu</a></h2><p><a href="#3.13704,101.70736">Bukit Bintang City Centre</a> <span class="parts">(<a href="#3.13462,101.70048">Kampung Attap</a>)</span> · <a href="#3.13281,101.72151">Jalan Cochrane</a> · <a href="#3.12417,101.71224">Pudu</a></p></section>
+            <section><h2><a href="#3.08939,101.70228">Salak South</a></h2><p><a href="#3.08587,101.70096">Desa Petaling</a> · <a href="#3.09130,101.70664">Salak South</a></p></section>
+            <section><h2><a href="#3.18811,101.66341">Segambut</a></h2><p><a href="#3.18712,101.67473">Segambut</a> · <a href="#3.18759,101.64886">Taman Cuepacs</a> <span class="parts">(<a href="#3.19321,101.66354">Taman Kok Doh</a>, <a href="#3.19768,101.64779">Taman Megah Kepong</a>, <a href="#3.19348,101.66691">Taman Sejahtera</a>, <a href="#3.18764,101.64882">Taman Sri Sinar</a>)</span></p></section>
+            <section><h2><a href="#3.17796,101.71285">Semarak</a></h2><p><a href="#3.18978,101.73031">Taman Setapak Jaya</a></p></section>
+            <section><h2><a href="#3.18250,101.69241">Sentul</a></h2><p><a href="#3.19024,101.68158">Kaya Garden</a> · <a href="#3.18508,101.68633">Million Garden</a></p></section>
+            <section><h2><a href="#3.11944,101.69437">Seputeh</a></h2><p><a href="#3.12853,101.69518">Bukit Petaling</a> · <a href="#3.11408,101.69634">Seputeh</a></p></section>
+            <section><h2><a href="#3.20045,101.71384">Setapak</a></h2><p><a href="#3.22165,101.72525">Taman Setia</a></p></section>
+            <section><h2><a href="#3.18831,101.74921">Setiawangsa</a></h2><p><a href="#3.17750,101.75056">Taman Desa Keramat AU2C</a></p></section>
+            <section><h2><a href="#3.06793,101.69524">Sri Petaling</a></h2><p><a href="#3.07812,101.70114">Taman Bukit Intan</a> · <a href="#3.07665,101.69678">Taman Naga Emas</a> · <a href="#3.08260,101.69489">Taman Salak Selatan</a> · <a href="#3.06627,101.69739">Taman Sri Endah</a> · <a href="#3.07079,101.69678">Taman Sri Petaling</a></p></section>
+            <section><h2><a href="#3.07054,101.71231">Sungai Besi</a></h2><p><a href="#3.06775,101.70471">Taman Castlefield</a></p></section>
+            <section><h2><a href="#3.08474,101.73490">Taman Connaught</a></h2></section>
+            <section><h2><a href="#3.10298,101.68588">Taman Desa</a></h2><p><a href="#3.10038,101.68687">Taman Danau Desa</a></p></section>
+            <section><h2><a href="#3.16052,101.63161">Taman Tun Dr Ismail</a></h2><p><a href="#3.16962,101.63812">Bukit Kiara</a> <span class="parts">(<a href="#3.16464,101.62640">Kampung Sungai Penchala</a>, <a href="#3.13884,101.64780">Kiara Hills</a>, <a href="#3.16716,101.64131">Kiaramas</a>)</span> · <a href="#3.13322,101.63138">Section 17A</a> <span class="parts">(<a href="#3.13658,101.62979">Damansara Kim</a>, <a href="#3.13323,101.63144">Kampung Seri Damansara</a>)</span> · <a href="#3.14041,101.62828">SS</a> · <a href="#3.15499,101.62129">Taman Tun Dr Ismail</a> <span class="parts">(<a href="#3.16270,101.61964">Pinggiran TTDI</a>)</span></p></section>
+            <section><h2><a href="#3.20935,101.73754">Wangsa Maju</a></h2><p><a href="#3.22658,101.73564">Desa Melawati</a> <span class="parts">(<a href="#3.22666,101.73564">KL East</a>)</span> · <a href="#3.20886,101.73808">Wangsa Maju</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/singapore-sg">Singapore</a> · <a href="/neighborhoods/phnom-penh-kh">Phnom Penh</a> · <a href="/neighborhoods/ho-chi-minh-city-vn">Ho Chi Minh City</a> · <a href="/neighborhoods/jakarta-id">Jakarta</a> · <a href="/neighborhoods/bangkok-th">Bangkok</a> · <a href="/neighborhoods/vientiane-la">Vientiane</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fort Bend County Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 98 neighborhoods in Fort Bend County, Texas on one map, from Adobe Bluff to Westpark Lakes. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/fort-bend-county-tx" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Fort Bend County Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 98 neighborhoods in Fort Bend County, Texas on one map, from Adobe Bluff to Westpark Lakes. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/fort-bend-county-tx" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Fort Bend County</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Texas, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-96.05637,29.43701,-95.49983,29.78862">
+        <p class="city-count">98 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 98, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#29.49746,-95.91801">Beasley</a></h2></section>
+            <section><h2><a href="#29.55422,-95.60610">First Colony</a></h2><p><a href="#29.55382,-95.60601">Austin Park</a> · <a href="#29.58669,-95.58906">Chimneystone</a> · <a href="#29.58687,-95.60788">Colony Bend</a> · <a href="#29.57755,-95.61002">Colony Park</a> · <a href="#29.61267,-95.66687">Orchard Lakes</a> · <a href="#29.57752,-95.56970">Settlers Grove</a> · <a href="#29.57683,-95.60043">Settlers Park</a> · <a href="#29.63183,-95.67983">Stratford Park</a></p></section>
+            <section><h2><a href="#29.72517,-95.85970">Fulshear</a></h2><p><a href="#29.60260,-95.81143">Cumings</a> <span class="parts">(<a href="#29.59482,-95.80414">Kingdom Heights</a>)</span> · <a href="#29.66684,-95.83180">Foster</a> <span class="parts">(<a href="#29.67690,-95.82260">Briscoe Falls</a>, <a href="#29.65506,-95.82002">Candela South</a>, <a href="#29.69131,-95.80782">Canyon Gate at Westheimer Lakes</a>, <a href="#29.69337,-95.82404">Canyon Springs at Westheimer Lakes</a>, <a href="#29.69167,-95.83092">Canyon Village at Westheimer Lakes</a>, <a href="#29.68545,-95.85122">Covey Trails</a>)</span> · <a href="#29.72507,-95.85979">Fulshear</a> <span class="parts">(<a href="#29.71444,-95.84395">Avalon at Cinco Ranch</a>, <a href="#29.74621,-95.86492">Bandera Glen</a>, <a href="#29.71947,-95.82127">Cedar Heights</a>, <a href="#29.70200,-95.85139">Creek Cove</a>, <a href="#29.69723,-95.86187">Creekside</a>, <a href="#29.69712,-95.86886">Cross Creek Ranch</a>, <a href="#29.73940,-95.84248">Ironwood Estates</a>, <a href="#29.70152,-95.87605">Lakes of Cross Creek</a>, <a href="#29.71021,-95.87246">Lakeside</a>, <a href="#29.71415,-95.83432">Oak Forest</a>, <a href="#29.70864,-95.83934">Pine Hills</a>, <a href="#29.73115,-95.83349">Pine Mill Ranch</a>, <a href="#29.74192,-95.84514">Ridgefield Heights</a>, <a href="#29.72300,-95.83074">Rollingwood</a>, <a href="#29.70073,-95.83992">Rosewood</a>, <a href="#29.73350,-95.84227">Sagewood</a>, <a href="#29.70170,-95.82073">Sedona</a>, <a href="#29.71084,-95.82460">Spring Lake</a>, <a href="#29.72578,-95.86656">The Heights</a>)</span></p></section>
+            <section><h2><a href="#29.75534,-95.81318">Katy</a></h2><p><a href="#29.71694,-95.79400">Cinco Ranch</a> <span class="parts">(<a href="#29.72045,-95.78815">Avalon at Seven Meadows</a>, <a href="#29.70004,-95.72442">Coronado Cove</a>, <a href="#29.70607,-95.80616">Cypress Bend</a>, <a href="#29.71344,-95.76420">Grand Lakes</a>, <a href="#29.70209,-95.72777">Lakemont Court</a>, <a href="#29.69762,-95.75449">Lakemont Trace</a>, <a href="#29.70219,-95.72291">Presidio Point</a>, <a href="#29.74381,-95.81469">Silver Ranch</a>, <a href="#29.69431,-95.77635">Westpark Lakes</a>)</span> · <a href="#29.76343,-95.79972">Katy</a></p></section>
+            <section><h2><a href="#29.47825,-96.03695">Kendleton</a></h2><p><a href="#29.44805,-95.97720">Kendleton</a> · <a href="#29.47815,-96.03688">Powell Point</a></p></section>
+            <section><h2><a href="#29.67799,-95.68679">Meadows Place</a></h2><p><a href="#29.69359,-95.70262">Clodine</a> <span class="parts">(<a href="#29.69031,-95.70171">Adobe Bluff</a>, <a href="#29.70201,-95.71141">Adobe Ridge</a>, <a href="#29.67685,-95.72214">Bradford Park</a>, <a href="#29.69031,-95.76236">Grand Meadow at Parkway Lakes</a>, <a href="#29.68936,-95.73612">Grand Mission Estates</a>, <a href="#29.67553,-95.70425">Grand Vista</a>, <a href="#29.69584,-95.74463">Lakemont Cove</a>, <a href="#29.69178,-95.74952">Lakemont Grove</a>, <a href="#29.69563,-95.73746">Lakemont Park</a>, <a href="#29.69591,-95.73079">Lakemont Ridge</a>, <a href="#29.68852,-95.75106">Lakemont West Ridge</a>, <a href="#29.68921,-95.75598">Park Westheimer</a>, <a href="#29.69639,-95.72481">Sonoma Point</a>, <a href="#29.68844,-95.72149">Sonoma Ridge</a>)</span> · <a href="#29.66531,-95.64488">Four Corners</a> <span class="parts">(<a href="#29.64178,-95.66021">Pheasant Creek</a>, <a href="#29.64529,-95.67493">Summerfield</a>, <a href="#29.66296,-95.68964">Trillium - Taylor Morrison</a>)</span> · <a href="#29.64337,-95.59736">Meadows Place</a> · <a href="#29.68811,-95.66965">Mission Bend</a> · <a href="#29.58818,-95.69760">New Territory</a> · <a href="#29.61823,-95.72064">Pecan Grove</a> <span class="parts">(<a href="#29.64775,-95.70344">Aliana</a>, <a href="#29.67787,-95.74463">Lakemont Shores</a>, <a href="#29.67221,-95.79316">Meadows of Parkway Lakes</a>, <a href="#29.62398,-95.68570">Old Orchard</a>, <a href="#29.63309,-95.69247">Shiloh Lake Estates</a>)</span></p></section>
+            <section><h2><a href="#29.60613,-95.52705">Missouri City</a></h2><p><a href="#29.61046,-95.52706">Missouri City</a> <span class="parts">(<a href="#29.61447,-95.52962">Crestmont Place</a>)</span> · <a href="#29.57048,-95.53454">Quail Valley</a></p></section>
+            <section><h2><a href="#29.54059,-95.98939">Orchard</a></h2><p><a href="#29.61746,-95.97107">Orchard</a> · <a href="#29.54059,-95.98938">Tavener</a></p></section>
+            <section><h2><a href="#29.49474,-95.80716">Pleak</a></h2><p><a href="#29.51683,-95.82987">Fairpark Village</a></p></section>
+            <section><h2><a href="#29.54990,-95.72270">Richmond</a></h2><p><a href="#29.53474,-95.72405">Greatwood</a> <span class="parts">(<a href="#29.53226,-95.74322">Walnut Creek</a>)</span> · <a href="#29.56002,-95.75585">Richmond</a> <span class="parts">(<a href="#29.55423,-95.75321">Del Webb Sweetgrass</a>, <a href="#29.56632,-95.70411">Veranda</a>)</span></p></section>
+            <section><h2><a href="#29.54727,-95.78994">Rosenberg</a></h2></section>
+            <section><h2><a href="#29.67909,-95.97666">Simonton</a></h2></section>
+            <section><h2><a href="#29.61421,-95.57405">Stafford</a></h2><p><a href="#29.59758,-95.55564">Fifth Street</a> · <a href="#29.61443,-95.57943">Stafford</a></p></section>
+            <section><h2><a href="#29.52558,-95.63996">Thompsons</a></h2><p><a href="#29.49377,-95.52030">Sienna</a> · <a href="#29.52558,-95.63996">Thompsons</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/houston-tx">Houston</a> · <a href="/neighborhoods/austin-tx">Austin</a> · <a href="/neighborhoods/san-antonio-tx">San Antonio</a> · <a href="/neighborhoods/dallas-tx">Dallas</a> · <a href="/neighborhoods/fort-worth-tx">Fort Worth</a> · <a href="/neighborhoods/brownsville-tx">Brownsville</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

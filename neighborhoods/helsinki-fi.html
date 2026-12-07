@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Helsinki Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 240 neighborhoods in Helsinki, Finland on one map, from Ala-Malmi to Yliskylä. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/helsinki-fi" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Helsinki Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 240 neighborhoods in Helsinki, Finland on one map, from Ala-Malmi to Yliskylä. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/helsinki-fi" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Helsinki</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Uusimaa, Finland</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="24.8314,60.084,25.25451,60.29785">
+        <p class="city-count">240 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 240, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#60.18942,24.94119">Alppiharju</a></h2><p><a href="#60.18854,24.94090">Alppiharju</a> · <a href="#60.19375,24.93712">Alppila</a> · <a href="#60.18880,24.95630">Harju</a> <span class="parts">(<a href="#60.18798,24.96334">Kurvi</a>)</span></p></section>
+            <section><h2><a href="#60.20662,24.97836">Arabianranta</a></h2></section>
+            <section><h2><a href="#60.16946,24.94070">City Centre</a></h2></section>
+            <section><h2><a href="#60.15604,24.93893">Eira</a></h2></section>
+            <section><h2><a href="#60.17278,24.92158">Etu-Töölö</a></h2><p><a href="#60.17322,24.92425">Etu-Töölö</a> <span class="parts">(<a href="#60.16905,24.92309">Leppäsuo</a>)</span> · <a href="#60.16655,24.91699">Lapinlahti</a></p></section>
+            <section><h2><a href="#60.21939,24.89735">Haaga</a></h2><p><a href="#60.21329,24.89404">Etelä-Haaga</a> · <a href="#60.21993,24.90637">Haaga</a> · <a href="#60.21101,24.90695">Kivihaka</a> · <a href="#60.23197,24.87750">Lassila</a> · <a href="#60.22975,24.89482">Pohjois-Haaga</a> · <a href="#60.21438,24.92239">Pohjois-Pasila</a> <span class="parts">(<a href="#60.21840,24.91788">Eteläinen Postipuisto</a>, <a href="#60.21900,24.92755">Postipuisto</a>)</span></p></section>
+            <section><h2><a href="#60.17409,24.94077">Hakaniemi</a></h2><p><a href="#60.17940,24.95259">Hakaniemi</a> · <a href="#60.17331,24.94082">Kaisaniemi</a> · <a href="#60.18427,24.93931">Siltasaari</a></p></section>
+            <section><h2><a href="#60.25245,24.89192">Hakuninmaa</a></h2></section>
+            <section><h2><a href="#60.27122,25.07834">Heikinlaakso</a></h2><p><a href="#60.25910,25.06775">Alppikylä</a> · <a href="#60.27125,25.07839">Heikinlaakso</a></p></section>
+            <section><h2><a href="#60.19622,24.97256">Hermanni</a></h2><p><a href="#60.19660,24.96731">Hermanni</a> · <a href="#60.19222,24.97212">Hermanninmäki</a> · <a href="#60.19570,24.97997">Hermanninranta</a> · <a href="#60.19912,24.97527">Kyläsaari</a></p></section>
+            <section><h2><a href="#60.15530,24.93037">Hernesaari</a></h2><p><a href="#60.14826,24.92400">Hernesaari</a> · <a href="#60.15579,24.93268">Munkkisaari</a></p></section>
+            <section><h2><a href="#60.20712,25.03542">Herttoniemi</a></h2><p><a href="#60.19014,25.03339">Herttoniemenranta</a> · <a href="#60.19552,25.01521">Herttoniemi</a> · <a href="#60.20711,25.03545">Länsi-Herttoniemi</a> <span class="parts">(<a href="#60.21056,25.04104">Siilitie</a>)</span></p></section>
+            <section><h2><a href="#60.20596,25.08369">Itäkeskus</a></h2><p><a href="#60.21214,25.08443">Itäkeskus</a> · <a href="#60.20566,25.08605">Marjaniemi</a> · <a href="#60.21509,25.07398">Puotinharju</a> <span class="parts">(<a href="#60.21323,25.06528">Puu-Myllypuro</a>)</span></p></section>
+            <section><h2><a href="#60.25737,25.07821">Jakomäki</a></h2></section>
+            <section><h2><a href="#60.15545,24.91595">Jätkäsaari</a></h2><p><a href="#60.15162,24.90690">Saukonpaasi</a></p></section>
+            <section><h2><a href="#60.25026,24.87619">Kaarela</a></h2><p><a href="#60.25026,24.87619">Kaarenmäki</a></p></section>
+            <section><h2><a href="#60.16545,24.94829">Kaartinkaupunki</a></h2></section>
+            <section><h2><a href="#60.15701,24.95799">Kaivopuisto</a></h2></section>
+            <section><h2><a href="#60.18665,24.97701">Kalasatama</a></h2><p><a href="#60.18048,24.99080">Kalasatama</a> · <a href="#60.18663,24.97188">Suvilahti</a> · <a href="#60.18940,24.98193">Verkkosaari</a></p></section>
+            <section><h2><a href="#60.18333,24.94713">Kallio</a></h2><p><a href="#60.18413,24.95328">Kallio</a> · <a href="#60.18298,24.94553">Linjat</a> · <a href="#60.18574,24.95819">Torkkelinmäki</a></p></section>
+            <section><h2><a href="#60.16777,24.93239">Kamppi</a></h2></section>
+            <section><h2><a href="#60.24005,24.87959">Kannelmäki</a></h2></section>
+            <section><h2><a href="#60.21462,24.94426">Käpylä</a></h2><p><a href="#60.21102,24.94421">Olympiakylä</a></p></section>
+            <section><h2><a href="#60.25132,25.22101">Karhusaari</a></h2></section>
+            <section><h2><a href="#60.16601,24.96935">Katajanokka</a></h2><p><a href="#60.16601,24.96935">Katajanokka</a> · <a href="#60.17489,24.98441">Mustikkamaa–Korkeasaari</a></p></section>
+            <section><h2><a href="#60.16964,24.94755">Kluuvi</a></h2></section>
+            <section><h2><a href="#60.23735,24.84844">Konala</a></h2><p><a href="#60.23877,24.84777">Konala</a> <span class="parts">(<a href="#60.24535,24.83795">Lehtovuori</a>, <a href="#60.24223,24.83994">Sotilastorppa</a>)</span> · <a href="#60.23216,24.84115">Painiitty</a></p></section>
+            <section><h2><a href="#60.23932,25.07028">Kontula</a></h2><p><a href="#60.23790,25.05643">Kivikko</a> · <a href="#60.24181,25.08344">Kontula</a> · <a href="#60.23209,25.06911">Kurkimäki</a></p></section>
+            <section><h2><a href="#60.21999,24.96876">Koskela</a></h2></section>
+            <section><h2><a href="#60.17167,24.95570">Kruununhaka</a></h2><p><a href="#60.17542,24.95401">Siltavuori</a> · <a href="#60.16866,24.95244">Torikorttelit</a></p></section>
+            <section><h2><a href="#60.16879,25.02050">Kruunuvuorenranta</a></h2><p><a href="#60.16922,25.03083">Gunillankallio</a> · <a href="#60.16752,25.01680">Haakoninlahti</a> · <a href="#60.17026,25.02447">Hopealaakso</a> · <a href="#60.17544,25.02200">Kaitalahti</a> · <a href="#60.16111,25.01512">Koirasaari</a> · <a href="#60.17153,25.01529">Kruunuvuori</a> · <a href="#60.16635,25.02424">Uusikylä</a> · <a href="#60.16689,25.03627">Vanhakylä</a></p></section>
+            <section><h2><a href="#60.18600,25.00866">Kulosaari</a></h2></section>
+            <section><h2><a href="#60.20822,24.95936">Kumpula</a></h2><p><a href="#60.20684,24.94869">Kisakylä</a> · <a href="#60.20364,24.95935">Kumpula Campus</a></p></section>
+            <section><h2><a href="#60.26112,24.89125">Kuninkaantammi</a></h2><p><a href="#60.26112,24.89132">Kuninkaantammi</a> · <a href="#60.26670,24.89453">Silvola</a></p></section>
+            <section><h2><a href="#60.18224,24.88400">Kuusisaari</a></h2></section>
+            <section><h2><a href="#60.17425,25.04918">Laajasalo</a></h2><p><a href="#60.16274,25.05486">Hevossalmi</a> · <a href="#60.16514,25.07917">Jollas</a> · <a href="#60.17234,25.04835">Laajasalo</a> · <a href="#60.17533,25.03301">Tullisaari</a> <span class="parts">(<a href="#60.17443,25.03299">Borgströminmäki</a>)</span> · <a href="#60.18176,25.05509">Yliskylä</a> <span class="parts">(<a href="#60.17778,25.04495">Yliskallio</a>)</span></p></section>
+            <section><h2><a href="#60.19395,24.91520">Laakso</a></h2></section>
+            <section><h2><a href="#60.15912,24.87711">Lauttasaari</a></h2><p><a href="#60.16471,24.85896">Koivusaari</a> <span class="parts">(<a href="#60.16623,24.85887">Katajaharju</a>)</span> · <a href="#60.16269,24.88125">Kotkavuori</a> · <a href="#60.15772,24.87934">Lauttasaari</a> · <a href="#60.15951,24.86664">Myllykallio</a> · <a href="#60.14997,24.88310">Vattuniemi</a></p></section>
+            <section><h2><a href="#60.17930,24.85245">Lehtisaari</a></h2></section>
+            <section><h2><a href="#60.24831,25.01386">Malmi</a></h2><p><a href="#60.25192,25.01822">Ala-Malmi</a> · <a href="#60.24440,25.00681">Malmi</a> · <a href="#60.24735,25.02483">Sepänmäki</a> · <a href="#60.25303,25.00048">Ylä-Malmi</a></p></section>
+            <section><h2><a href="#60.25068,24.84726">Malminkartano</a></h2><p><a href="#60.25065,24.85558">Honkasuo</a> · <a href="#60.24552,24.86358">Malminkartano</a> · <a href="#60.25188,24.84036">Rajatorppa</a></p></section>
+            <section><h2><a href="#60.22998,24.93455">Maunula</a></h2><p><a href="#60.23090,24.92802">Maunula</a> · <a href="#60.22418,24.93952">Metsälä</a></p></section>
+            <section><h2><a href="#60.24421,24.90206">Maununneva</a></h2></section>
+            <section><h2><a href="#60.19196,24.89569">Meilahti</a></h2><p><a href="#60.19166,24.88709">Vähä Meilahti</a></p></section>
+            <section><h2><a href="#60.24032,25.09893">Mellunkylä</a></h2><p><a href="#60.23147,25.10647">Mellunkylä</a> · <a href="#60.24036,25.09874">Vesala</a></p></section>
+            <section><h2><a href="#60.23399,25.12601">Mellunmäki</a></h2><p><a href="#60.22832,25.12992">Fallpakka</a> · <a href="#60.22701,25.12357">Tankovainio</a></p></section>
+            <section><h2><a href="#60.19835,24.87666">Munkkiniemi</a></h2><p><a href="#60.19966,24.87063">Munkkiniemi</a> · <a href="#60.20196,24.88620">Niemenmäki</a> · <a href="#60.19501,24.87971">Vanha Munkkiniemi</a></p></section>
+            <section><h2><a href="#60.21370,24.86478">Munkkivuori</a></h2><p><a href="#60.20676,24.87102">Munkkivuori</a> · <a href="#60.21911,24.85516">Pajamäki</a> <span class="parts">(<a href="#60.21385,24.84602">Vermo</a>, <a href="#60.21542,24.84634">Vermonrinne</a>)</span> · <a href="#60.21836,24.87548">Pitäjänmäki industrial area</a> <span class="parts">(<a href="#60.21685,24.87322">Strömberg</a>)</span> · <a href="#60.21209,24.86138">Tali</a> · <a href="#60.20752,24.85502">Talinranta</a></p></section>
+            <section><h2><a href="#60.22541,25.05331">Myllypuro</a></h2><p><a href="#60.22312,25.04521">Myllärinlaakso</a> · <a href="#60.22422,25.06941">Myllypuro</a></p></section>
+            <section><h2><a href="#60.26560,25.22216">Östersundom</a></h2></section>
+            <section><h2><a href="#60.23476,24.96626">Oulunkylä</a></h2><p><a href="#60.23711,24.96819">Oulunkylä</a> · <a href="#60.23525,24.95404">Patola</a> · <a href="#60.22812,24.97208">Veräjämäki</a></p></section>
+            <section><h2><a href="#60.24200,24.93721">Pakila</a></h2><p><a href="#60.24121,24.91691">Länsi-Pakila</a> · <a href="#60.24340,24.94934">Pakila</a></p></section>
+            <section><h2><a href="#60.26062,24.91320">Paloheinä</a></h2><p><a href="#60.26214,24.91249">Lammenranta</a></p></section>
+            <section><h2><a href="#60.20094,24.92877">Pasila</a></h2><p><a href="#60.20367,24.93934">Itä-Pasila</a> · <a href="#60.20189,24.92982">Keski-Pasila</a> · <a href="#60.19785,24.92298">Länsi-Pasila</a> <span class="parts">(<a href="#60.20489,24.92060">Ilmala</a>)</span> · <a href="#60.19642,24.93251">Pasila</a></p></section>
+            <section><h2><a href="#60.23652,25.01992">Pihlajamäki</a></h2></section>
+            <section><h2><a href="#60.23252,25.00020">Pihlajisto</a></h2><p><a href="#60.23477,24.99973">Pihlajisto</a> · <a href="#60.23269,24.98358">Veräjälaakso</a> · <a href="#60.22829,24.99391">Viikinmäki</a></p></section>
+            <section><h2><a href="#60.22463,24.91939">Pirkkola</a></h2><p><a href="#60.22465,24.91929">Maunulanpuisto</a> · <a href="#60.23409,24.90878">Pirkkola</a></p></section>
+            <section><h2><a href="#60.22794,24.86237">Pitäjänmäki</a></h2><p><a href="#60.22762,24.86850">Marttila</a> · <a href="#60.22417,24.86012">Pitäjänmäki</a> · <a href="#60.22864,24.85851">Reimarla</a> <span class="parts">(<a href="#60.22416,24.87272">Valimo</a>)</span></p></section>
+            <section><h2><a href="#60.27114,25.04668">Puistola</a></h2></section>
+            <section><h2><a href="#60.24577,24.98501">Pukinmäki</a></h2><p><a href="#60.24664,24.98377">Pukinmäki</a> · <a href="#60.23946,24.98868">Savela</a></p></section>
+            <section><h2><a href="#60.16156,24.93598">Punavuori</a></h2><p><a href="#60.16374,24.93320">Hietalahti</a> · <a href="#60.16026,24.93722">Punavuori</a> <span class="parts">(<a href="#60.15862,24.93317">Telakkaranta</a>, <a href="#60.15855,24.94021">Viiskulma</a>)</span></p></section>
+            <section><h2><a href="#60.19960,25.05272">Roihuvuori</a></h2><p><a href="#60.19620,25.04454">Herttoniemen yritysalue</a> · <a href="#60.20674,25.05065">Roihupelto</a> · <a href="#60.20044,25.06384">Roihuvuori</a></p></section>
+            <section><h2><a href="#60.16382,24.90657">Ruoholahti</a></h2><p><a href="#60.16254,24.91771">Ruoholahti</a> · <a href="#60.16523,24.90422">Salmisaari</a></p></section>
+            <section><h2><a href="#60.20276,24.90476">Ruskeasuo</a></h2><p><a href="#60.20675,24.88978">Pikku Huopalahti</a> <span class="parts">(<a href="#60.20614,24.89636">Huopalahdenportti</a>)</span> · <a href="#60.20903,24.91680">Ruskeasuo</a> · <a href="#60.20175,24.90807">Vanha Ruskeasuo</a></p></section>
+            <section><h2><a href="#60.25370,25.17487">Salmenkallio</a></h2><p><a href="#60.23008,25.15003">Mustavuori</a> · <a href="#60.25338,25.17505">Salmenkallio</a> <span class="parts">(<a href="#60.25648,25.17946">Lass-Malmas</a>)</span></p></section>
+            <section><h2><a href="#60.14428,25.04541">Santahamina</a></h2><p><a href="#60.14428,25.04541">Santahamina</a> <span class="parts">(<a href="#60.16529,25.04265">Suomensuo</a>)</span> · <a href="#60.15862,25.11492">Villinki</a></p></section>
+            <section><h2><a href="#60.27588,24.98846">Siltamäki</a></h2></section>
+            <section><h2><a href="#60.25707,25.20655">Sipoonranta</a></h2></section>
+            <section><h2><a href="#60.18526,24.96524">Sörnäinen</a></h2><p><a href="#60.18373,24.96956">Hanasaari</a> · <a href="#60.17912,24.96081">Merihaka</a> · <a href="#60.17816,24.97464">Nihti</a> · <a href="#60.18052,24.97625">Sompasaari</a> · <a href="#60.18168,24.95862">Sörnäinen</a> · <a href="#60.18639,24.96456">Vilhonvuori</a></p></section>
+            <section><h2><a href="#60.13665,25.00076">Suomenlinna</a></h2></section>
+            <section><h2><a href="#60.26651,25.06511">Suurmetsä</a></h2></section>
+            <section><h2><a href="#60.28303,25.00501">Suutarila</a></h2></section>
+            <section><h2><a href="#60.18771,24.92741">Taka-Töölö</a></h2><p><a href="#60.18780,24.92748">Eläintarha</a> · <a href="#60.18480,24.91234">Taka-Töölö</a></p></section>
+            <section><h2><a href="#60.24195,25.19316">Talosaari</a></h2></section>
+            <section><h2><a href="#60.19109,25.06519">Tammisalo</a></h2></section>
+            <section><h2><a href="#60.26606,25.02368">Tapanila</a></h2><p><a href="#60.25828,25.03394">Fallkulla</a> · <a href="#60.26376,25.03511">Fallkullan kiila</a></p></section>
+            <section><h2><a href="#60.26043,25.00876">Tapaninkylä</a></h2></section>
+            <section><h2><a href="#60.25622,24.98914">Tapaninvainio</a></h2></section>
+            <section><h2><a href="#60.27857,25.02033">Tapulikaupunki</a></h2><p><a href="#60.28372,25.03689">Ala-Tikkurila</a> · <a href="#60.27863,25.02040">Tapulikaupunki</a></p></section>
+            <section><h2><a href="#60.25050,25.04656">Tattarisuo</a></h2><p><a href="#60.25340,25.05090">Helsinki-Malmi Airport</a> · <a href="#60.25212,25.03638">Malmin lentokenttä</a> <span class="parts">(<a href="#60.25274,25.03233">Sunnuntaipalstat</a>)</span> · <a href="#60.24262,25.04472">Tattariharju</a> · <a href="#60.26085,25.05856">Tattarisuo</a></p></section>
+            <section><h2><a href="#60.18008,24.92218">Töölö</a></h2></section>
+            <section><h2><a href="#60.26611,24.94487">Torpparinmäki</a></h2><p><a href="#60.26888,24.93944">Haltiala</a> · <a href="#60.26096,24.95434">Torpparinmäki</a></p></section>
+            <section><h2><a href="#60.20942,24.97225">Toukola</a></h2></section>
+            <section><h2><a href="#60.26447,24.99917">Töyrynummi</a></h2></section>
+            <section><h2><a href="#60.25395,24.96626">Tuomarinkylä</a></h2><p><a href="#60.24613,24.96563">Itä-Pakila</a> · <a href="#60.25394,24.97249">Tuomarinkartano</a> · <a href="#60.25966,24.96913">Tuomarinkylä</a></p></section>
+            <section><h2><a href="#60.15990,24.94857">Ullanlinna</a></h2></section>
+            <section><h2><a href="#60.28159,25.22423">Ultuna</a></h2><p><a href="#60.27095,25.18105">Landbo</a> · <a href="#60.28159,25.22426">Puroniitty</a> · <a href="#60.27904,25.19410">Ultuna</a></p></section>
+            <section><h2><a href="#60.19536,24.95088">Vallila</a></h2><p><a href="#60.19253,24.96006">Vallila</a> <span class="parts">(<a href="#60.19302,24.94747">Konepaja</a>, <a href="#60.19246,24.96003">Puu-Vallila</a>)</span> · <a href="#60.19527,24.94274">Vallilan teollisuusalue</a></p></section>
+            <section><h2><a href="#60.21696,24.99455">Vanhakaupunki</a></h2><p><a href="#60.21412,24.97725">Vanhakaupunki</a> · <a href="#60.21696,24.99453">Viikinranta</a></p></section>
+            <section><h2><a href="#60.21910,25.10089">Vartiokylä</a></h2><p><a href="#60.21261,25.09598">Puotila</a> · <a href="#60.22159,25.11181">Vartioharju</a> · <a href="#60.22568,25.08669">Vartiokylä</a></p></section>
+            <section><h2><a href="#60.18529,25.07871">Vartiosaari</a></h2></section>
+            <section><h2><a href="#60.22130,25.01947">Viikki</a></h2><p><a href="#60.22811,25.03154">Latokartano</a> <span class="parts">(<a href="#60.22873,25.02341">Latokartanon ylioppilaskylä</a>)</span> · <a href="#60.22669,25.01596">Viikin tiedepuisto</a> <span class="parts">(<a href="#60.22627,25.01123">Viikki campus</a>)</span> · <a href="#60.21941,25.01689">Viikki</a></p></section>
+            <section><h2><a href="#60.21156,25.14299">Vuosaari</a></h2><p><a href="#60.20478,25.15371">Aurinkolahti</a> · <a href="#60.20272,25.14049">Kallahti</a> · <a href="#60.21643,25.14024">Keski-Vuosaari</a> · <a href="#60.20002,25.11691">Meri-Rastila</a> <span class="parts">(<a href="#60.19855,25.11110">Ramsinranta</a>)</span> · <a href="#60.21976,25.17047">Niinisaari</a> · <a href="#60.21523,25.15637">Nordsjön kartano</a> · <a href="#60.20969,25.12690">Rastila</a> · <a href="#60.20152,25.17214">Uutela</a> · <a href="#60.20793,25.14520">Vuosaari</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/saint-petersburg-ru">Saint Petersburg</a> · <a href="/neighborhoods/stockholm-se">Stockholm</a> · <a href="/neighborhoods/vilnius-lt">Vilnius</a> · <a href="/neighborhoods/minsk-by">Minsk</a> · <a href="/neighborhoods/copenhagen-dk">Copenhagen</a> · <a href="/neighborhoods/moscow-ru">Moscow</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
