@@ -140,7 +140,9 @@ test('parseLatLon', () => {
   assert.deepEqual(parseLatLon('30.3060, -97.7290'), { lat: 30.306, lon: -97.729 });
   assert.deepEqual(parseLatLon('#52.497,13.403'), { lat: 52.497, lon: 13.403 });
   assert.deepEqual(parseLatLon('-33.886 151.211'), { lat: -33.886, lon: 151.211 });
-  assert.deepEqual(parseLatLon('40.787,-73.9754,15'), { lat: 40.787, lon: -73.9754 });
+  assert.deepEqual(parseLatLon('40.787,-73.9754,15'), { lat: 40.787, lon: -73.9754, zoom: 15 });
+  assert.deepEqual(parseLatLon('#30.26720,-97.74310,12'), { lat: 30.2672, lon: -97.7431, zoom: 12 });
+  assert.deepEqual(parseLatLon('40.787,-73.9754,250'), { lat: 40.787, lon: -73.9754 });
   assert.equal(parseLatLon('95, 10'), null);
   assert.equal(parseLatLon('Hyde Park, Austin'), null);
   assert.equal(parseLatLon(''), null);

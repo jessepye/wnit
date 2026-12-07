@@ -16,7 +16,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
 - ✋ Tap anywhere to move the pin (dragging always moves the map), or paste `lat, lon` in the search box. The × on the card (or Esc) clears it
 - 🔎 **Search as you type:** neighborhoods, towns, counties, states and countries show up with the first letters, nearby ones first, from WNIT's own index (no server to wait for); addresses and streets join in from Photon a moment later. Arrow keys and Enter, or tap; the box remembers your last five places
-- 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
+- 🔗 Shareable links: `…/#30.30600,-97.72900` (add `,12` to open at that zoom instead of on the outline, and `?source=esri` to share a source choice)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode
 - 🌙 Follows your system's light/dark setting; the ☀/☾ button in the top bar flips it (and remembers)
 - 📱 Phone + desktop layouts, no accounts, no API keys
@@ -67,15 +67,17 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 `index.html` carries what search engines and chat apps read: the title and description, a canonical address (so `wnit.app` and `?source=` links count as the same page), link-preview tags with a picture (`icons/share-card.jpg`, remade by `node scripts/make-share-card.mjs`), and structured data naming the site. `robots.txt` lets everything be crawled and points to `sitemap.xml`. The first card says in a sentence what the site does, since search engines can't share a location and only ever see that card.
 
+**City pages.** The map is one page, and one page can only rank for one thing ("what neighborhood am I in"). So every city with a neighborhood map also gets a plain page of its own, for searches like "neighborhoods in Austin" or "Austin neighborhood map": [`/neighborhoods/austin-us/`](https://whatneighborhoodisthis.com/neighborhoods/austin-us/) has every neighborhood grouped by area (each name opens the live map on it), a picture of the map, and links to nearby cities. [`/neighborhoods/`](https://whatneighborhoodisthis.com/neighborhoods/) lists the cities, and the home card links there. A city with fewer than 10 names gets no page, since a page that thin won't rank. `node scripts/seo/build-pages.mjs --remote <wnit-hoods address> --cache .cache/hoods` writes them and `sitemap.xml` (about 200 cities, 20 MB, in seconds); **Actions → City pages** does it every Monday and commits what changed, so cities whose maps were built that week get pages.
+
 A new site waits days to weeks for Google to find it on its own. To speed that up (once, from any browser):
 
 1. **Google Search Console** ([search.google.com/search-console](https://search.google.com/search-console)): **Add property → Domain**, `whatneighborhoodisthis.com`. Prove you own it with the TXT record it shows, added in the domain's DNS settings at the registrar (it can take an hour to be seen).
-2. **URL Inspection**: paste `https://whatneighborhoodisthis.com/`, then **Request indexing**.
-3. **Sitemaps**: submit `sitemap.xml`.
-4. **Bing Webmaster Tools** ([bing.com/webmasters](https://www.bing.com/webmasters)) can import the site from Search Console. Bing also answers for DuckDuckGo and others.
-5. Put the address in the GitHub repository's **About → Website**, and link to it wherever you talk about it: links are how search engines find and rank a site.
+2. **URL Inspection**: paste `https://whatneighborhoodisthis.com/`, then **Request indexing**. Do the same for `/neighborhoods/` and a few big cities' pages.
+3. **Sitemaps**: submit `sitemap.xml` (every city page is in it).
+4. **Bing Webmaster Tools** ([bing.com/webmasters](https://www.bing.com/webmasters)) can import the site from Search Console. Bing also answers for DuckDuckGo, ChatGPT search and others.
+5. **Links.** Links from other sites are most of what ranks a new site. Put the address in the GitHub repository's **About → Website**, then post it where people would like it: a "Show HN" on Hacker News, r/dataisbeautiful and r/MapPorn (a city's map picture), each city's own subreddit with its page ("every Austin neighborhood on one map": locals argue about the edges, which is the point), OpenStreetMap's community forum and weekly newsletter, Product Hunt.
 
-To check: search Google for `site:whatneighborhoodisthis.com`. To test a link preview, paste the address into a chat. Some apps keep an old preview for a while.
+To check: search Google for `site:whatneighborhoodisthis.com`. Search Console's **Performance** report shows which searches find the site and where it ranks. To test a link preview, paste the address into a chat. Some apps keep an old preview for a while.
 
 ## Lookup cache (optional, AWS)
 

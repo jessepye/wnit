@@ -376,10 +376,10 @@ function moveCamera({ lat, lon }, { zoom, bbox, instant } = {}) {
 /** The spot being looked up, with every source's report for it (fetched lazily, cached). */
 let spot = null;
 
-/** Put the pin at a spot, optionally move the camera there, and name it. */
-function go({ lat, lon }, { move = true, zoom, bbox, instant, accuracy } = {}) {
+/** Put the pin at a spot, optionally move the camera there, and name it. `fit`: then zoom to its outline. */
+function go({ lat, lon }, { move = true, fit = true, zoom, bbox, instant, accuracy } = {}) {
   placeMarker(lon, lat);
-  autoFit = move;
+  autoFit = move && fit;
   if (move) moveCamera({ lat, lon }, { zoom, bbox, instant });
   if (!ads.privateUrl) history.replaceState(null, '', pinHash(lat, lon));
   return lookup(lat, lon, { accuracy });
@@ -1027,7 +1027,8 @@ const start = parseLatLon(location.hash);
   history.replaceState(null, '', url);
 }
 ads.start();
-if (start) go(start, { zoom: LOOKUP_ZOOM, instant: true });
+// A zoom in the link (a city page's "#30.267,-97.743,12") is kept: the whole city, not its outline.
+if (start) go(start, { zoom: start.zoom ?? LOOKUP_ZOOM, fit: !start.zoom, instant: true });
 else locate({ initial: true });
 
 // Handy in the console and used by the end-to-end test.
