@@ -70,6 +70,11 @@ Any static file server works. Where to put it for real: **[docs/HOSTING.md](docs
 
 One address can only be found for one thing, so each city's address (`/neighborhoods/austin-tx`) is what a search for "neighborhoods in Austin" finds: the same app, with the city's own title and description, and every neighborhood's name in the page. It's `neighborhoods/austin-tx.html`, a copy of `index.html` made by `node scripts/seo/build-cities.mjs --remote <wnit-hoods address> --cache .cache/hoods` (seconds, for about 200 cities with 10 or more names), which also writes `sitemap.xml`. **Actions → City pages** runs it after a merge that changes `index.html` and every Monday, and commits what changed.
 
+<p>
+  <img src="docs/screenshots/city-austin.jpg" width="560" alt="whatneighborhoodisthis.com/neighborhoods/austin-tx: the map on central Austin, and the card listing Austin's 246 neighborhoods by area">
+  <img src="docs/screenshots/city-austin-phone.jpg" width="200" alt="The same page on a phone: the map on central Austin, the card says Neighborhoods in Austin, 246 neighborhoods">
+</p>
+
 A new site waits days to weeks for Google to find it on its own. To speed that up (once, from any browser):
 
 1. **Google Search Console** ([search.google.com/search-console](https://search.google.com/search-console)): **Add property → Domain**, `whatneighborhoodisthis.com`. Prove you own it with the TXT record it shows, added in the domain's DNS settings at the registrar (it can take an hour to be seen).
