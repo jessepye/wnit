@@ -63,6 +63,13 @@ export const THEME = {
     halo: 'rgba(27, 35, 48, 0.92)',
   },
 };
+/** The edges between shapes: thin dark lines (light ones at night), the same on a city's map and
+ * around the world map's countries, states, counties and towns (src/worldmap.js). */
+export const EDGE_WIDTH = ['interpolate', ['linear'], ['zoom'], 10, 0.6, 13, 1.1, 16, 1.8];
+/** A line layer drawing the edges of a layer's shapes in theme `t`; `paint` adds to (or overrides) the edge's own. */
+export function edgeLayer(t, { paint = {}, ...layer }) {
+  return { type: 'line', ...layer, layout: { 'line-join': 'round' }, paint: { 'line-color': t.line, 'line-width': EDGE_WIDTH, ...paint } };
+}
 const TEXT_SIZE = {
   1: ['interpolate', ['linear'], ['zoom'], 9, 9.5, 12, 12.5],
   2: ['interpolate', ['linear'], ['zoom'], 11, 10, 14, 13],
@@ -430,15 +437,17 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
 
   const ids = (l) => ({ fill: `hoods-fill-${l}`, line: `hoods-line-${l}`, label: `hoods-label-${l}` });
 
+  const world = (l) => String(l.source).startsWith('world');
   function anchors(layers) {
     const at = (pred) => layers.find(pred)?.id;
     const lastRoad = layers.findLastIndex((l) => l['source-layer'] === 'transportation' && l.type === 'line');
     return {
       // the city's cut-out: right over the world map's tints (src/worldmap.js, its sources 'world' and
       // 'world-town-tiles'), under all of the basemap but the land
-      mask: at((l) => !isGround(l) && !String(l.source).startsWith('world')),
+      mask: at((l) => !isGround(l) && !world(l)),
       // under water lines, buildings and roads: only land gets tinted
-      fill: at((l) => l['source-layer'] === 'waterway') || at((l) => l['source-layer'] === 'building') || at((l) => l.type === 'line'),
+      // (not the world map's edges, under the cut-out)
+      fill: at((l) => l['source-layer'] === 'waterway') || at((l) => l['source-layer'] === 'building') || at((l) => l.type === 'line' && !world(l)),
       // edges just above the roads, so an edge that follows a street stays visible
       line: layers[lastRoad + 1]?.id,
       // names just under the town and city names
@@ -476,21 +485,7 @@ export function createHoodLayers(map, hoods, { isDark = () => false, onUpdate = 
     for (const l of LEVELS) {
       const id = ids(l);
       map.addLayer({ id: id.fill, type: 'fill', source: 'hoods', filter: shape(l), paint: { 'fill-color': palette, 'fill-opacity': cityFade(t.fill) } }, where.fill);
-      map.addLayer(
-        {
-          id: id.line,
-          type: 'line',
-          source: 'hoods',
-          filter: shape(l),
-          layout: { 'line-join': 'round' },
-          paint: {
-            'line-color': t.line,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 13, 1.1, 16, 1.8],
-            'line-opacity': cityFade(1),
-          },
-        },
-        where.line,
-      );
+      map.addLayer(edgeLayer(t, { id: id.line, source: 'hoods', filter: shape(l), paint: { 'line-opacity': cityFade(1) } }), where.line);
       map.addLayer(
         {
           id: id.label,
