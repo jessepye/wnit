@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CITY_ZOOM, THEME } from '../src/hoodmap.js';
+import { CITY_ZOOM, EDGE_WIDTH, THEME } from '../src/hoodmap.js';
 import { openPmtilesFile } from './helpers.mjs';
 import {
   ANY_WAY,
@@ -11,6 +11,7 @@ import {
   TOWNS,
   UP_DOWN,
   WORLD_FILL,
+  WORLD_LAYERS,
   createWorldLayers,
   createWorldLookup,
   mixColors,
@@ -203,7 +204,8 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   assert.deepEqual(map.getSource('world'), { type: 'vector', url: file, maxzoom: 8 });
   assert.deepEqual(map.getSource('world-town-tiles'), { type: 'vector', url: file, minzoom: 9 });
   assert.deepEqual(map.ids(), [
-    'background', 'landuse_residential', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'hoods-mask', 'park', 'water',
+    'background', 'landuse_residential', 'world-countries', 'world-regions', 'world-districts', 'world-towns',
+    'world-country-edges', 'world-region-edges', 'world-district-edges', 'world-town-edges', 'hoods-mask', 'park', 'water',
     'waterway', 'hoods-fill-1', 'building', 'world-district-labels', 'world-region-labels', 'hoods-label-1', 'label_state', 'place',
   ]);
   // towns: solid, their tints already mixed with the land's color, from zoom 9
@@ -213,6 +215,15 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   assert.deepEqual(colors.slice(0, 2), ['match', ['%', ['get', 'color'], THEME.light.colors.length]]);
   assert.equal(colors[3], mixColors('#eef0f2', THEME.light.colors[0], WORLD_FILL.light.land));
   assert.deepEqual(map.paint['world-towns']['fill-opacity'].slice(3), [9, 0, 9.6, 1]);
+  // every tint's edges: the city maps' lines, from the tint's own shapes, fading with it
+  const edges = map.getLayer('world-town-edges');
+  assert.deepEqual([edges.type, edges.source, edges['source-layer'], edges.minzoom], ['line', 'world-town-tiles', 'towns', 9]);
+  assert.deepEqual(edges.paint, { 'line-color': THEME.light.line, 'line-width': EDGE_WIDTH });
+  const countyEdges = map.getLayer('world-district-edges');
+  assert.deepEqual([countyEdges.source, countyEdges['source-layer'], countyEdges.minzoom], ['world', 'districts', 6]);
+  assert.deepEqual(map.paint['world-district-edges']['line-opacity'].slice(3), [6, 0, 7, 1]);
+  assert.deepEqual(map.paint['world-region-edges']['line-opacity'].slice(3), [3, 0, 4, 1, 6, 1, 7, 0]);
+  assert.equal(map.getLayer('world-country-edges').maxzoom, 4);
   const counties = map.getLayer('world-district-labels');
   assert.equal(counties['source-layer'], 'district-labels');
   assert.deepEqual(counties.layout['text-field'], ['get', 'name']);
@@ -237,7 +248,7 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   world.setCoverage(austin);
 
   world.setVisible(false);
-  for (const id of ['world-countries', 'world-regions', 'world-districts', 'world-towns', 'world-district-labels', 'world-region-labels']) assert.equal(map.layout[id].visibility, 'none');
+  for (const id of WORLD_LAYERS) assert.equal(map.layout[id].visibility, 'none');
   assert.equal(map.layout.label_state.visibility, 'visible', "Off: the basemap's state names are back");
   world.setVisible(true);
 
@@ -245,7 +256,7 @@ test('createWorldLayers: tints right on the land (under water, parks and a city 
   map.paint = {};
   map.filters = {};
   map.newStyle(['background', 'water', 'waterway', 'building', 'place']);
-  assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
+  assert.deepEqual(map.ids(), ['background', 'world-countries', 'world-regions', 'world-districts', 'world-towns', 'world-country-edges', 'world-region-edges', 'world-district-edges', 'world-town-edges', 'water', 'waterway', 'building', 'world-district-labels', 'world-region-labels', 'place']);
   assert.equal(map.paint['world-districts']['fill-opacity'].at(-1), WORLD_FILL.light.land);
   assert.deepEqual(map.filters['world-district-labels'], outside, 'the cities still left out');
 });

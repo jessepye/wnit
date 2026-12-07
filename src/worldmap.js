@@ -31,7 +31,8 @@
 // the shapes under the pin name its town, county, state and country, or its sea,
 // and they outline a town, county or state on the map.
 //
-// Same palette as the city maps (src/hoodmap.js), a little fainter. Each shape
+// Same palette as the city maps (src/hoodmap.js), a little fainter, and the same thin
+// dark edges around every shape, so a suburb or a county reads like a neighborhood. Each shape
 // has a color slot no neighbor shares (a town's isn't its county's either). The
 // tints sit right on the land, under the basemap's water, parks and woods (a
 // state's shape can reach into a lake or the sea, and those keep their own
@@ -41,7 +42,7 @@
 //
 // The switcher's "Off" turns it off too (src/hoodmap.js shows "Map colors" with
 // just On and Off where there's no city map in view).
-import { CITY_ZOOM, THEME } from './hoodmap.js';
+import { CITY_ZOOM, THEME, edgeLayer } from './hoodmap.js';
 import { isGround } from './mapstyle.js';
 import {
   clipRing,
@@ -65,10 +66,22 @@ export const WORLD_LAYERS = [
   'world-regions',
   'world-districts',
   'world-towns',
+  'world-country-edges',
+  'world-region-edges',
+  'world-district-edges',
+  'world-town-edges',
   'world-district-labels',
   'world-region-labels',
 ];
 const TINTS = ['world-countries', 'world-regions', 'world-districts', 'world-towns'];
+/** Each tint's edges: drawn like a city map's (src/hoodmap.js edgeLayer), and showing when their tint does. */
+const EDGES = {
+  'world-countries': 'world-country-edges',
+  'world-regions': 'world-region-edges',
+  'world-districts': 'world-district-edges',
+  'world-towns': 'world-town-edges',
+};
+const OPACITY = { symbol: 'text-opacity', line: 'line-opacity' };
 const NAME_LAYERS = ['world-district-labels', 'world-region-labels'];
 /** How strong the tints are: a little fainter than the city maps. */
 export const WORLD_FILL = { light: { land: 0.14 }, dark: { land: 0.1 } };
@@ -127,14 +140,21 @@ export function worldUrl(hoodsBase = '', loc = globalThis.location) {
   }
 }
 
-/** fill-opacity for each tint and text-opacity for each level's names: which level shows at which zoom. */
+/** fill-opacity for each tint, line-opacity for its edges and text-opacity for each level's names:
+ * which level shows at which zoom. */
 export function opacities(t) {
   const [a, b, c, d] = REGION_NAMES;
-  return {
-    'world-countries': [...ZOOM, SWAP[0], t.land, SWAP[1], 0],
-    'world-regions': [...ZOOM, SWAP[0], 0, SWAP[1], t.land, DOWN[0], t.land, DOWN[1], 0],
-    'world-districts': [...ZOOM, DOWN[0], 0, DOWN[1], t.land],
+  const tints = (land) => ({
+    'world-countries': [...ZOOM, SWAP[0], land, SWAP[1], 0],
+    'world-regions': [...ZOOM, SWAP[0], 0, SWAP[1], land, DOWN[0], land, DOWN[1], 0],
+    'world-districts': [...ZOOM, DOWN[0], 0, DOWN[1], land],
     'world-towns': [...ZOOM, TOWNS[0], 0, TOWNS[1], 1],
+  });
+  // the edges fade in and out with their tints, all the way in (their color has its own alpha)
+  const edges = Object.entries(tints(1)).map(([id, o]) => [EDGES[id], o]);
+  return {
+    ...tints(t.land),
+    ...Object.fromEntries(edges),
     'world-region-labels': [...ZOOM, a, 0, b, 1, c, 1, d, 0],
     'world-district-labels': [...ZOOM, DISTRICT_NAMES[0], 0, DISTRICT_NAMES[1], 1],
   };
@@ -342,9 +362,11 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       ...extra,
     });
     map.addSource(SOURCE, { type: 'vector', url: `pmtiles://${url}`, maxzoom: SHAPES_MAXZOOM });
-    map.addLayer(fill('world-countries', 'countries', { maxzoom: SWAP[1] }), before);
-    map.addLayer(fill('world-regions', 'regions', { minzoom: SWAP[0], maxzoom: DOWN[1] }), before);
-    map.addLayer(fill('world-districts', 'districts', { minzoom: DOWN[0] }), before);
+    const tints = [
+      fill('world-countries', 'countries', { maxzoom: SWAP[1] }),
+      fill('world-regions', 'regions', { minzoom: SWAP[0], maxzoom: DOWN[1] }),
+      fill('world-districts', 'districts', { minzoom: DOWN[0] }),
+    ];
     if (fileLayers.has('towns')) {
       // solid: each tint as it looks on the land, so a town covers its county's tint, and the
       // smaller of two overlapping towns (drawn last) covers the bigger one
@@ -352,8 +374,12 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       const solid = t.colors.map((c) => mixColors(ground, c, WORLD_FILL[theme()].land));
       const towns = ['match', ['%', ['get', 'color'], solid.length], ...solid.flatMap((c, i) => [i, c]), solid[0]];
       map.addSource(TOWN_SOURCE, { type: 'vector', url: `pmtiles://${url}`, minzoom: ZOOMS.towns[0] });
-      map.addLayer({ ...fill('world-towns', 'towns', { minzoom: TOWNS[0] }), source: TOWN_SOURCE, paint: { 'fill-color': towns } }, before);
+      tints.push({ ...fill('world-towns', 'towns', { minzoom: TOWNS[0] }), source: TOWN_SOURCE, paint: { 'fill-color': towns } });
     }
+    for (const tint of tints) map.addLayer(tint, before);
+    // the edges over all of the tints (a county's line shows through the towns on it), and like
+    // them under the basemap's water and a city's cut-out: inside a city, its own edges are the ones
+    for (const { id, type, paint, ...shapes } of tints) map.addLayer(edgeLayer(t, { ...shapes, id: EDGES[id] }), before);
     // names under the city maps' names and the basemap's town names, so those win a tight spot;
     // states' over counties' (placed first while both show)
     const names = layers.find((l) => l.id.startsWith('hoods-label-'))?.id
@@ -381,7 +407,7 @@ export function createWorldLayers(map, { url, isDark = () => false, onReady = ()
       const layer = map.getLayer(id);
       if (!layer) continue;
       map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-      if (o[id] !== undefined) map.setPaintProperty(id, layer.type === 'symbol' ? 'text-opacity' : 'fill-opacity', o[id]);
+      if (o[id] !== undefined) map.setPaintProperty(id, OPACITY[layer.type] || 'fill-opacity', o[id]);
     }
     basemapStates();
   }
