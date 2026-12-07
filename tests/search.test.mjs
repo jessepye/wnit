@@ -71,8 +71,8 @@ test('matchQuality: the start of a name, all of it, or it and where it is', () =
   assert.equal(matchQuality(paris, 'paris france'), 0);
   assert.equal(matchQuality(paris, 'aris'), 0, 'from the start of a word only');
   const square = entry('Berkley Square - Headway', 'Austin, Texas', 'hood', -97.69, 30.33, 36, null);
-  assert.equal(matchQuality(square, 'squ'), 1, 'a later word, less');
-  assert.equal(matchQuality(square, 'sq'), 0, 'from three letters');
+  assert.equal(matchQuality(square, 'squa'), 1, 'a later word, less');
+  assert.equal(matchQuality(square, 'squ'), 0, 'from four letters');
   const nyc = entry('New York City', 'New York, United States', 'city', -74, 40.7, 69, null, '=nyc');
   assert.equal(matchQuality(nyc, 'nyc'), 3, 'a short name: exactly');
   assert.equal(matchQuality(nyc, 'ny'), 0);
@@ -100,7 +100,7 @@ test('rank: well known and nearby first, each place once', () => {
   assert.deepEqual(rank(entries, 'berk', { center: AUSTIN }).map((s) => s.name), ['Berkeley', 'Berkley Square - Headway', 'Berkane']);
   assert.deepEqual(rank(entries, 'ber', { center: AUSTIN }).map((s) => `${s.name} ${s.kind}`).slice(0, 1), ['Berlin city']);
   assert.equal(rank(entries, 'berlin').length, 1, 'the city and the state of the same name: once');
-  assert.equal(rank(entries, 'squ', { center: AUSTIN })[0].name, 'Berkley Square - Headway');
+  assert.equal(rank(entries, 'squa', { center: AUSTIN })[0].name, 'Berkley Square - Headway');
   const louis = rank(entries, 'saint lo', { center: AUSTIN });
   assert.equal(louis.length, 1, 'its two keys are one place');
   assert.deepEqual(Object.keys(louis[0]).sort(), ['bbox', 'from', 'kind', 'lat', 'lon', 'name', 'score', 'where']);

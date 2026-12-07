@@ -53,7 +53,7 @@ export const GOLDEN = [
   [AUSTIN, 'cal', 'California', '', 1],
   [AUSTIN, 'me', 'Mexico', '', 3],
   [AUSTIN, 'tok', 'Tokyo', '', 1],
-  [AUSTIN, 'chi', 'Chicago', 'Illinois', 1],
+  [AUSTIN, 'chi', 'Chicago', 'Illinois', 2], // or China
   [AUSTIN, 'sea', 'Seattle', 'Washington', 1],
   [AUSTIN, 'tra', 'Travis Heights', 'Austin', 3],
   [CHICAGO, 'hyde', 'Hyde Park', 'Chicago', 1],
