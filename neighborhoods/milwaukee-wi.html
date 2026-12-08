@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Milwaukee Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 256 neighborhoods in Milwaukee, Wisconsin on one map, from Airport Gateway to Zoo. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/milwaukee-wi" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Milwaukee Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 256 neighborhoods in Milwaukee, Wisconsin on one map, from Airport Gateway to Zoo. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/milwaukee-wi" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Milwaukee</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Wisconsin, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-88.07106,42.92082,-87.8638,43.19257">
+        <p class="city-count">256 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 256, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#42.97878,-88.03051">Alcott Park</a></h2><p><a href="#42.97547,-88.03511">Beloit Park Manor</a></p></section>
+            <section><h2><a href="#42.97647,-87.96755">Alverno</a></h2><p><a href="#42.98366,-87.96552">Parkview Highlands</a></p></section>
+            <section><h2><a href="#43.09348,-88.01258">Arlington Gardens</a></h2></section>
+            <section><h2><a href="#43.08551,-87.92721">Arlington Heights</a></h2><p><a href="#43.08551,-87.92721">Neighborhoods of Milwaukee</a></p></section>
+            <section><h2><a href="#43.04049,-87.94243">Avenues West</a></h2><p><a href="#43.04175,-87.94631">Near West Side</a> · <a href="#43.04215,-87.93532">Neighborhoods of Milwaukee</a></p></section>
+            <section><h2><a href="#43.00124,-87.91357">Baran Park</a></h2></section>
+            <section><h2><a href="#42.99505,-87.89832">Bay View</a></h2></section>
+            <section><h2><a href="#43.03335,-87.99059">Bluemound Heights</a></h2><p><a href="#43.03430,-88.00599">Wellauer Park</a></p></section>
+            <section><h2><a href="#43.07836,-87.93262">Borchert Field</a></h2></section>
+            <section><h2><a href="#43.15850,-87.98131">Bradley Estates</a></h2></section>
+            <section><h2><a href="#43.05696,-87.90986">Brewer&#39;s Hill</a></h2><p><a href="#43.05696,-87.90986">Brewers&#39; Hill</a> <span class="parts">(<a href="#43.05417,-87.90711">Beerline B</a>)</span></p></section>
+            <section><h2><a href="#43.15682,-87.95139">Brown Deer Park</a></h2></section>
+            <section><h2><a href="#43.15281,-87.99115">Brynwood</a></h2></section>
+            <section><h2><a href="#43.01187,-87.95474">Burnham Park</a></h2></section>
+            <section><h2><a href="#43.15581,-88.03472">Calumet Farms</a></h2><p><a href="#43.15953,-88.03100">Riverview</a></p></section>
+            <section><h2><a href="#43.07800,-87.89030">Cambridge Heights</a></h2><p><a href="#43.07800,-87.89030">Cambridge Woods</a></p></section>
+            <section><h2><a href="#43.03178,-88.02848">Cannon Park</a></h2><p><a href="#43.02950,-88.01966">Ravenswood</a></p></section>
+            <section><h2><a href="#43.09475,-87.99129">Capitol Heights</a></h2></section>
+            <section><h2><a href="#42.95714,-87.94167">Castle Manor</a></h2></section>
+            <section><h2><a href="#43.02061,-87.94038">Clarke Square</a></h2></section>
+            <section><h2><a href="#42.94843,-87.94186">Clayton Crest</a></h2></section>
+            <section><h2><a href="#43.01084,-87.91322">Clock Tower Acres</a></h2></section>
+            <section><h2><a href="#43.04657,-87.95265">Cold Spring Park</a></h2></section>
+            <section><h2><a href="#42.92623,-87.93525">College Heights</a></h2></section>
+            <section><h2><a href="#43.10100,-88.00607">Columbus Park</a></h2></section>
+            <section><h2><a href="#43.04157,-87.95267">Concordia</a></h2><p><a href="#43.04037,-87.94830">SOHI</a></p></section>
+            <section><h2><a href="#43.07132,-88.01554">Cooper Park</a></h2></section>
+            <section><h2><a href="#42.94118,-87.94199">Copernicus Park</a></h2></section>
+            <section><h2><a href="#43.08262,-87.99722">Dineen Park</a></h2></section>
+            <section><h2><a href="#43.07827,-87.87988">Downer Woods</a></h2></section>
+            <section><h2><a href="#43.17004,-88.05625">Dretzka Park</a></h2></section>
+            <section><h2><a href="#43.07256,-88.00305">Enderis Park</a></h2></section>
+            <section><h2><a href="#43.09426,-87.90453">Estabrook Park</a></h2></section>
+            <section><h2><a href="#42.98453,-88.02252">Euclid Park</a></h2></section>
+            <section><h2><a href="#43.02645,-88.00351">Fair Park</a></h2></section>
+            <section><h2><a href="#43.13167,-87.95472">Fairfield</a></h2></section>
+            <section><h2><a href="#42.99363,-87.99479">Fairview</a></h2></section>
+            <section><h2><a href="#42.98423,-87.87985">Fernwood</a></h2></section>
+            <section><h2><a href="#43.12582,-88.05126">Florist Highlands</a></h2></section>
+            <section><h2><a href="#42.99842,-87.94086">Forest Home Hills</a></h2></section>
+            <section><h2><a href="#43.08367,-87.94530">Franklin Heights</a></h2></section>
+            <section><h2><a href="#43.17232,-87.99715">Freedom Village</a></h2></section>
+            <section><h2><a href="#43.09344,-87.94800">Garden Homes</a></h2></section>
+            <section><h2><a href="#43.14563,-88.03319">Golden Gate</a></h2></section>
+            <section><h2><a href="#43.08253,-88.03274">Golden Valley</a></h2></section>
+            <section><h2><a href="#42.93395,-87.94047">Goldman Park</a></h2></section>
+            <section><h2><a href="#42.94069,-87.95706">Gra-Ram</a></h2></section>
+            <section><h2><a href="#43.13725,-87.97055">Graceland</a></h2></section>
+            <section><h2><a href="#43.09333,-88.03978">Grantosa</a></h2><p><a href="#43.09050,-88.03377">Tosa Heights</a></p></section>
+            <section><h2><a href="#43.18473,-88.05282">Granville</a></h2></section>
+            <section><h2><a href="#43.17371,-88.03431">Granville Station</a></h2><p><a href="#43.16842,-88.04824">Fairway Place</a> · <a href="#43.17223,-88.03627">River Ridge</a> · <a href="#43.17537,-88.04342">Riverton Heights</a></p></section>
+            <section><h2><a href="#43.16765,-87.99890">Granville Woods</a></h2></section>
+            <section><h2><a href="#43.08523,-87.98073">Grasslyn Manor</a></h2></section>
+            <section><h2><a href="#42.97262,-87.98733">Green Moor</a></h2></section>
+            <section><h2><a href="#43.09119,-87.91897">Grover Heights</a></h2></section>
+            <section><h2><a href="#43.05842,-87.91684">Halyard Park</a></h2></section>
+            <section><h2><a href="#43.10833,-87.98698">Hampton Heights</a></h2></section>
+            <section><h2><a href="#43.06783,-87.91338">Harambee</a></h2><p><a href="#43.06275,-87.91560">Bronzeville</a></p></section>
+            <section><h2><a href="#43.01686,-87.90727">Harbor View</a></h2><p><a href="#43.01787,-87.90570">Harbor District</a></p></section>
+            <section><h2><a href="#42.98299,-87.96062">Harder&#39;s Oaks</a></h2></section>
+            <section><h2><a href="#43.12565,-87.97629">Havenwoods</a></h2></section>
+            <section><h2><a href="#42.98469,-87.99274">Hawley Farms</a></h2></section>
+            <section><h2><a href="#43.04822,-87.98548">Hawthorne Glen</a></h2><p><a href="#43.04878,-87.98640">Highland Park</a></p></section>
+            <section><h2><a href="#43.05049,-87.91644">Haymarket</a></h2></section>
+            <section><h2><a href="#43.13792,-88.05017">Heritage Heights</a></h2></section>
+            <section><h2><a href="#42.98458,-88.01253">Highwood Estates</a></h2></section>
+            <section><h2><a href="#43.05060,-87.92219">Hillside</a></h2></section>
+            <section><h2><a href="#43.18420,-88.01977">Hilltop Parish</a></h2></section>
+            <section><h2><a href="#43.01175,-87.92588">Historic Mitchell Street</a></h2><p><a href="#43.01467,-87.92220">Mitchell Street</a></p></section>
+            <section><h2><a href="#43.03076,-87.90023">Historic Third Ward</a></h2><p><a href="#43.03435,-87.90732">Commission Row</a></p></section>
+            <section><h2><a href="#42.94871,-87.91904">Holler Park</a></h2><p><a href="#42.94658,-87.91815">Airport Gateway</a></p></section>
+            <section><h2><a href="#42.97314,-87.97959">Honey Creek Manor</a></h2><p><a href="#42.97537,-87.98166">Howard Avenue Park</a> · <a href="#42.97678,-87.97461">Jackson Park Homes</a></p></section>
+            <section><h2><a href="#43.03070,-88.01175">Honey Creek Parkway</a></h2></section>
+            <section><h2><a href="#42.99134,-87.96476">Jackson Park</a></h2><p><a href="#42.98665,-87.97546">Elmwood Manor</a> · <a href="#42.99879,-87.97337">Meadowmere</a> · <a href="#42.98350,-87.97665">Mitchell Highlands</a></p></section>
+            <section><h2><a href="#43.02718,-87.99521">Johnson&#39;s Woods</a></h2><p><a href="#43.02631,-87.98956">Johnson Woods</a></p></section>
+            <section><h2><a href="#43.02170,-87.89997">Jones&#39; Island</a></h2></section>
+            <section><h2><a href="#43.04057,-87.90283">Juneau Town</a></h2><p><a href="#43.03643,-87.90748">Historic Financial District</a> · <a href="#43.04394,-87.91191">Park East</a> · <a href="#43.04225,-87.91130">Theater District</a></p></section>
+            <section><h2><a href="#43.04436,-87.92237">Kilbourn Town</a></h2><p><a href="#43.04464,-87.91656">Deer District</a> · <a href="#43.03689,-87.91310">Downtown Milwaukee</a> · <a href="#43.04436,-87.92282">Pabst Brewery Complex</a> · <a href="#43.04038,-87.91744">Westown</a></p></section>
+            <section><h2><a href="#43.04924,-87.93008">King Park</a></h2></section>
+            <section><h2><a href="#43.07837,-88.01966">Kops Park</a></h2></section>
+            <section><h2><a href="#42.96583,-87.91155">Lake</a></h2></section>
+            <section><h2><a href="#43.07196,-87.86837">Lake Park</a></h2></section>
+            <section><h2><a href="#43.16458,-88.01464">Land Bank</a></h2><p><a href="#43.16910,-88.01630">Granville</a> · <a href="#43.16036,-88.01403">Land Bank</a> <span class="parts">(<a href="#43.15419,-88.00893">Butchel Park</a>, <a href="#43.15969,-87.99995">Pollber Heights</a>)</span></p></section>
+            <section><h2><a href="#43.00137,-87.95483">Layton Park</a></h2></section>
+            <section><h2><a href="#43.07288,-87.99066">Lenox Heights</a></h2></section>
+            <section><h2><a href="#43.09376,-87.97378">Lincoln Creek</a></h2></section>
+            <section><h2><a href="#43.10836,-87.93866">Lincoln Park</a></h2></section>
+            <section><h2><a href="#43.00103,-87.92409">Lincoln Village</a></h2></section>
+            <section><h2><a href="#43.10072,-88.02227">Lindsay Park</a></h2><p><a href="#43.10074,-88.02228">Lindsey Park</a></p></section>
+            <section><h2><a href="#43.12975,-88.04091">Little Menomonee Parkway</a></h2></section>
+            <section><h2><a href="#43.10860,-88.00809">Long View</a></h2></section>
+            <section><h2><a href="#43.05385,-87.89341">Lower East Side</a></h2><p><a href="#43.05060,-87.89710">Brady Street</a> · <a href="#43.05462,-87.90029">East Village</a></p></section>
+            <section><h2><a href="#42.98479,-87.98287">Lyons Park</a></h2><p><a href="#42.98135,-87.98038">Hegelmeyer&#39;s</a></p></section>
+            <section><h2><a href="#43.14557,-88.04074">Mack Acres</a></h2></section>
+            <section><h2><a href="#42.93479,-87.92883">Maitland Park</a></h2></section>
+            <section><h2><a href="#43.13721,-88.04089">Maple Tree</a></h2></section>
+            <section><h2><a href="#43.03738,-87.93052">Marquette</a></h2><p><a href="#43.03944,-87.92963">University Hill</a></p></section>
+            <section><h2><a href="#43.04664,-87.96083">Martin Drive</a></h2></section>
+            <section><h2><a href="#43.11559,-87.97620">McGovern Park</a></h2></section>
+            <section><h2><a href="#43.15213,-88.02131">Melody View</a></h2></section>
+            <section><h2><a href="#43.13882,-88.01872">Menomonee River Hills</a></h2></section>
+            <section><h2><a href="#43.13948,-87.99558">Menomonee River Hills East</a></h2></section>
+            <section><h2><a href="#43.11699,-87.92509">Menomonee River Parkway</a></h2><p><a href="#43.11699,-87.92509">Milwaukee River Parkway</a></p></section>
+            <section><h2><a href="#43.02822,-87.96345">Menomonee Valley</a></h2></section>
+            <section><h2><a href="#43.03543,-87.95586">Merrill Park</a></h2></section>
+            <section><h2><a href="#43.06426,-87.95424">Metcalfe Park</a></h2></section>
+            <section><h2><a href="#43.05525,-87.94469">Midtown</a></h2></section>
+            <section><h2><a href="#43.14124,-88.05982">Mill Valley</a></h2></section>
+            <section><h2><a href="#43.04167,-87.96197">Miller Valley</a></h2><p><a href="#43.03948,-87.95870">West End</a></p></section>
+            <section><h2><a href="#42.94325,-87.89837">Mitchell Field</a></h2></section>
+            <section><h2><a href="#43.02653,-87.94448">Mitchell Park</a></h2></section>
+            <section><h2><a href="#42.95728,-87.92670">Mitchell West</a></h2></section>
+            <section><h2><a href="#42.97733,-88.02269">Morgan Heights</a></h2></section>
+            <section><h2><a href="#42.98392,-87.92440">Morgandale</a></h2><p><a href="#42.98453,-87.92314">Ohio Park</a></p></section>
+            <section><h2><a href="#43.07278,-88.02954">Mount Mary</a></h2></section>
+            <section><h2><a href="#42.97872,-87.96135">Mount Olivet</a></h2></section>
+            <section><h2><a href="#43.06595,-87.88354">Murray Hill</a></h2><p><a href="#43.06143,-87.88627">East Side</a> · <a href="#43.06613,-87.88289">Murray Hill</a></p></section>
+            <section><h2><a href="#43.01183,-87.94023">Muskego Way</a></h2></section>
+            <section><h2><a href="#43.08388,-88.01235">Nash Park</a></h2></section>
+            <section><h2><a href="#43.01970,-87.95015">National Park</a></h2></section>
+            <section><h2><a href="#42.93429,-87.91373">New Coeln</a></h2><p><a href="#42.93429,-87.91373">New Coeln, Wisconsin</a></p></section>
+            <section><h2><a href="#43.06616,-87.92931">North Division</a></h2><p><a href="#43.06356,-87.92594">Lindsay Heights</a></p></section>
+            <section><h2><a href="#43.18131,-88.02914">North Meadows</a></h2></section>
+            <section><h2><a href="#43.06623,-87.87410">Northpoint</a></h2><p><a href="#43.06826,-87.87746">Downer Avenue</a> · <a href="#43.05749,-87.88235">Historic Water Tower Neighborhood</a></p></section>
+            <section><h2><a href="#43.18248,-88.01047">Northridge</a></h2></section>
+            <section><h2><a href="#43.18501,-87.99932">Northridge Lakes</a></h2></section>
+            <section><h2><a href="#43.10317,-87.95833">Old North Milwaukee</a></h2><p><a href="#43.10265,-87.95904">North Milwaukee</a></p></section>
+            <section><h2><a href="#43.13011,-88.06027">Park Knoll</a></h2></section>
+            <section><h2><a href="#43.15473,-88.05455">Park Place</a></h2></section>
+            <section><h2><a href="#43.04990,-87.93572">Park View</a></h2></section>
+            <section><h2><a href="#43.06451,-87.94249">Park West</a></h2><p><a href="#43.07322,-87.95000">30th Street Corridor</a> · <a href="#43.06420,-87.94249">Amani</a></p></section>
+            <section><h2><a href="#43.12872,-88.02956">Parkway Hills</a></h2></section>
+            <section><h2><a href="#43.16584,-88.03834">Pheasant Run</a></h2></section>
+            <section><h2><a href="#43.16026,-88.00497">Pollber Heights</a></h2></section>
+            <section><h2><a href="#42.99191,-87.91982">Polonia</a></h2><p><a href="#42.99100,-87.93320">Crisol Corridor</a></p></section>
+            <section><h2><a href="#42.97184,-88.00298">Red Oak Heights</a></h2><p><a href="#42.97164,-87.99980">Town Hall Terrace</a></p></section>
+            <section><h2><a href="#43.18941,-88.01981">Ridgeview</a></h2><p><a href="#43.18953,-88.01981">Hilltop Parish</a></p></section>
+            <section><h2><a href="#42.98462,-88.00268">River Bend</a></h2></section>
+            <section><h2><a href="#43.06736,-87.89157">Riverside Park</a></h2></section>
+            <section><h2><a href="#43.16874,-88.02938">Riverton Heights</a></h2></section>
+            <section><h2><a href="#43.08185,-87.89879">Riverwest</a></h2></section>
+            <section><h2><a href="#42.97736,-88.01276">Rolling Green</a></h2></section>
+            <section><h2><a href="#43.08476,-87.96030">Roosevelt Grove</a></h2></section>
+            <section><h2><a href="#42.97774,-87.99339">Root Creek</a></h2></section>
+            <section><h2><a href="#43.09499,-87.93386">Rufus King</a></h2></section>
+            <section><h2><a href="#43.08755,-88.02048">Saint Amelian&#39;s</a></h2><p><a href="#43.08751,-88.02470">Saint Aemilian&#39;s</a></p></section>
+            <section><h2><a href="#43.07164,-87.98044">Saint Joseph</a></h2><p><a href="#43.06932,-87.96935">Center Street Marketplace</a> · <a href="#43.07071,-87.97618">Saint Joseph&#39;s</a></p></section>
+            <section><h2><a href="#42.97757,-87.91433">Saveland Park</a></h2></section>
+            <section><h2><a href="#43.05086,-87.91200">Schlitz Park</a></h2></section>
+            <section><h2><a href="#43.17528,-88.01002">Servite Woods</a></h2></section>
+            <section><h2><a href="#43.07214,-87.96143">Sherman Park</a></h2></section>
+            <section><h2><a href="#43.02036,-87.95710">Silver City</a></h2></section>
+            <section><h2><a href="#43.12186,-87.99809">Silver Spring</a></h2><p><a href="#43.11571,-87.99113">Westlawn</a></p></section>
+            <section><h2><a href="#43.12300,-88.02305">Silver Swan</a></h2><p><a href="#43.12263,-88.02776">Silverswan</a></p></section>
+            <section><h2><a href="#42.98622,-87.94543">Southgate</a></h2></section>
+            <section><h2><a href="#42.97757,-87.94614">Southpoint</a></h2><p><a href="#42.97589,-87.95124">Lynndale</a></p></section>
+            <section><h2><a href="#43.03589,-87.97749">Story Hill</a></h2></section>
+            <section><h2><a href="#43.07902,-87.97253">Sunset Heights</a></h2><p><a href="#43.07716,-87.96732">Sherman Park</a> · <a href="#43.07902,-87.97253">Sunset Heights</a></p></section>
+            <section><h2><a href="#43.03485,-87.96558">The Valley-Pigsville</a></h2><p><a href="#43.03551,-87.96401">Neighborhoods of Milwaukee</a></p></section>
+            <section><h2><a href="#43.12281,-87.95410">Thurston Woods</a></h2></section>
+            <section><h2><a href="#43.11021,-88.03330">Timmerman Airport</a></h2></section>
+            <section><h2><a href="#43.11449,-88.05065">Timmerman West</a></h2><p><a href="#43.10735,-88.06165">Butler</a></p></section>
+            <section><h2><a href="#42.97550,-87.90097">Tippecanoe</a></h2></section>
+            <section><h2><a href="#43.14487,-87.96285">Town And Country Manor</a></h2><p><a href="#43.14487,-87.96285">Town &amp; Country Manor</a></p></section>
+            <section><h2><a href="#43.05469,-87.93475">Triangle</a></h2></section>
+            <section><h2><a href="#43.05739,-87.92851">Triangle North</a></h2></section>
+            <section><h2><a href="#43.15174,-87.96090">Tripoli Park</a></h2></section>
+            <section><h2><a href="#43.07195,-87.87661">Upper East Side</a></h2></section>
+            <section><h2><a href="#43.06433,-87.97743">Uptown</a></h2><p><a href="#43.06251,-87.96996">Uptown Crossing</a></p></section>
+            <section><h2><a href="#43.11588,-88.02070">Valhalla</a></h2></section>
+            <section><h2><a href="#43.04103,-87.98518">Valley Forge</a></h2></section>
+            <section><h2><a href="#43.02387,-87.97663">Veterans Affairs</a></h2></section>
+            <section><h2><a href="#43.10867,-88.02104">Vogel Park</a></h2></section>
+            <section><h2><a href="#43.10142,-87.97107">Wahl Park</a></h2></section>
+            <section><h2><a href="#43.02196,-87.92626">Walker&#39;s Point</a></h2><p><a href="#43.02512,-87.93028">Cesar E. Chavez Drive</a> · <a href="#43.02894,-87.91531">Reed Street Yards</a> · <a href="#43.02015,-87.92547">Walker Square</a></p></section>
+            <section><h2><a href="#43.05466,-87.95463">Walnut Hill</a></h2></section>
+            <section><h2><a href="#43.05498,-87.97977">Washington Heights</a></h2></section>
+            <section><h2><a href="#43.05431,-87.96479">Washington Park</a></h2></section>
+            <section><h2><a href="#42.97736,-88.00284">Wedgewood</a></h2><p><a href="#42.97736,-88.00284">Wedgewood Park</a></p></section>
+            <section><h2><a href="#42.98454,-88.03247">West View</a></h2></section>
+            <section><h2><a href="#43.17547,-88.00272">Whispering Hills</a></h2></section>
+            <section><h2><a href="#42.99198,-87.98266">White Manor</a></h2></section>
+            <section><h2><a href="#43.04607,-87.97975">Wick Field</a></h2></section>
+            <section><h2><a href="#43.08601,-87.91063">Williamsburg</a></h2><p><a href="#43.08601,-87.91063">Williamsburg Heights</a></p></section>
+            <section><h2><a href="#42.96803,-87.94061">Wilson Park</a></h2></section>
+            <section><h2><a href="#42.97180,-88.01133">Woodland Court</a></h2></section>
+            <section><h2><a href="#43.14482,-87.98064">Wyrick Park</a></h2></section>
+            <section><h2><a href="#43.04602,-87.90192">Yankee Hill</a></h2></section>
+            <section><h2><a href="#43.03024,-88.03968">Zoo</a></h2><p><a href="#43.03493,-88.04686">Bluemound Manor</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/chicago-il">Chicago</a> · <a href="/neighborhoods/indianapolis-in">Indianapolis</a> · <a href="/neighborhoods/detroit-mi">Detroit</a> · <a href="/neighborhoods/des-moines-ia">Des Moines</a> · <a href="/neighborhoods/columbus-oh">Columbus</a> · <a href="/neighborhoods/omaha-ne">Omaha</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

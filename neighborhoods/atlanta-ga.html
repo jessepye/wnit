@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Atlanta Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 115 neighborhoods in Atlanta, Georgia on one map, from Adair Park to Woodward. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/atlanta-ga" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Atlanta Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 115 neighborhoods in Atlanta, Georgia on one map, from Adair Park to Woodward. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/atlanta-ga" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Atlanta</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Georgia, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-84.55084,33.64792,-84.28956,33.88682">
+        <p class="city-count">115 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 115, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#33.72879,-84.40625">Adair Park</a></h2><p><a href="#33.72580,-84.41248">Adair Park</a> · <a href="#33.72703,-84.40214">Pittsburgh</a></p></section>
+            <section><h2><a href="#33.70901,-84.46921">Adams Park</a></h2><p><a href="#33.71005,-84.46229">Adams Park</a> · <a href="#33.71048,-84.48698">Cascade Heights</a></p></section>
+            <section><h2><a href="#33.75039,-84.51393">Adamsville</a></h2><p><a href="#33.76292,-84.51235">Normandy Forest</a></p></section>
+            <section><h2><a href="#33.75848,-84.35825">Atlanta-Inman Park</a></h2><p><a href="#33.75981,-84.35647">Atlanta-Inman Park</a> · <a href="#33.75596,-84.36216">Inman Park</a></p></section>
+            <section><h2><a href="#33.70234,-84.51118">Ben Hill</a></h2></section>
+            <section><h2><a href="#33.84488,-84.38837">Buckhead</a></h2><p><a href="#33.80425,-84.39758">Brookwood</a> · <a href="#33.80721,-84.38832">Brookwood Hills</a> · <a href="#33.84913,-84.39521">Buckhead</a> <span class="parts">(<a href="#33.86890,-84.42812">East Conway Hill</a>, <a href="#33.81602,-84.41341">Ellsworth Park</a>, <a href="#33.88497,-84.40269">Millbrook</a>, <a href="#33.84844,-84.36196">Resurgens Plaza</a>, <a href="#33.86425,-84.36043">The Park at East Paces</a>)</span> · <a href="#33.82904,-84.35593">Lindbergh</a> <span class="parts">(<a href="#33.84264,-84.35326">The Hill</a>)</span></p></section>
+            <section><h2><a href="#33.76937,-84.34002">Candler Park</a></h2><p><a href="#33.76861,-84.33736">Candler Park</a> · <a href="#33.77599,-84.34018">Druid Hills</a> · <a href="#33.76290,-84.34666">Edgewood</a> · <a href="#33.76444,-84.32477">Lake Claire</a> · <a href="#33.76798,-84.34537">Little Five Points</a></p></section>
+            <section><h2><a href="#33.74003,-84.47826">Cascade Heights</a></h2><p><a href="#33.74329,-84.47969">Cascade Heights</a> <span class="parts">(<a href="#33.74329,-84.47969">Stratford</a>)</span> · <a href="#33.73296,-84.44696">Westview</a></p></section>
+            <section><h2><a href="#33.77843,-84.49226">Center Hill</a></h2><p><a href="#33.79182,-84.48609">Center Hill</a> · <a href="#33.77105,-84.48516">Collier Heights</a> <span class="parts">(<a href="#33.77825,-84.50672">Carroll Heights</a>, <a href="#33.77107,-84.50171">Fairburn Heights</a>)</span></p></section>
+            <section><h2><a href="#33.77584,-84.39713">Downtown</a></h2><p><a href="#33.77584,-84.39713">Downtown</a> · <a href="#33.76021,-84.39438">Five Points</a> · <a href="#33.74919,-84.39442">South Downtown</a></p></section>
+            <section><h2><a href="#33.73506,-84.35781">East Atlanta</a></h2><p><a href="#33.73908,-84.34172">East Atlanta</a> <span class="parts">(<a href="#33.73533,-84.34542">Brownwood</a>, <a href="#33.72579,-84.32926">Eastland Heights</a>)</span> · <a href="#33.73487,-84.35878">Glenwood Park</a> <span class="parts">(<a href="#33.73031,-84.35574">Ormewood</a>)</span></p></section>
+            <section><h2><a href="#33.79348,-84.32330">Emory Highlands</a></h2><p><a href="#33.79135,-84.31607">Emory Estates</a></p></section>
+            <section><h2><a href="#33.75281,-84.38597">Five Points</a></h2><p><a href="#33.75228,-84.38539">Five Points</a> · <a href="#33.76177,-84.38546">Hotel District</a></p></section>
+            <section><h2><a href="#33.73242,-84.38162">Grant Park</a></h2><p><a href="#33.73502,-84.37258">Grant Park</a> · <a href="#33.72631,-84.37576">Peoplestown</a> · <a href="#33.74219,-84.38380">Summerhill</a> <span class="parts">(<a href="#33.74573,-84.38451">Capitol Gateway</a>)</span></p></section>
+            <section><h2><a href="#33.76363,-84.45375">Grove Park</a></h2><p><a href="#33.78633,-84.46641">Carey Park</a> <span class="parts">(<a href="#33.78822,-84.45627">West Highland</a>)</span> · <a href="#33.77245,-84.46927">Center Hill</a> · <a href="#33.76022,-84.46208">Dixie Hills</a> · <a href="#33.75692,-84.43792">Grove Park</a> <span class="parts">(<a href="#33.75775,-84.44002">Battle Hill Haven</a>)</span></p></section>
+            <section><h2><a href="#33.79035,-84.40164">Home Park</a></h2><p><a href="#33.78413,-84.41049">Howell Station</a></p></section>
+            <section><h2><a href="#33.75383,-84.33321">Kirkwood</a></h2><p><a href="#33.74649,-84.29955">East Lake</a> <span class="parts">(<a href="#33.74941,-84.29630">East Lake Highlands</a>, <a href="#33.74256,-84.29268">Glenwood Hills</a>)</span> · <a href="#33.75382,-84.33321">Kirkwood</a></p></section>
+            <section><h2><a href="#33.66517,-84.37510">Lakewood Heights-Southeastern Atlanta</a></h2><p><a href="#33.70471,-84.38857">Lakewood Heights</a> <span class="parts">(<a href="#33.68765,-84.39092">Browns Mill</a>, <a href="#33.68749,-84.36257">Cornell</a>, <a href="#33.68373,-84.37591">Rosedale Heights</a>, <a href="#33.71473,-84.38066">Roseland</a>)</span> · <a href="#33.66440,-84.37195">Lakewood Heights-Southeastern Atlanta</a> <span class="parts">(<a href="#33.65519,-84.35647">Doral Park</a>, <a href="#33.65118,-84.37209">Gilbert Gardens</a>, <a href="#33.67694,-84.38958">Orchard Knob</a>, <a href="#33.64904,-84.35914">Pinecrest Hills</a>, <a href="#33.65169,-84.39340">Plunket Town</a>)</span></p></section>
+            <section><h2><a href="#33.76876,-84.41093">Marietta Street Artery</a></h2><p><a href="#33.76826,-84.41106">English Ave.</a></p></section>
+            <section><h2><a href="#33.73912,-84.39793">Mechanicsville</a></h2></section>
+            <section><h2><a href="#33.78175,-84.37962">Midtown</a></h2><p><a href="#33.79574,-84.37964">Ansley Park</a> · <a href="#33.77745,-84.38348">Midtown Atlanta</a></p></section>
+            <section><h2><a href="#33.73026,-84.53425">Midwest Cascade</a></h2></section>
+            <section><h2><a href="#33.80722,-84.35892">Morningside-Lenox Park</a></h2><p><a href="#33.80023,-84.34661">Lenox Park</a> <span class="parts">(<a href="#33.79801,-84.34316">Villa Park</a>)</span> · <a href="#33.81586,-84.35464">Lindridge Martin Manor</a> <span class="parts">(<a href="#33.81252,-84.35137">Woodland Hills</a>)</span> · <a href="#33.80548,-84.36722">Morningside-Lenox Park</a> <span class="parts">(<a href="#33.80711,-84.37100">Mayfair</a>)</span></p></section>
+            <section><h2><a href="#33.84408,-84.44426">Oakdale</a></h2><p><a href="#33.85227,-84.45218">Rivermeade</a> · <a href="#33.82455,-84.43078">Westover Plantation</a> · <a href="#33.80053,-84.41180">Woodward</a></p></section>
+            <section><h2><a href="#33.75812,-84.34522">Oakland</a></h2></section>
+            <section><h2><a href="#33.71685,-84.43400">Oakland City</a></h2><p><a href="#33.71790,-84.40295">Capitol View</a> · <a href="#33.71642,-84.43901">Oakland City</a> · <a href="#33.70520,-84.41813">Sylvan Hills</a> <span class="parts">(<a href="#33.70305,-84.42527">Forrest Park</a>, <a href="#33.67884,-84.40539">Hammond Park</a>)</span></p></section>
+            <section><h2><a href="#33.76729,-84.36939">Old Fourth Ward</a></h2></section>
+            <section><h2><a href="#33.77083,-84.35583">Poncey-Highland</a></h2><p><a href="#33.76899,-84.35621">Linwood</a></p></section>
+            <section><h2><a href="#33.74783,-84.36089">Reynoldstown</a></h2><p><a href="#33.74912,-84.36512">Cabbagetown</a> · <a href="#33.74843,-84.35430">Reynoldstown</a> <span class="parts">(<a href="#33.74480,-84.36348">Madison Yards</a>)</span></p></section>
+            <section><h2><a href="#33.80910,-84.44539">Rockdale</a></h2><p><a href="#33.78084,-84.42261">Bankhead</a> · <a href="#33.80922,-84.44547">Riverside</a> <span class="parts">(<a href="#33.80934,-84.48232">Chattahoochee</a>, <a href="#33.79559,-84.42813">Ellen</a>, <a href="#33.81885,-84.45712">Magnolia</a>, <a href="#33.82407,-84.45267">Ridgewood Heights</a>, <a href="#33.80894,-84.44681">Tilford</a>)</span> · <a href="#33.78292,-84.43963">Rockdale</a></p></section>
+            <section><h2><a href="#33.67792,-84.51207">Sandtown-Southeastern Atlanta</a></h2><p><a href="#33.68159,-84.49315">Golden Acres</a></p></section>
+            <section><h2><a href="#33.75706,-84.37782">Sweet Auburn</a></h2></section>
+            <section><h2><a href="#33.71223,-84.35989">Thomasville</a></h2></section>
+            <section><h2><a href="#33.78823,-84.35800">Virginia-Highland</a></h2><p><a href="#33.78992,-84.35225">North Highlands</a></p></section>
+            <section><h2><a href="#33.75165,-84.41543">West End</a></h2><p><a href="#33.74859,-84.40188">Castleberry Hill</a> · <a href="#33.75307,-84.41582">English Avenue and Vine City</a> <span class="parts">(<a href="#33.74724,-84.41239">Atlanta University Center</a>, <a href="#33.74905,-84.42342">Joel Chandler Harris Homes</a>)</span> · <a href="#33.73667,-84.41856">West End</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/nashville-tn">Nashville</a> · <a href="/neighborhoods/charlotte-nc">Charlotte</a> · <a href="/neighborhoods/memphis-tn">Memphis</a> · <a href="/neighborhoods/raleigh-nc">Raleigh</a> · <a href="/neighborhoods/orlando-fl">Orlando</a> · <a href="/neighborhoods/new-orleans-la">New Orleans</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip">Share this spot</button>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
