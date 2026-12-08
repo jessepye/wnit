@@ -148,6 +148,30 @@ if (!LIVE) {
     assert.equal(await page.evaluate(() => window.wnit.boundary.properties.from), 'hoodmap', "in Austin, WNIT's own shape");
   });
 
+  await scenario('"Open in…": other maps at the pin, a menu that opens and closes', GPS, async (page) => {
+    await page.goto(BASE);
+    await hood(page, /^Hyde Park$/);
+    assert.equal(await page.isVisible('#open-menu'), false);
+    await page.click('#open-in');
+    assert.equal(await page.getAttribute('#open-in', 'aria-expanded'), 'true');
+    const href = (id) => page.locator(id).getAttribute('href');
+    assert.equal(await href('#open-google'), 'https://www.google.com/maps/search/?api=1&query=30.30600,-97.72900');
+    assert.equal(await href('#open-streetview'), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=30.30600,-97.72900');
+    assert.equal(await href('#open-apple'), 'https://maps.apple.com/?ll=30.30600,-97.72900&q=Hyde%20Park');
+    assert.match(await href('#open-osm'), /openstreetmap\.org\/\?mlat=30\.30600&mlon=-97\.72900/);
+    // Esc closes the menu, not the spot; a click elsewhere closes it too
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#open-menu'), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-in');
+    assert.equal(await page.isVisible('#hood'), true, 'the spot is still there');
+    await page.keyboard.press('ArrowDown'); // keyboard: into the list, arrows move
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-google');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-osm');
+    await page.mouse.click(900, 400);
+    assert.equal(await page.isVisible('#open-menu'), false);
+  });
+
   await scenario('search -> pick result -> name + outline', GPS, async (page, calls) => {
     await page.goto(BASE);
     await hood(page, 'Hyde Park');
