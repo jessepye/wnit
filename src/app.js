@@ -48,7 +48,7 @@ const FIT_SPAN = { neighborhood: 0.25, settlement: 1, county: 3 };
 
 const ids = [
   'search', 'q', 'locate', 'theme', 'results', 'card', 'eyebrow', 'tag', 'why', 'close', 'hood', 'broader', 'where', 'note', 'via',
-  'actions', 'share', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
+  'actions', 'share', 'open-in', 'open-menu', 'open-google', 'open-streetview', 'open-apple', 'open-osm', 'fix', 'toast', 'about', 'about-title', 'about-why', 'source-list', 'levels', 'osm-link',
   'ad', 'ad-slot', 'ads-setting', 'ads-state', 'ads-toggle',
 ];
 const els = Object.fromEntries(ids.map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), document.getElementById(id)]));
@@ -412,6 +412,7 @@ function lookup(lat, lon, { accuracy } = {}) {
   const ll = `${lat.toFixed(5)}/${lon.toFixed(5)}`;
   els.fix.href = `https://www.openstreetmap.org/note/new#map=18/${ll}`;
   els.osmLink.href = `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=17/${ll}`;
+  setOpenLinks(lat, lon);
   render({ state: 'loading', eyebrow: 'Looking up', title: 'This spot…', note: `${lat.toFixed(5)}, ${lon.toFixed(5)}` });
   return show(s, sourceId);
 }
@@ -543,6 +544,7 @@ function render({ state, eyebrow, tag = '', title, broader = '', where = '', not
   setText(els.note, note);
   setText(els.via, via);
   els.actions.hidden = !['result', 'empty'].includes(state);
+  if (els.actions.hidden) closeMenu();
   els.why.hidden = !['result', 'empty', 'error'].includes(state);
   els.close.hidden = !spot;
 }
@@ -984,6 +986,7 @@ function hideResults() {
 // Esc: close the search results, else leave the search box, else clear the spot.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || els.about.open) return;
+  if (closeMenu(true)) return;
   if (!els.results.hidden) {
     suggester.cancel();
     hideResults();
@@ -1033,6 +1036,70 @@ els.share.addEventListener('click', async () => {
     if (err.name !== 'AbortError') toast("Couldn't share. Copy the address bar instead.");
   }
 });
+
+// ---------------------------------------------------------------- open in…
+// Links out to other maps, for what WNIT doesn't do (businesses, Street View, directions).
+// Plain links: nothing loads from them until someone picks one. Google's are its documented
+// Maps URLs (no key needed); on phones they open the Maps app when it's installed.
+
+/** Point the "Open in…" links at a spot (`name` labels Apple's pin once there's an answer). */
+function setOpenLinks(lat, lon, name = '') {
+  if (!els.openIn) return;
+  const la = lat.toFixed(5);
+  const lo = lon.toFixed(5);
+  els.openGoogle.href = `https://www.google.com/maps/search/?api=1&query=${la},${lo}`;
+  els.openStreetview.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}`;
+  els.openApple.href = `https://maps.apple.com/?ll=${la},${lo}${name ? `&q=${encodeURIComponent(name)}` : ''}`;
+  els.openOsm.href = els.osmLink.href;
+}
+
+function openMenu(focusFirst) {
+  const a = spot?.shown?.answer;
+  if (spot) setOpenLinks(spot.lat, spot.lon, a?.title || '');
+  els.openMenu.hidden = false;
+  els.openIn.setAttribute('aria-expanded', 'true');
+  if (focusFirst) els.openMenu.querySelector('a').focus();
+}
+
+function closeMenu(refocus) {
+  if (!els.openMenu || els.openMenu.hidden) return false;
+  els.openMenu.hidden = true;
+  els.openIn.setAttribute('aria-expanded', 'false');
+  if (refocus) els.openIn.focus();
+  return true;
+}
+
+// (a city page made from an older index.html has no menu until it's rebuilt)
+if (els.openIn) {
+  els.openIn.addEventListener('click', (e) => {
+    if (els.openMenu.hidden) openMenu(e.detail === 0); // keyboard: straight into the list
+    else closeMenu();
+  });
+  els.openIn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      openMenu(true);
+    }
+  });
+  els.openMenu.addEventListener('keydown', (e) => {
+    const items = [...els.openMenu.querySelectorAll('a')];
+    const i = items.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      items[(i + step + items.length) % items.length].focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      items[e.key === 'Home' ? 0 : items.length - 1].focus();
+    } else if (e.key === 'Tab') closeMenu();
+  });
+  els.openMenu.addEventListener('click', (e) => {
+    if (e.target.closest('a')) closeMenu();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.open-in')) closeMenu();
+  });
+}
 
 // ---------------------------------------------------------------- start
 

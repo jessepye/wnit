@@ -750,6 +750,76 @@ body[data-ad='leaderboard'] {
   outline-offset: 2px;
 }
 
+/* "Open in…": other maps, in a small menu over the card (up on phones, where the card is at
+   the bottom; down on wider screens, where it's at the top) */
+.open-in {
+  position: relative;
+}
+
+.open-in .chip::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 8px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+  opacity: 0.6;
+}
+
+.open-menu {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: calc(100% + 6px);
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.open-menu[hidden] {
+  display: none;
+}
+
+.open-menu a {
+  display: block;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.open-menu a:hover,
+.open-menu a:focus-visible {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  outline: none;
+}
+
+/* phones: Share, Open in… and Wrong? fit one row on a 390 px screen (narrower ones wrap) */
+@media (max-width: 719px) {
+  .actions {
+    gap: 6px;
+  }
+
+  .actions .chip {
+    padding: 0 12px;
+  }
+}
+
+@media (min-width: 720px) {
+  .open-menu {
+    bottom: auto;
+    top: calc(100% + 6px);
+  }
+}
+
 .toast {
   position: fixed;
   z-index: 4;

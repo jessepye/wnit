@@ -16,6 +16,7 @@ Open the page and get a map with a pin where you are and the **name of the neigh
 - 🗺️ Outlines the area it names (neighborhood, town or county), using OpenStreetMap shapes plus Zillow's US boundaries
 - ✋ Tap anywhere to move the pin (dragging always moves the map), or paste `lat, lon` in the search box. The × on the card (or Esc) clears it
 - 🔎 **Search as you type:** neighborhoods, towns, counties, states and countries show up with the first letters, nearby ones first, from WNIT's own index (no server to wait for); addresses and streets join in from Photon a moment later. Arrow keys and Enter, or tap; the box remembers your last five places
+- 🧭 **Open in…** on the card takes the spot to Google Maps, Street View, Apple Maps or OpenStreetMap, for businesses, photos and directions (plain links: nothing loads from them until you pick one)
 - 🔗 Shareable links: `…/#30.30600,-97.72900` (add `?source=esri` to share a source choice)
 - 🏙️ Every city with a neighborhood map has its own address, like a maps app's place link: [`/neighborhoods/austin-tx`](https://whatneighborhoodisthis.com/neighborhoods/austin-tx) opens the map on Austin, with all its neighborhoods listed in the card (each name drops the pin on it)
 - 🎨 Familiar map colors, modeled on Google Maps: white streets, blue water, green parks and yellow highways by day; blue-gray land, light streets and navy water in dark mode

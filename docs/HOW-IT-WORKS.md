@@ -55,7 +55,7 @@ The app calls the browser's **Geolocation API** (`navigator.geolocation`). Your 
 
 **Latitude/longitude** are the world's address system: degrees north/south of the equator and east/west of Greenwich. `30.30600, -97.72900` is a spot in Austin. Five decimal places is about one meter.
 
-The app writes the spot into the page's address: `whatneighborhoodisthis.com/#30.30600,-97.72900`. The part after `#` is a **hash**. The browser doesn't send it to any server, but the app reads it, so a copied link opens the same spot. That's the "Share this spot" button.
+The app writes the spot into the page's address: `whatneighborhoodisthis.com/#30.30600,-97.72900`. The part after `#` is a **hash**. The browser doesn't send it to any server, but the app reads it, so a copied link opens the same spot. That's the "Share" button.
 
 ### Step 3: drawing the map
 
