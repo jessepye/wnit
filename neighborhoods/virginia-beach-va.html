@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Virginia Beach Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 149 neighborhoods in Virginia Beach, Virginia on one map, from Alanton to Woodhaven. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/virginia-beach-va" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Virginia Beach Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 149 neighborhoods in Virginia Beach, Virginia on one map, from Alanton to Woodhaven. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/virginia-beach-va" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Virginia Beach</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Virginia, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-76.22824,36.55042,-75.86705,36.93229">
+        <p class="city-count">149 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 149, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#36.59731,-76.09736">Blackwater</a></h2><p><a href="#36.59731,-76.09736">Blackwater</a> · <a href="#36.61844,-76.02847">Creeds</a> <span class="parts">(<a href="#36.57828,-76.01479">Munden</a>, <a href="#36.62999,-76.04552">Pungo Ferry</a>)</span></p></section>
+            <section><h2><a href="#36.80491,-75.97727">Dam Neck Naval Air Station</a></h2></section>
+            <section><h2><a href="#36.92069,-76.00817">Fort Story</a></h2></section>
+            <section><h2><a href="#36.79846,-76.13567">Kempsville</a></h2><p><a href="#36.82328,-76.07881">Green Run</a> <span class="parts">(<a href="#36.79142,-76.07227">Cardinal Estates</a>, <a href="#36.81373,-76.07894">Kings Arm</a>, <a href="#36.81012,-76.06230">Lamplight Manor</a>, <a href="#36.80634,-76.07346">Magic Hollow</a>, <a href="#36.83201,-76.06106">Nottingham Estates</a>, <a href="#36.82708,-76.06761">Nottingham South</a>, <a href="#36.81785,-76.09118">Pecan Gardens</a>, <a href="#36.82928,-76.08902">Princess Anne Plaza</a>, <a href="#36.80738,-76.08671">The Lakes</a>, <a href="#36.82871,-76.09853">Windsor Woods</a>)</span> · <a href="#36.82140,-76.17275">Kempsville</a> <span class="parts">(<a href="#36.83433,-76.18285">Arrowhead</a>, <a href="#36.81087,-76.19093">Avalon Hills</a>, <a href="#36.81706,-76.19115">Avalon Terrace</a>, <a href="#36.83073,-76.22475">Ballylynn Shores</a>, <a href="#36.81167,-76.20349">Barret&#39;s Corner</a>, <a href="#36.80886,-76.16157">Bellany Manor</a>, <a href="#36.78798,-76.19884">Brigadoon</a>, <a href="#36.82807,-76.17680">Carolanne Farms</a>, <a href="#36.80349,-76.21282">College Park</a>, <a href="#36.83815,-76.18610">Easton Place</a>, <a href="#36.82218,-76.21425">Elizabeth River Shores</a>, <a href="#36.82154,-76.17249">Fairfield</a>, <a href="#36.84316,-76.18237">Greenwich</a>, <a href="#36.81078,-76.17182">Haven Heights</a>, <a href="#36.80535,-76.18030">Homestead</a>, <a href="#36.83642,-76.16997">Huntington</a>, <a href="#36.81594,-76.21848">Indian River Estates</a>, <a href="#36.81057,-76.21910">Indian River Park</a>, <a href="#36.81862,-76.15385">Kempsville Colony</a>, <a href="#36.82801,-76.15115">Kempsville Gardens</a>, <a href="#36.83363,-76.15620">Kempsville Heights</a>, <a href="#36.81355,-76.21278">Knob Hill</a>, <a href="#36.81752,-76.20363">Lakeville Estates</a>, <a href="#36.80172,-76.20456">Level Green</a>, <a href="#36.83001,-76.19546">Pleasant Point</a>, <a href="#36.82268,-76.22076">Sherry Park</a>, <a href="#36.82533,-76.20568">Westview Village</a>, <a href="#36.82296,-76.18495">Whitehurst Landing</a>, <a href="#36.81024,-76.19720">Woodhaven</a>)</span> · <a href="#36.82272,-76.13087">Larkspur</a> · <a href="#36.78120,-76.14255">Salem</a> <span class="parts">(<a href="#36.77262,-76.19514">Alexandria</a>, <a href="#36.78442,-76.13231">Bellamy Plantation</a>, <a href="#36.77513,-76.18553">Charlestown Lakes</a>, <a href="#36.77030,-76.17003">Charlestown Lakes South</a>, <a href="#36.78795,-76.17250">Charlestowne</a>, <a href="#36.76871,-76.14391">Glenwood</a>)</span></p></section>
+            <section><h2><a href="#36.80346,-76.02619">Nimmo</a></h2><p><a href="#36.82229,-76.03191">Gatewood Park</a></p></section>
+            <section><h2><a href="#36.84910,-76.09669">North Central</a></h2><p><a href="#36.85274,-76.07418">Kings Grant</a> <span class="parts">(<a href="#36.85062,-76.07643">Eastern Park</a>, <a href="#36.86266,-76.07999">Little Haven</a>, <a href="#36.85306,-76.06997">Lynnhaven Acres</a>)</span> · <a href="#36.84172,-76.07298">Lynnhaven</a> <span class="parts">(<a href="#36.84582,-76.06961">Chesopeian Colony</a>, <a href="#36.83905,-76.06191">Eureka Park</a>, <a href="#36.84112,-76.07261">Pinewood Gardens</a>)</span> · <a href="#36.87211,-76.09298">Lynnwood</a> <span class="parts">(<a href="#36.88182,-76.10370">Caraway Point</a>, <a href="#36.88747,-76.09485">Hill Point</a>, <a href="#36.86451,-76.09394">Michaelwood</a>, <a href="#36.87500,-76.10055">Redwood Farm</a>)</span> · <a href="#36.84967,-76.09833">North Central</a> <span class="parts">(<a href="#36.84414,-76.10790">Birchwood-Gardens</a>, <a href="#36.85247,-76.10291">Lynn Shores</a>, <a href="#36.84385,-76.09453">Malibu</a>, <a href="#36.85445,-76.10726">Thalia Shores</a>)</span> · <a href="#36.83922,-76.11686">Thalia</a> <span class="parts">(<a href="#36.85291,-76.11735">Thalia Gardens</a>, <a href="#36.84903,-76.11418">Thalia Manor</a>, <a href="#36.84082,-76.12077">Thalia Village</a>)</span></p></section>
+            <section><h2><a href="#36.86805,-76.03671">Northeast</a></h2><p><a href="#36.87647,-76.03725">Alanton</a> <span class="parts">(<a href="#36.88512,-76.05462">Forest Hills</a>, <a href="#36.88140,-76.04801">Great Neck Estates</a>, <a href="#36.88387,-76.03650">Great Neck Manor</a>, <a href="#36.85527,-76.01896">Laurel Manor</a>, <a href="#36.86275,-76.02062">Linkhorn</a>, <a href="#36.86675,-76.02269">Linkhorn Estates</a>, <a href="#36.87645,-76.02022">Linkhorn Shores</a>, <a href="#36.86970,-76.04919">Trantwood Shores</a>)</span> · <a href="#36.90812,-76.04700">Bay Island</a> · <a href="#36.90573,-76.05528">Broad Bay Colony</a> · <a href="#36.85220,-76.04533">London Bridge</a> <span class="parts">(<a href="#36.83613,-76.05521">Cheltenham Square</a>, <a href="#36.84779,-76.04323">Point O&#39;Woods</a>, <a href="#36.86691,-76.06168">Robinhood Forest</a>, <a href="#36.86078,-76.05583">Southern Points</a>, <a href="#36.85749,-76.04051">Wolfsnare Plantation</a>)</span> · <a href="#36.89807,-76.00624">Northeast</a> <span class="parts">(<a href="#36.87451,-76.00431">Bay Colony</a>, <a href="#36.89792,-76.00593">Cape Story by the Sea</a>, <a href="#36.87230,-75.98462">Cavalier Park</a>, <a href="#36.86545,-75.98878">Linkhorn Park</a>, <a href="#36.90793,-76.07145">Lynnhaven Colony</a>, <a href="#36.91175,-76.07335">Lynnhaven Shores</a>, <a href="#36.87882,-76.00087">North Linkhorn Park</a>, <a href="#36.90003,-75.99066">North Virginia Beach</a>)</span> · <a href="#36.84069,-75.99761">Oceana</a> <span class="parts">(<a href="#36.84522,-76.00887">Atlantic Park</a>, <a href="#36.83281,-75.98964">Lake View</a>, <a href="#36.82121,-75.99266">Rudee Heights</a>, <a href="#36.85004,-75.98700">Salt Meadow Bay Condominiums</a>)</span></p></section>
+            <section><h2><a href="#36.85410,-76.14914">Northwest</a></h2><p><a href="#36.89465,-76.12770">Bayside</a> <span class="parts">(<a href="#36.90360,-76.11994">Bayville</a>, <a href="#36.90211,-76.12386">Bayville Park</a>, <a href="#36.89861,-76.12972">Beechwood</a>, <a href="#36.89858,-76.11352">Church Point</a>, <a href="#36.89390,-76.13761">Fentress</a>, <a href="#36.89814,-76.17676">Garden Wood Park</a>, <a href="#36.90145,-76.15409">Lake Shores</a>, <a href="#36.87898,-76.12813">Reedtown</a>, <a href="#36.88972,-76.12825">Thoroughgood</a>)</span> · <a href="#36.91052,-76.12036">Chesapeake Beach</a> <span class="parts">(<a href="#36.91016,-76.11079">Baylake Beach</a>, <a href="#36.90973,-76.12427">Baylake Pines</a>, <a href="#36.90808,-76.10042">Ocean Park</a>)</span> · <a href="#36.86038,-76.16418">Northwest</a> <span class="parts">(<a href="#36.84793,-76.16751">Boulevard Manor</a>, <a href="#36.88604,-76.18847">Diamond Lake Estates</a>, <a href="#36.85706,-76.16245">Euclid Terrace</a>, <a href="#36.85027,-76.17526">Fair Meadows</a>, <a href="#36.86634,-76.18565">Hollywood</a>, <a href="#36.87680,-76.16083">Lake Smith</a>, <a href="#36.87094,-76.14063">Lake Smith Terrace</a>, <a href="#36.89365,-76.14887">Lakeview Park</a>, <a href="#36.88938,-76.14114">Lakeview Shores</a>, <a href="#36.87474,-76.17500">Lawson Forest</a>)</span> · <a href="#36.84685,-76.14251">Pembroke Manor</a> <span class="parts">(<a href="#36.84967,-76.14988">Aragona Village</a>, <a href="#36.83896,-76.14297">Pocahontas Village</a>, <a href="#36.83998,-76.13246">Virginia Beach Town Center</a>)</span></p></section>
+            <section><h2><a href="#36.74237,-76.06486">Princess Anne</a></h2><p><a href="#36.77538,-76.10998">Landstown</a> <span class="parts">(<a href="#36.77021,-76.12683">Bellwood Meadows</a>)</span> · <a href="#36.73752,-76.06085">Princess Anne</a> <span class="parts">(<a href="#36.75565,-76.12247">Bellwood Estates</a>, <a href="#36.77780,-76.05866">Colony Acres</a>, <a href="#36.70737,-76.05622">West Landing</a>)</span></p></section>
+            <section><h2><a href="#36.71938,-75.99843">Pungo</a></h2><p><a href="#36.70929,-76.00742">Pungo</a> · <a href="#36.71942,-75.98342">Sigma</a></p></section>
+            <section><h2><a href="#36.74469,-75.96302">Sandbridge</a></h2></section>
+            <section><h2><a href="#36.91797,-76.15478">US Navy Little Creek Amphibious Base</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/chesapeake-va">Chesapeake</a> · <a href="/neighborhoods/norfolk-va">Norfolk</a> · <a href="/neighborhoods/richmond-va">Richmond</a> · <a href="/neighborhoods/raleigh-nc">Raleigh</a> · <a href="/neighborhoods/washington-dc">Washington, D.C.</a> · <a href="/neighborhoods/arlington-va">Arlington</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip" title="Share a link to this spot">Share</button>
+        <div class="open-in">
+          <button id="open-in" type="button" class="chip ghost" aria-haspopup="menu" aria-expanded="false" aria-controls="open-menu">Open in…</button>
+          <div id="open-menu" class="open-menu" role="menu" aria-label="Open this spot in another map" hidden>
+            <a id="open-google" role="menuitem" target="_blank" rel="noopener">Google Maps</a>
+            <a id="open-streetview" role="menuitem" target="_blank" rel="noopener">Street View</a>
+            <a id="open-apple" role="menuitem" target="_blank" rel="noopener">Apple Maps</a>
+            <a id="open-osm" role="menuitem" target="_blank" rel="noopener">OpenStreetMap</a>
+          </div>
+        </div>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

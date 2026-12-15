@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Baton Rouge Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 225 neighborhoods in Baton Rouge, Louisiana on one map, from Acadian Place to Zeeland Place. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/baton-rouge-la" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Baton Rouge Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 225 neighborhoods in Baton Rouge, Louisiana on one map, from Acadian Place to Zeeland Place. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/baton-rouge-la" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Baton Rouge</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Louisiana, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-91.23491,30.33841,-90.99934,30.55898">
+        <p class="city-count">225 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 225, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#30.38196,-91.18505">Downtown</a></h2><p><a href="#30.38189,-91.18507">Arlington</a> <span class="parts">(<a href="#30.36424,-91.17029">Brightside Park</a>, <a href="#30.40440,-91.19308">College Park</a>, <a href="#30.39618,-91.20026">Harwich</a>, <a href="#30.37869,-91.18794">Heatherstone</a>, <a href="#30.42368,-91.19004">Nicholson Estates</a>, <a href="#30.36900,-91.22042">Riverbend</a>, <a href="#30.39070,-91.17783">Sharlo</a>, <a href="#30.39374,-91.18176">Tigerland Acres</a>, <a href="#30.39976,-91.17759">University South</a>)</span> · <a href="#30.44254,-91.18530">Downtown</a> · <a href="#30.45349,-91.18395">Spanish Town</a></p></section>
+            <section><h2><a href="#30.46172,-91.16988">Downtown East</a></h2><p><a href="#30.46168,-91.16987">Downtown East</a> <span class="parts">(<a href="#30.45460,-91.16089">Progress</a>, <a href="#30.48063,-91.16464">Standard Heights</a>)</span> · <a href="#30.43936,-91.17036">Garden District</a> <span class="parts">(<a href="#30.44261,-91.16170">McGrath Heights</a>, <a href="#30.44201,-91.16791">Roseland Terrace</a>)</span></p></section>
+            <section><h2><a href="#30.38916,-91.12136">Essen</a></h2><p><a href="#30.38923,-91.12130">Essen</a> <span class="parts">(<a href="#30.41345,-91.06776">Acadian Place</a>, <a href="#30.36785,-91.12660">Bayou Fountain</a>, <a href="#30.41255,-91.06742">Beacon Hill</a>, <a href="#30.41714,-91.11310">Bonaire</a>, <a href="#30.40396,-91.11684">Burden Estates</a>, <a href="#30.38611,-91.11715">Charlestown Landing</a>, <a href="#30.39408,-91.15680">College Hills</a>, <a href="#30.41858,-91.13685">Concord Park</a>, <a href="#30.38115,-91.16000">Dent Terrace</a>, <a href="#30.37671,-91.10568">East Mayfair Park</a>, <a href="#30.40189,-91.09788">Essen Plaza</a>, <a href="#30.38938,-91.11431">Essen South</a>, <a href="#30.41746,-91.09105">Forest Hill</a>, <a href="#30.38468,-91.12398">Green Back Forest</a>, <a href="#30.36718,-91.12554">Highland Creek</a>, <a href="#30.38806,-91.13975">Highland Hills</a>, <a href="#30.39615,-91.12859">Highland Park Heights</a>, <a href="#30.37822,-91.13258">Highland Road Estates</a>, <a href="#30.40316,-91.14587">Hyacinth Terrace</a>, <a href="#30.38714,-91.13009">Kenilworth</a>, <a href="#30.38955,-91.10444">King&#39;s Hill</a>, <a href="#30.37464,-91.11937">Laurel Lea</a>, <a href="#30.38210,-91.11665">Lynwood Village</a>, <a href="#30.37406,-91.12781">Magnolia Heights</a>, <a href="#30.38072,-91.12125">Magnolia Wood</a>, <a href="#30.37721,-91.12435">Magnolia Woods</a>, <a href="#30.38309,-91.11023">Mayfair Heights</a>, <a href="#30.37990,-91.10935">Mayfair Park</a>, <a href="#30.40264,-91.14119">Meadow Lea</a>, <a href="#30.38169,-91.13810">Mirabeau Gardens</a>, <a href="#30.37678,-91.06388">Morning Glen</a>, <a href="#30.41028,-91.12809">Moss Side Place</a>, <a href="#30.38435,-91.10499">North Mayfair</a>, <a href="#30.41713,-91.08372">Oxford Place</a>, <a href="#30.41519,-91.12645">Perkins Place</a>, <a href="#30.40507,-91.13040">Pollard Estates</a>, <a href="#30.41048,-91.13577">Rouzan</a>, <a href="#30.39257,-91.11274">Silverside Gardens</a>, <a href="#30.39510,-91.11191">Silverside Heights</a>, <a href="#30.41238,-91.14711">Southdowns</a>, <a href="#30.40903,-91.14127">Sweetbriar</a>, <a href="#30.41590,-91.08005">The Hill</a>, <a href="#30.37148,-91.05754">The Lakes at Jamestown</a>, <a href="#30.36681,-91.11745">The Myrtles</a>, <a href="#30.39765,-91.14925">University Acres</a>, <a href="#30.37478,-91.13566">University Villas</a>, <a href="#30.39825,-91.12051">Walden</a>, <a href="#30.41723,-91.08925">Westminster</a>, <a href="#30.39416,-91.14374">Woodstone Estates</a>)</span> · <a href="#30.41288,-91.17761">South Baton Rouge</a> <span class="parts">(<a href="#30.41188,-91.17106">College Town</a>, <a href="#30.40829,-91.15417">Floyd Place</a>, <a href="#30.43461,-91.18254">Mag Terrace</a>, <a href="#30.41182,-91.16141">Magnolia Ridge</a>, <a href="#30.40141,-91.15716">Plantation Trace</a>, <a href="#30.40752,-91.15826">Stanford Place</a>, <a href="#30.41982,-91.15438">University Gardens</a>, <a href="#30.40230,-91.16465">University Hills</a>, <a href="#30.41652,-91.18185">University Terrace</a>, <a href="#30.40670,-91.17965">University View</a>, <a href="#30.42251,-91.16117">Zee Zee Gardens</a>)</span></p></section>
+            <section><h2><a href="#30.44005,-91.10096">Goodwood</a></h2><p><a href="#30.44337,-91.11623">Adelia at Old Goodwood</a> · <a href="#30.42768,-91.11112">Bocage</a> · <a href="#30.45027,-91.08960">Broadmoor</a> · <a href="#30.41989,-91.09015">Carmen Terrace</a> · <a href="#30.45768,-91.09296">Castlewood</a> · <a href="#30.42459,-91.10167">Country Club Estates</a> · <a href="#30.42594,-91.08152">Drusilla Place</a> · <a href="#30.44578,-91.08368">East Broadmoor</a> · <a href="#30.44817,-91.12314">Florida Plaza</a> · <a href="#30.43659,-91.11336">Goodwood Estates</a> · <a href="#30.45938,-91.10491">Goodwood Homesites</a> · <a href="#30.43957,-91.12434">Goodwood Place</a> · <a href="#30.42986,-91.08202">Independence Place</a> · <a href="#30.42891,-91.09993">Jefferson Court</a> · <a href="#30.42257,-91.11302">Jefferson Place</a> · <a href="#30.42466,-91.07850">Keaty Place</a> · <a href="#30.42911,-91.08834">Land O&#39;Lakes</a> · <a href="#30.43729,-91.10515">Normandy Acres</a> · <a href="#30.43250,-91.09881">Oak Valley</a> · <a href="#30.43160,-91.10518">Palm Hills</a> · <a href="#30.44932,-91.09917">Parkland Terrace</a> · <a href="#30.44673,-91.11412">Riverlon</a> · <a href="#30.41896,-91.09343">Saint James</a> · <a href="#30.43617,-91.09013">Tara</a> · <a href="#30.44603,-91.09577">Tara Place</a> · <a href="#30.43804,-91.10070">The Hideaway</a></p></section>
+            <section><h2><a href="#30.43538,-91.14636">Mid City</a></h2><p><a href="#30.47239,-91.14748">Belfair</a> · <a href="#30.46465,-91.15423">Belfort</a> · <a href="#30.44666,-91.15028">Bernard Terrace</a> · <a href="#30.43945,-91.14133">Capital Heights</a> · <a href="#30.42549,-91.13431">College Drive Heights</a> · <a href="#30.43458,-91.15723">Eastland</a> · <a href="#30.45469,-91.15366">Eden Park</a> · <a href="#30.45926,-91.12578">Executive Park</a> · <a href="#30.43372,-91.14496">Glenmore</a> · <a href="#30.45823,-91.14858">Greenville</a> · <a href="#30.42856,-91.15837">Hundred Oaks</a> · <a href="#30.44595,-91.14439">Longwood Court</a> · <a href="#30.43789,-91.15490">Marwede Place</a> · <a href="#30.45803,-91.11743">Melrose East</a> · <a href="#30.45645,-91.13625">Melrose Place</a> · <a href="#30.44192,-91.15735">Monte Vista</a> · <a href="#30.42645,-91.15325">Moreland</a> · <a href="#30.44854,-91.15663">Ogden Park</a> · <a href="#30.46489,-91.12353">Smiley Heights</a> · <a href="#30.43787,-91.15002">Steele Place</a> · <a href="#30.46353,-91.13118">Timberwood Place</a> · <a href="#30.45347,-91.12492">Villa Ashley</a> · <a href="#30.42961,-91.15002">Walnut Hills</a> · <a href="#30.43333,-91.13943">Westdale Heights</a> · <a href="#30.42752,-91.14104">Westdale Terrace</a> · <a href="#30.43414,-91.16159">Zeeland Place</a></p></section>
+            <section><h2><a href="#30.43120,-91.02824">Millerville</a></h2><p><a href="#30.44270,-91.00829">Avalon Place</a> · <a href="#30.43112,-91.02572">Brookwood</a> · <a href="#30.42556,-91.00945">Country Hollow</a> · <a href="#30.46478,-91.01996">Donwood</a> · <a href="#30.44134,-91.03642">Fairmont</a> · <a href="#30.43830,-91.03046">Fairwood Estates</a> · <a href="#30.41567,-91.01527">Jones Creek Village</a> · <a href="#30.43372,-91.03148">Lake Forest Park</a> · <a href="#30.44262,-91.00656">Medical Center Park</a> · <a href="#30.43543,-91.02626">Royal Oak</a> · <a href="#30.46926,-91.02841">Rushmore</a> · <a href="#30.45617,-91.03150">Sherwood Garden Homes</a> · <a href="#30.44552,-91.03418">Sherwood Manor</a> · <a href="#30.42532,-91.03042">Shiloh</a> · <a href="#30.47470,-91.00382">Stevendale Heights</a> · <a href="#30.46870,-91.00487">Stevendale Park</a> · <a href="#30.47136,-91.00455">Stevendale Park Estates</a> · <a href="#30.47710,-91.00256">Village Cote</a> · <a href="#30.43374,-91.01491">Wedgewood</a> · <a href="#30.43741,-91.03924">Wickland Terrace</a> · <a href="#30.47213,-91.00826">Woodcrest</a></p></section>
+            <section><h2><a href="#30.49192,-91.14002">North Baton Rouge</a></h2><p><a href="#30.49388,-91.13358">Brookstown</a> · <a href="#30.48735,-91.14912">Istrouma</a> <span class="parts">(<a href="#30.48831,-91.16139">Dayton</a>, <a href="#30.50294,-91.14651">East Dayton</a>, <a href="#30.48079,-91.14306">Fairwoods</a>, <a href="#30.48209,-91.15277">New Dayton</a>)</span> · <a href="#30.47977,-91.12604">North Baton Rouge</a> <span class="parts">(<a href="#30.47494,-91.13570">Dougherty Place</a>, <a href="#30.48340,-91.13580">Howell Park Terrace</a>, <a href="#30.48621,-91.12560">Lynn Place</a>, <a href="#30.47847,-91.11557">Pioneer Park</a>, <a href="#30.51323,-91.13534">West Merrydale</a>)</span></p></section>
+            <section><h2><a href="#30.52760,-91.16382">Scotlandville</a></h2></section>
+            <section><h2><a href="#30.46662,-91.06680">Sherwood</a></h2><p><a href="#30.41821,-91.04342">Nesser</a> <span class="parts">(<a href="#30.42140,-91.04356">Afton Oaks</a>, <a href="#30.42806,-91.04599">Camelot</a>, <a href="#30.41528,-91.03836">Country Manor</a>, <a href="#30.40941,-91.04417">East Parkview Oaks</a>, <a href="#30.42928,-91.05144">Eastgate</a>, <a href="#30.42122,-91.04813">Kingsbridge</a>, <a href="#30.41452,-91.04458">Lake Sherwood Acres</a>, <a href="#30.40862,-91.04824">Parkview Oaks</a>, <a href="#30.39772,-91.03840">Rolling Meadow</a>, <a href="#30.40884,-91.03957">Sherwood Oaks</a>, <a href="#30.39944,-91.04371">South Parkview Oaks</a>, <a href="#30.40454,-91.03881">South Sherwood Oaks</a>, <a href="#30.42525,-91.05040">Wellington Park</a>, <a href="#30.42652,-91.03991">Woodland Ridge</a>)</span> · <a href="#30.42199,-91.06915">Plaza</a> <span class="parts">(<a href="#30.42285,-91.07132">Airline Acres</a>, <a href="#30.41697,-91.05762">Ascot</a>, <a href="#30.41951,-91.06513">Magellan Place</a>, <a href="#30.42237,-91.06667">Southmoor</a>, <a href="#30.41422,-91.05842">Southpark</a>, <a href="#30.41694,-91.05244">Stanley Aubin Place</a>)</span> · <a href="#30.46664,-91.06677">Sherwood</a> <span class="parts">(<a href="#30.46367,-91.04733">Ashley</a>, <a href="#30.43814,-91.06243">Bellefontaine</a>, <a href="#30.43927,-91.05849">Broadmoor Forest</a>, <a href="#30.43713,-91.06969">Broadmoor Place</a>, <a href="#30.43828,-91.08379">Broadmoor Plaza</a>, <a href="#30.44667,-91.07211">Broadmoor Terrace</a>, <a href="#30.43323,-91.06038">Darius Place</a>, <a href="#30.45623,-91.03994">East Sherwood Forest</a>, <a href="#30.46477,-91.05505">Forest Oaks</a>, <a href="#30.43122,-91.06468">Harelson</a>, <a href="#30.42985,-91.07461">Hillcrest Acres</a>, <a href="#30.46911,-91.04781">La Belle Aire</a>, <a href="#30.45798,-91.08136">Madeline Court</a>, <a href="#30.45566,-91.06364">McGehee Place</a>, <a href="#30.44878,-91.07924">North Broadmoor</a>, <a href="#30.46953,-91.06164">North Red Oaks</a>, <a href="#30.45766,-91.05526">North Sherwood Forest</a>, <a href="#30.48316,-91.08029">Oak Forest</a>, <a href="#30.45986,-91.06872">Oak Park</a>, <a href="#30.46109,-91.06090">Oakwood</a>, <a href="#30.47738,-91.07346">Park Forest</a>, <a href="#30.48750,-91.06663">Pasadena</a>, <a href="#30.46518,-91.06937">Red Oak</a>, <a href="#30.44610,-91.04601">Sherwood Forest</a>, <a href="#30.43992,-91.05473">Sherwood Forest Estates</a>, <a href="#30.44504,-91.06083">Sherwood Forest Park</a>, <a href="#30.43434,-91.05373">Sherwood Meadow</a>, <a href="#30.44132,-91.07651">South Broadmoor</a>, <a href="#30.43684,-91.04654">South Sherwood Forest</a>, <a href="#30.46864,-91.08083">Villa Del Rey</a>, <a href="#30.46187,-91.07550">Villa Del Rey Park</a>, <a href="#30.45025,-91.06510">West Sherwood Forest</a>, <a href="#30.47060,-91.03832">Windsor Place</a>)</span></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/new-orleans-la">New Orleans</a> · <a href="/neighborhoods/houston-tx">Houston</a> · <a href="/neighborhoods/fort-bend-county-tx">Fort Bend County</a> · <a href="/neighborhoods/memphis-tn">Memphis</a> · <a href="/neighborhoods/garland-tx">Garland</a> · <a href="/neighborhoods/dallas-tx">Dallas</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip" title="Share a link to this spot">Share</button>
+        <div class="open-in">
+          <button id="open-in" type="button" class="chip ghost" aria-haspopup="menu" aria-expanded="false" aria-controls="open-menu">Open in…</button>
+          <div id="open-menu" class="open-menu" role="menu" aria-label="Open this spot in another map" hidden>
+            <a id="open-google" role="menuitem" target="_blank" rel="noopener">Google Maps</a>
+            <a id="open-streetview" role="menuitem" target="_blank" rel="noopener">Street View</a>
+            <a id="open-apple" role="menuitem" target="_blank" rel="noopener">Apple Maps</a>
+            <a id="open-osm" role="menuitem" target="_blank" rel="noopener">OpenStreetMap</a>
+          </div>
+        </div>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

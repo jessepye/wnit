@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Minneapolis Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 105 neighborhoods in Minneapolis, Minnesota on one map, from Armatage to Windom Park. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/minneapolis-mn" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Minneapolis Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 105 neighborhoods in Minneapolis, Minnesota on one map, from Armatage to Windom Park. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/minneapolis-mn" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Minneapolis</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">Minnesota, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-93.329,44.89072,-93.19474,45.05125">
+        <p class="city-count">105 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 105, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#44.89705,-93.31112">Armatage</a></h2></section>
+            <section><h2><a href="#45.01854,-93.23977">Audubon Park</a></h2></section>
+            <section><h2><a href="#44.93055,-93.25490">Bancroft</a></h2></section>
+            <section><h2><a href="#44.99467,-93.24298">Beltrami</a></h2></section>
+            <section><h2><a href="#45.00946,-93.26803">Bottineau</a></h2></section>
+            <section><h2><a href="#44.93054,-93.26945">Bryant</a></h2></section>
+            <section><h2><a href="#44.97166,-93.32076">Bryn Mawr</a></h2></section>
+            <section><h2><a href="#44.95203,-93.31712">Cedar-Isles-Dean</a></h2></section>
+            <section><h2><a href="#44.96857,-93.24413">Cedar-Riverside</a></h2></section>
+            <section><h2><a href="#44.94081,-93.26870">Central</a></h2></section>
+            <section><h2><a href="#45.01982,-93.31340">Cleveland</a></h2></section>
+            <section><h2><a href="#45.02954,-93.25595">Columbia Park</a></h2></section>
+            <section><h2><a href="#44.99592,-93.23034">Como</a></h2><p><a href="#44.99690,-93.21516">Mid-City Industrial, Minneapolis</a></p></section>
+            <section><h2><a href="#44.94657,-93.21064">Cooper</a></h2></section>
+            <section><h2><a href="#44.94216,-93.24111">Corcoran</a></h2></section>
+            <section><h2><a href="#44.89705,-93.26449">Diamond Lake</a></h2></section>
+            <section><h2><a href="#44.97589,-93.25585">Downtown East</a></h2><p><a href="#44.97424,-93.25673">Downtown East</a> · <a href="#44.97653,-93.25023">Mills District</a></p></section>
+            <section><h2><a href="#44.97609,-93.27440">Downtown West</a></h2><p><a href="#44.97791,-93.26462">Central</a> · <a href="#44.97610,-93.27533">Downtown West</a> · <a href="#44.98241,-93.26499">Gateway District</a></p></section>
+            <section><h2><a href="#44.94600,-93.30162">East Calhoun</a></h2></section>
+            <section><h2><a href="#44.93223,-93.29599">East Harriet</a></h2></section>
+            <section><h2><a href="#44.95769,-93.29930">East Isles</a></h2><p><a href="#44.94881,-93.29898">Uptown</a></p></section>
+            <section><h2><a href="#44.95228,-93.24704">East Phillips</a></h2></section>
+            <section><h2><a href="#44.96944,-93.26268">Elliot Park</a></h2></section>
+            <section><h2><a href="#44.92137,-93.22762">Ericsson</a></h2></section>
+            <section><h2><a href="#44.91605,-93.26950">Field</a></h2></section>
+            <section><h2><a href="#45.01862,-93.30071">Folwell</a></h2></section>
+            <section><h2><a href="#44.91158,-93.31882">Fulton</a></h2><p><a href="#44.91070,-93.32710">50th &amp; France</a></p></section>
+            <section><h2><a href="#44.90814,-93.25538">Hale</a></h2></section>
+            <section><h2><a href="#44.98058,-93.30268">Harrison</a></h2></section>
+            <section><h2><a href="#45.00571,-93.28432">Hawthorne</a></h2></section>
+            <section><h2><a href="#44.92434,-93.21207">Hiawatha</a></h2></section>
+            <section><h2><a href="#45.01023,-93.25886">Holland</a></h2><p><a href="#45.01023,-93.25888">Holland</a> · <a href="#45.01496,-93.25115">Northeast</a></p></section>
+            <section><h2><a href="#44.93604,-93.21442">Howe</a></h2><p><a href="#44.93547,-93.20930">Howe</a> · <a href="#44.93917,-93.22879">Longfellow</a></p></section>
+            <section><h2><a href="#45.00761,-93.30231">Jordan</a></h2></section>
+            <section><h2><a href="#44.91001,-93.22934">Keewaydin</a></h2><p><a href="#44.90896,-93.23108">Keewaydin</a> · <a href="#44.91451,-93.22920">Nokomis</a></p></section>
+            <section><h2><a href="#44.89873,-93.29671">Kenny</a></h2></section>
+            <section><h2><a href="#44.96383,-93.30995">Kenwood</a></h2><p><a href="#44.96032,-93.30543">Bde Maka Ska-Isles</a> · <a href="#44.96421,-93.31090">Kenwood</a></p></section>
+            <section><h2><a href="#44.93046,-93.28147">King Field</a></h2></section>
+            <section><h2><a href="#45.04417,-93.29055">Lind-Bohanon</a></h2><p><a href="#45.03292,-93.28628">Camden Industrial Area, Minneapolis</a></p></section>
+            <section><h2><a href="#44.92821,-93.31922">Linden Hills</a></h2></section>
+            <section><h2><a href="#45.00338,-93.25242">Logan Park</a></h2></section>
+            <section><h2><a href="#44.94742,-93.22818">Longfellow</a></h2></section>
+            <section><h2><a href="#44.96956,-93.28200">Loring Park</a></h2></section>
+            <section><h2><a href="#44.96738,-93.29607">Lowry Hill</a></h2></section>
+            <section><h2><a href="#44.95238,-93.29302">Lowry Hill East</a></h2><p><a href="#44.95500,-93.29240">Lowry Hill East</a> · <a href="#44.95022,-93.29055">Lyn-Lake</a></p></section>
+            <section><h2><a href="#44.94303,-93.28150">Lyndale</a></h2></section>
+            <section><h2><a href="#44.91119,-93.29680">Lynnhurst</a></h2><p><a href="#44.90902,-93.29374">Lynnhurst</a> · <a href="#44.90824,-93.30434">Southwest</a></p></section>
+            <section><h2><a href="#44.98577,-93.24480">Marcy Holmes</a></h2><p><a href="#44.98365,-93.23680">Dinkytown</a> · <a href="#44.98697,-93.24644">Marcy-Holmes</a> <span class="parts">(<a href="#44.98525,-93.25418">Saint Anthony Main</a>)</span></p></section>
+            <section><h2><a href="#45.02257,-93.26961">Marshall Terrace</a></h2></section>
+            <section><h2><a href="#45.01838,-93.28549">McKinley</a></h2></section>
+            <section><h2><a href="#44.95374,-93.25752">Midtown Phillips</a></h2><p><a href="#44.95195,-93.25759">Midtown Phillips</a> · <a href="#44.95734,-93.25493">Phillips</a></p></section>
+            <section><h2><a href="#44.91021,-93.21611">Minnehaha</a></h2></section>
+            <section><h2><a href="#44.90062,-93.21542">Morris Park</a></h2></section>
+            <section><h2><a href="#44.99429,-93.29392">Near North</a></h2></section>
+            <section><h2><a href="#44.98797,-93.25724">Nicollet Island/East Bank</a></h2></section>
+            <section><h2><a href="#44.98642,-93.28093">North Loop</a></h2></section>
+            <section><h2><a href="#45.00237,-93.24172">Northeast Park</a></h2></section>
+            <section><h2><a href="#44.92107,-93.25494">Northrop</a></h2></section>
+            <section><h2><a href="#44.90742,-93.26779">Page</a></h2></section>
+            <section><h2><a href="#44.95199,-93.26768">Phillips West</a></h2></section>
+            <section><h2><a href="#44.94125,-93.25501">Powderhorn Park</a></h2><p><a href="#44.93683,-93.25684">Powderhorn</a> · <a href="#44.94396,-93.25501">Powderhorn Park</a></p></section>
+            <section><h2><a href="#44.97090,-93.21736">Prospect Park</a></h2><p><a href="#44.96762,-93.21549">Prospect Park</a> · <a href="#44.97644,-93.22467">Stadium Village</a></p></section>
+            <section><h2><a href="#44.92330,-93.26868">Regina</a></h2></section>
+            <section><h2><a href="#44.95909,-93.22916">Seward</a></h2></section>
+            <section><h2><a href="#45.00199,-93.26523">Sheridan</a></h2></section>
+            <section><h2><a href="#45.04758,-93.30743">Shingle Creek</a></h2><p><a href="#45.04133,-93.30330">Humboldt Industrial Area, Minneapolis</a></p></section>
+            <section><h2><a href="#44.94394,-93.29325">South Uptown</a></h2></section>
+            <section><h2><a href="#44.99553,-93.25302">St Anthony East</a></h2></section>
+            <section><h2><a href="#44.99481,-93.26343">St Anthony West</a></h2></section>
+            <section><h2><a href="#44.93145,-93.23844">Standish</a></h2></section>
+            <section><h2><a href="#44.96473,-93.27545">Stevens Square-Loring Heights</a></h2></section>
+            <section><h2><a href="#44.98231,-93.29144">Sumner-Glenwood</a></h2></section>
+            <section><h2><a href="#44.91328,-93.28154">Tangletown</a></h2></section>
+            <section><h2><a href="#44.97538,-93.23278">University</a></h2></section>
+            <section><h2><a href="#44.96229,-93.25838">Ventura Village</a></h2></section>
+            <section><h2><a href="#45.03467,-93.31265">Victory</a></h2></section>
+            <section><h2><a href="#45.02976,-93.23560">Waite Park</a></h2></section>
+            <section><h2><a href="#45.02872,-93.29335">Webber-Camden</a></h2><p><a href="#45.03434,-93.30148">Camden</a> · <a href="#45.02825,-93.29188">Webber-Camden</a></p></section>
+            <section><h2><a href="#44.90113,-93.23104">Wenonah</a></h2></section>
+            <section><h2><a href="#44.94369,-93.32428">West Maka Ska</a></h2><p><a href="#44.94429,-93.30455">East Bde Maka Ska</a> · <a href="#44.94344,-93.32431">West Maka Ska</a> <span class="parts">(<a href="#44.94468,-93.32670">Minikahda Oaks</a>)</span></p></section>
+            <section><h2><a href="#44.95659,-93.27948">Whittier</a></h2><p><a href="#44.96093,-93.27702">Nicollet Avenue</a></p></section>
+            <section><h2><a href="#44.99666,-93.31078">Willard Hay</a></h2></section>
+            <section><h2><a href="#44.89613,-93.28252">Windom</a></h2></section>
+            <section><h2><a href="#45.00956,-93.22931">Windom Park</a></h2></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/saint-paul-mn">Saint Paul</a> · <a href="/neighborhoods/madison-wi">Madison</a> · <a href="/neighborhoods/des-moines-ia">Des Moines</a> · <a href="/neighborhoods/omaha-ne">Omaha</a> · <a href="/neighborhoods/milwaukee-wi">Milwaukee</a> · <a href="/neighborhoods/lincoln-ne">Lincoln</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip" title="Share a link to this spot">Share</button>
+        <div class="open-in">
+          <button id="open-in" type="button" class="chip ghost" aria-haspopup="menu" aria-expanded="false" aria-controls="open-menu">Open in…</button>
+          <div id="open-menu" class="open-menu" role="menu" aria-label="Open this spot in another map" hidden>
+            <a id="open-google" role="menuitem" target="_blank" rel="noopener">Google Maps</a>
+            <a id="open-streetview" role="menuitem" target="_blank" rel="noopener">Street View</a>
+            <a id="open-apple" role="menuitem" target="_blank" rel="noopener">Apple Maps</a>
+            <a id="open-osm" role="menuitem" target="_blank" rel="noopener">OpenStreetMap</a>
+          </div>
+        </div>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

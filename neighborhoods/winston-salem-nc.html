@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Winston-Salem Neighborhoods Map – What Neighborhood Is This?</title>
+    <meta name="description" content="All 78 neighborhoods in Winston-Salem, North Carolina on one map, from Angel Oaks to Winsor Place. Tap anywhere to see which one it is." />
+    <!-- Made by scripts/seo/build-cities.mjs from index.html: change those, not this. -->
+    <!-- For search engines and link previews (README.md, "Getting found"). wnit.app shows the same site. -->
+    <link rel="canonical" href="https://whatneighborhoodisthis.com/neighborhoods/winston-salem-nc" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="What Neighborhood Is This?" />
+    <meta property="og:title" content="Winston-Salem Neighborhoods Map – What Neighborhood Is This?" />
+    <meta property="og:description" content="All 78 neighborhoods in Winston-Salem, North Carolina on one map, from Angel Oaks to Winsor Place. Tap anywhere to see which one it is." />
+    <meta property="og:url" content="https://whatneighborhoodisthis.com/neighborhoods/winston-salem-nc" />
+    <meta property="og:image" content="https://whatneighborhoodisthis.com/icons/share-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A map of Austin with Hyde Park outlined, and a card that says: You're in Hyde Park, Austin, Texas" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "What Neighborhood Is This?",
+            "alternateName": "WNIT",
+            "url": "https://whatneighborhoodisthis.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "What Neighborhood Is This?",
+            "url": "https://whatneighborhoodisthis.com/",
+            "description": "See the name and outline of the neighborhood you're standing in, anywhere in the world.",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <meta name="theme-color" content="#e8590c" />
+    <!-- Optional: URL of your deployed lookup cache (server/README.md). Empty = use the free public services directly. -->
+    <meta name="wnit-api" content="https://fwuq6z5qavyezswl35vlhuexnq0wrhns.lambda-url.us-east-1.on.aws/" />
+    <meta name="wnit-hoods" content="https://dcd5qxsyh4wtz.cloudfront.net/hoods/" />
+    <!-- Optional: Google AdSense "ca-pub-…/<ad unit id>" (README.md, "Ads"). Empty = WNIT's own banner. -->
+    <meta name="wnit-ads" content="" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-5.24.0/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- Light/dark chosen with the button (src/theme.js), applied before the page draws. -->
+    <script>
+      try {
+        var t = localStorage.getItem('wnit.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="Map. Tap anywhere or drag the pin to look up that spot."></div>
+
+    <header class="topbar">
+      <form id="search" class="search" role="search" autocomplete="off">
+        <input id="q" type="search" name="q" placeholder="Search a neighborhood, city or address" aria-label="Search a neighborhood, city or address" enterkeyhint="search" />
+        <button type="submit" class="icon-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        </button>
+      </form>
+      <button id="locate" type="button" class="locate icon-btn" aria-label="Find my location" title="Find my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.2" class="dot" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
+      </button>
+      <button id="theme" type="button" class="theme-btn icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+      </button>
+      <ul id="results" class="results" hidden></ul>
+    </header>
+
+    <section id="card" class="card" aria-live="polite" data-state="city">
+      <div class="card-top">
+        <p class="eyebrow"><span id="eyebrow">Neighborhoods in</span><span id="tag" class="tag" hidden></span></p>
+        <div class="card-buttons">
+          <button id="why" type="button" class="why" aria-haspopup="dialog" aria-label="Why this name? Compare data sources" title="Why this name? Compare sources">?</button>
+          <button id="close" type="button" class="why card-close" aria-label="Clear this spot" title="Clear this spot (Esc)" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+      </div>
+      <h1 id="hood">Winston-Salem</h1>
+      <p class="intro">See the name of the neighborhood you're in, and its outline on the map. Anywhere in the world, free, no sign-up.</p>
+      <p id="broader" class="broader" hidden></p>
+      <p id="where" class="where">North Carolina, United States</p>
+      <p id="note" class="note" hidden></p>
+      <p id="via" class="via" hidden></p>
+      <div id="city" class="city" data-bbox="-80.38595,35.99655,-80.10097,36.21816">
+        <p class="city-count">78 neighborhoods. Tap the map to see which one a spot is in.</p>
+        <details class="city-all">
+          <summary>All 78, by area</summary>
+          <div class="city-list">
+            <section><h2><a href="#36.05374,-80.18854">Autumn Oaks</a></h2><p><a href="#36.05272,-80.17943">Autumn Oaks</a> <span class="parts">(<a href="#36.04717,-80.18437">Crosslands</a>)</span> · <a href="#36.05030,-80.19617">Hunterwood</a> <span class="parts">(<a href="#36.03965,-80.20322">Greenhaven</a>, <a href="#36.04366,-80.20032">Whitford Place</a>)</span></p></section>
+            <section><h2><a href="#36.13493,-80.26364">Charlton Farms</a></h2></section>
+            <section><h2><a href="#36.06804,-80.17811">Cole Village</a></h2></section>
+            <section><h2><a href="#36.06780,-80.33313">Country Club Pointe</a></h2><p><a href="#36.08660,-80.32503">Forest Oaks</a></p></section>
+            <section><h2><a href="#36.18314,-80.24790">Country Club Ridge</a></h2><p><a href="#36.17080,-80.24661">Summit Pointe</a></p></section>
+            <section><h2><a href="#36.10717,-80.34910">Coventry</a></h2><p><a href="#36.09328,-80.30875">Highland Park</a> · <a href="#36.09601,-80.30693">Westhaven</a></p></section>
+            <section><h2><a href="#36.04810,-80.30444">Cross Winds</a></h2><p><a href="#36.03408,-80.28284">Caroline Village</a> <span class="parts">(<a href="#36.03656,-80.27687">Carriage Cove</a>, <a href="#36.02886,-80.28765">Janita Lakes Estates</a>)</span> · <a href="#36.04808,-80.30452">Cross Winds</a> <span class="parts">(<a href="#36.04765,-80.27879">Camden Forest</a>)</span></p></section>
+            <section><h2><a href="#36.04393,-80.22361">Kingsberry Park</a></h2><p><a href="#36.05180,-80.21654">Kingsberry Park</a> <span class="parts">(<a href="#36.04656,-80.21305">Stoney Glen</a>)</span> · <a href="#36.03634,-80.22251">Spring Lake</a> <span class="parts">(<a href="#36.03910,-80.20658">South Wind Villas</a>)</span> · <a href="#36.03542,-80.23447">Weston</a></p></section>
+            <section><h2><a href="#36.04477,-80.24916">Konnoak Village</a></h2></section>
+            <section><h2><a href="#36.14494,-80.21334">Monticello Park</a></h2></section>
+            <section><h2><a href="#36.18169,-80.31801">Moravian Forest</a></h2><p><a href="#36.19170,-80.31835">Moravian Forest</a> <span class="parts">(<a href="#36.17814,-80.30929">Baywood Forest</a>, <a href="#36.19581,-80.32764">Wedgewood</a>)</span> · <a href="#36.17641,-80.32434">Shattalon Heights</a> <span class="parts">(<a href="#36.17364,-80.31011">Shattalon Oaks</a>)</span></p></section>
+            <section><h2><a href="#36.10061,-80.28685">Muirfield</a></h2><p><a href="#36.07637,-80.29477">Pendleton</a></p></section>
+            <section><h2><a href="#36.01989,-80.22546">Parkwood</a></h2><p><a href="#36.02370,-80.22705">Kendall Farms</a> · <a href="#36.02646,-80.22019">Meredith Woods</a></p></section>
+            <section><h2><a href="#36.16386,-80.35058">Pfafftown</a></h2><p><a href="#36.15905,-80.34140">Cedar Forest</a> <span class="parts">(<a href="#36.15462,-80.33915">Bay Creek</a>, <a href="#36.15258,-80.34474">Chadwyck</a>, <a href="#36.14529,-80.34244">Shattalon Lake Estates</a>)</span> · <a href="#36.17220,-80.35191">Old Towne Village</a> <span class="parts">(<a href="#36.19385,-80.34005">Brookcliffe</a>, <a href="#36.16537,-80.35217">Grandview Crossing</a>)</span> · <a href="#36.15854,-80.36200">Pfafftown</a></p></section>
+            <section><h2><a href="#36.15762,-80.29710">Quail Pointe</a></h2><p><a href="#36.15792,-80.32810">Old Town Heights</a> <span class="parts">(<a href="#36.16591,-80.32410">Georgetown</a>, <a href="#36.16929,-80.31832">Old Hollow Oak Estates</a>)</span> · <a href="#36.15111,-80.29712">Quail Pointe</a> <span class="parts">(<a href="#36.15195,-80.31424">Beacon Hill</a>)</span> · <a href="#36.16576,-80.30168">Tower Gate</a> <span class="parts">(<a href="#36.16808,-80.30925">Liberty Hall</a>, <a href="#36.16952,-80.31452">North Forsyth MHP</a>)</span></p></section>
+            <section><h2><a href="#36.08026,-80.20861">Reynolds Manor</a></h2></section>
+            <section><h2><a href="#36.12962,-80.32449">Robinhood Park</a></h2><p><a href="#36.12522,-80.31691">Robinhood Park</a> <span class="parts">(<a href="#36.12394,-80.33992">Bent Tree Farm</a>)</span> · <a href="#36.14669,-80.32975">Ryanvaille</a> <span class="parts">(<a href="#36.15056,-80.33759">Bridalcreek</a>, <a href="#36.13370,-80.34624">Brownstone</a>, <a href="#36.14664,-80.32898">Forsyth Forest</a>, <a href="#36.13109,-80.34564">Summerfield</a>, <a href="#36.13745,-80.34758">Winsor Place</a>)</span></p></section>
+            <section><h2><a href="#36.08663,-80.17573">Shalimar Estates</a></h2></section>
+            <section><h2><a href="#36.18933,-80.28875">Stanleyville</a></h2><p><a href="#36.18628,-80.26882">Angel Oaks</a> · <a href="#36.19525,-80.30158">Long Creek Village</a> <span class="parts">(<a href="#36.19256,-80.30300">Swink Acres</a>)</span> · <a href="#36.17685,-80.29692">North Haven</a> <span class="parts">(<a href="#36.17517,-80.30546">Pleasant Ridge</a>)</span> · <a href="#36.19534,-80.28307">Stanleyville</a> <span class="parts">(<a href="#36.19527,-80.27570">Clayton Acres</a>, <a href="#36.19961,-80.28774">Summer Trace</a>)</span></p></section>
+            <section><h2><a href="#36.08087,-80.12273">The Enclave at Glenn Landing</a></h2><p><a href="#36.05836,-80.14228">Glenn Landing</a> · <a href="#36.05106,-80.12330">Weatherstone</a></p></section>
+            <section><h2><a href="#36.02548,-80.25302">Twin Cedars Laurel Park</a></h2></section>
+            <section><h2><a href="#36.07210,-80.26756">Twin Gardens</a></h2><p><a href="#36.04594,-80.26791">Ardmore Village</a> <span class="parts">(<a href="#36.05292,-80.27836">Ardmore Farms</a>, <a href="#36.04199,-80.27689">Winding Woods</a>)</span> · <a href="#36.07214,-80.26756">Twin Gardens</a></p></section>
+          </div>
+          <p class="city-more">Other cities: <a href="/neighborhoods/greensboro-nc">Greensboro</a> · <a href="/neighborhoods/charlotte-nc">Charlotte</a> · <a href="/neighborhoods/durham-nc">Durham</a> · <a href="/neighborhoods/raleigh-nc">Raleigh</a> · <a href="/neighborhoods/richmond-va">Richmond</a> · <a href="/neighborhoods/chesapeake-va">Chesapeake</a></p>
+        </details>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="share" type="button" class="chip" title="Share a link to this spot">Share</button>
+        <div class="open-in">
+          <button id="open-in" type="button" class="chip ghost" aria-haspopup="menu" aria-expanded="false" aria-controls="open-menu">Open in…</button>
+          <div id="open-menu" class="open-menu" role="menu" aria-label="Open this spot in another map" hidden>
+            <a id="open-google" role="menuitem" target="_blank" rel="noopener">Google Maps</a>
+            <a id="open-streetview" role="menuitem" target="_blank" rel="noopener">Street View</a>
+            <a id="open-apple" role="menuitem" target="_blank" rel="noopener">Apple Maps</a>
+            <a id="open-osm" role="menuitem" target="_blank" rel="noopener">OpenStreetMap</a>
+          </div>
+        </div>
+        <a id="fix" class="chip ghost" target="_blank" rel="noopener" title="Leave a note for OpenStreetMap mappers about this spot">Wrong? Tell OSM</a>
+      </div>
+      <p class="credits">
+        © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+        <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+        <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> ·
+        <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> ·
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> ·
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+        Zillow (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>) ·
+        <a href="https://www.marineregions.org/" target="_blank" rel="noopener">Marine Regions</a>
+      </p>
+    </section>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <form method="dialog" class="about-close">
+        <button type="submit" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </form>
+      <p class="eyebrow">Why this name?</p>
+      <h2 id="about-title">…</h2>
+      <div id="about-why" class="about-why"></div>
+
+      <fieldset class="sources">
+        <legend>Data source <span class="hint">· what each one says here</span></legend>
+        <div id="source-list"></div>
+      </fieldset>
+
+      <h3>This spot is part of</h3>
+      <ol id="levels" class="levels"></ol>
+
+      <h3>What counts as a “neighborhood”?</h3>
+      <p class="small">
+        Nobody owns the word. Cities draw official districts, real-estate sites draw their own, and locals argue about
+        the edges. WNIT shows the smallest named area it can find. Where there isn't one it falls back to the town
+        you're in, then the county, state, or country, and at sea the ocean or sea.
+      </p>
+      <p class="small links">
+        <a id="osm-link" target="_blank" rel="noopener">Open this spot on OpenStreetMap</a> ·
+        <a href="https://github.com/jessepye/wnit/blob/main/docs/RESEARCH.md" target="_blank" rel="noopener">How we compared the sources</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+    </dialog>
+
+    <!-- The ads switch: a section of the Settings panel (src/hoodmap.js mountSwitcher puts it there) -->
+    <section id="ads-setting" class="hoodbar-section ads-setting" hidden>
+      <div class="ads-line">
+        <label class="hoodbar-title" for="ads-toggle">Ads</label>
+        <button id="ads-toggle" type="button" role="switch" class="switch" aria-checked="true" aria-describedby="ads-state"></button>
+      </div>
+      <p class="hoodbar-status"><span id="ads-state">Ads are on.</span></p>
+    </section>
+
+    <aside id="ad" class="ad" aria-label="Advertisement" hidden>
+      <div id="ad-slot" class="ad-slot"></div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="/vendor/maplibre-gl-5.24.0/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
